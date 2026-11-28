@@ -158,7 +158,23 @@ def _mastery_report(db, sid):
     answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
     qualifying = db.execute("SELECT count(*) FROM attempt WHERE session_id=? AND correct=1 AND confidence IN ('C','R')", (sid,)).fetchone()[0]
     policy = mastery_store.session_policy(db, sid)
-    return {"population": len(initial), "presentations": answered,
+    outstanding = []
+    for r in initial + external:
+        status = state(r)
+        if status == Status.MASTERED:
+            continue
+        q = _decode(r["snapshot"])
+        history = db.execute("""SELECT count(*), coalesce(sum(a.correct=0),0)
+            FROM attempt a JOIN exam_question q
+            ON q.session_id=a.session_id AND q.position=a.position
+            WHERE a.session_id=? AND q.question_id=?""", (sid, r["question_id"])).fetchone()
+        outstanding.append({"official_id": q.official_id, "wording": q.wording,
+            "status": status.value, "external": not bool(r["initial"]),
+            "presentations": history[0], "incorrect": history[1]})
+    revocations = db.execute("""SELECT count(*) FROM mastery_event
+        WHERE session_id=? AND prior_status='mastered' AND status!='mastered'""", (sid,)).fetchone()[0]
+    return {"outstanding": outstanding, "revocations": revocations,
+            "population": len(initial), "presentations": answered,
             "qualifying": qualifying, "outcome": config["outcome"],
             "mastered_at_entry": sum(r["entry_status"] == "mastered" for r in initial) if baseline_known else None,
             "newly_mastered": sum(r["entry_status"] != "mastered" and state(r) == Status.MASTERED for r in initial) if baseline_known else None,
