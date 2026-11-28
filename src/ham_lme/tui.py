@@ -161,7 +161,7 @@ def _run(screen,path,sid,instant=False,active_right=False):
                         return
                 elif action == "q!":
                     return
-                if action in ("q","quit"):
+                elif action in ("q","quit"):
                     if not current:
                         return
                     confirm = True
