@@ -49,3 +49,21 @@ def test_failed_download_retains_cache(tmp_path):
     with pytest.raises(ValueError):
         acquire(url, tmp_path, force=True, opener=lambda *a, **kw: Response(b""))
     assert (tmp_path / "objects" / first["sha256"]).read_bytes() == b"example"
+
+
+def test_legacy_links():
+    html = '<a href="/downloads/2023-2027 General Pool.docx">pool</a><a href="http://www.ncvec.org/downloads/G7-1 diagram 2023 Figure G7-1.jpg">figure</a>'
+    result = discover(SOURCES[1], html)
+    assert result["documents"][0].endswith("2023-2027%20General%20Pool.docx")
+    assert result["diagrams"] == ["https://www.ncvec.org/downloads/G7-1%20diagram%202023%20Figure%20G7-1.jpg"]
+
+
+def test_external_link_rejected():
+    with pytest.raises(ValueError):
+        discover(SOURCES[1], '<a href="http://example.org/2023-2027-pool.docx">pool</a>')
+
+
+def test_normalization_idempotent():
+    from ham_lme.acquisition import normalize_url
+    url = "https://ncvec.org/downloads/Pool%20file.docx"
+    assert normalize_url(url) == url
