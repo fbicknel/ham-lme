@@ -8,6 +8,8 @@ from ham_lme import tui
 
 @pytest.mark.parametrize("keys, expected, discarded", [
     ("qy", None, False),
+    ("qd", "discarded", True),
+    ("QD", "discarded", True),
     ("qn", "discarded", True),
     ("QN", "discarded", True),
     ("q\x1bqy", None, False),
