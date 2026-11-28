@@ -57,7 +57,8 @@ def main(argv=None):
                     plan.classes if plan else args.classes.upper().split(","),
                     synthetic=args.synthetic,seed=args.seed,
                     shuffle_questions=plan.randomize_questions if plan else True,
-                    shuffle_answers=plan.randomize_answers if plan else True)
+                    shuffle_answers=plan.randomize_answers if plan else True,
+                    include=plan.include if plan else (), quotas=plan.quotas if plan else None)
                 sid = create_session(args.db,questions)
             else:
                 sid = args.session if args.session is not None else latest_unfinished(args.db)
