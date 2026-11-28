@@ -160,6 +160,21 @@ MIGRATIONS = (
         FOREIGN KEY(session_id, position) REFERENCES attempt(session_id, position)
     );
     """,
+    """
+    CREATE TABLE adaptive_exam (
+        session_id INTEGER PRIMARY KEY REFERENCES exam_session(id),
+        shuffle_answers INTEGER NOT NULL CHECK(shuffle_answers IN (0,1)),
+        outcome TEXT
+    );
+    CREATE TABLE adaptive_candidate (
+        session_id INTEGER NOT NULL REFERENCES adaptive_exam(session_id),
+        question_id INTEGER NOT NULL REFERENCES question(id),
+        ordinal INTEGER NOT NULL,
+        initial INTEGER NOT NULL CHECK(initial IN (0,1)),
+        snapshot TEXT NOT NULL,
+        PRIMARY KEY(session_id, question_id)
+    );
+    """,
 )
 
 def connect(path):
