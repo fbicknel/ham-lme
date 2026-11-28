@@ -3,7 +3,8 @@ import argparse
 import sqlite3
 from . import pool_cli
 from pathlib import Path
-from .database import migrate
+from .database import migrate, connect, MIGRATIONS
+from contextlib import closing
 from .synthetic import seed
 from .engine import select_questions
 from .session import create_session, latest_unfinished
@@ -38,6 +39,8 @@ def main(argv=None):
     resume.add_argument("session",type=int,nargs="?")
     resume.add_argument("--active-right","--active_right",action="store_true")
     resume.add_argument("--instant",action="store_true")
+    for command in (exam, resume):
+        command.add_argument("--show-active-mastery", action="store_true", help="Show individual mastery before answering")
     args = parser.parse_args(argv)
     try:
         if args.command in ("init","seed-demo"):
@@ -50,6 +53,12 @@ def main(argv=None):
         else:
             if not args.db.is_file():
                 raise ValueError("Database does not exist; initialize it first")
+            with closing(connect(args.db)) as db:
+                version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version < len(MIGRATIONS):
+                raise ValueError(f"Database upgrade required; run ham-lme --db {args.db} init")
+            if version > len(MIGRATIONS):
+                raise ValueError("Database schema is newer than this application")
             if args.command == "pool":
                 pool_cli.execute(args)
                 return
@@ -87,6 +96,8 @@ def main(argv=None):
                 options['instant'] = True
             if args.active_right:
                 options['active_right'] = True
+            if args.show_active_mastery:
+                options['show_active_mastery'] = True
             if run(args.db,sid,**options) == 'discarded':
                 print(f'Session {sid} discarded')
                 return

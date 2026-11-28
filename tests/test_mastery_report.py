@@ -14,7 +14,7 @@ def test_report(sample_db):
     report = mastery_report(sample_db,sid)
     assert report["mastered"] == report["qualifying"] == report["presentations"] == 1
     assert report["outcome"] == "mastered"
-    assert "All required questions mastered" in mastery_lines(report)
+    assert "Mastery achieved" in mastery_lines(report)
 
 
 def test_survey_report(sample_db):
