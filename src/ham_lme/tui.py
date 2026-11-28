@@ -6,7 +6,7 @@ import time
 from tempfile import TemporaryDirectory
 from .figure_viewer import show_figures
 from .export import export_session
-from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, mastery_report
+from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, mastery_report, question_feedback
 
 def question_lines(q):
     return [q.wording, ""] + [line for letter,choice in zip("ABCD",q.choices) for line in (f"{letter}. {choice[1]}", "")] + (
@@ -44,6 +44,33 @@ def mastery_lines(report):
                 "spacing_blocked": "Insufficient eligible filler"}
     if report["outcome"]:
         lines.append(outcomes[report["outcome"]])
+    return lines
+
+
+def feedback_lines(info, *, answered=False):
+    if info is None:
+        return []
+    def label(status, level):
+        return f"Reinforcing {level}/{info['levels']}" if status == "reinforcing" else status.capitalize()
+    current = label(info["status"], info["level"])
+    prior = info["prior"]
+    if answered and prior is not None:
+        previous = label(*prior)
+        if prior[0] == "mastered" and info["status"] != "mastered":
+            current = "Mastery revoked; " + current
+        elif info["status"] == "mastered":
+            current = "Mastery retained" if prior[0] == "mastered" else "Mastery achieved"
+        current = f"{previous} -> {current}"
+    lines = [f"Mastery: {current}"]
+    if info["status"] == "reinforcing":
+        limit = info["max_cycles"]
+        cycle = info["failed_cycles"] + 1
+        lines[0] += f" | Cycle {cycle}/{limit}" if limit is not None else f" | Cycle {cycle} (unlimited)"
+    if answered and info["interval"] is not None:
+        lines.append(f"Next reinforcement: after {info['interval']} intervening questions (minimum)")
+    total, wrong = info["presentations"], info["incorrect"]
+    rate = f" ({wrong/total:.0%})" if total else ""
+    lines.append(f"History: {total} presentations | {wrong} incorrect{rate}")
     return lines
 
 
@@ -107,6 +134,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None):
         report = mastery_report(path,sid)
         left = ["PREVIOUS QUESTION", ""]
         left += evaluation_lines(attempts[-1]) if attempts else [f"Session {sid}", "No answers yet."]
+        if report is not None and attempts:
+            left += feedback_lines(question_feedback(path,sid,status["answered"]-1,answered=True),answered=True)
         left += ["", "RUNNING SCORE", *score_lines(stats)]
         if report is not None:
             left += ["", *mastery_lines(report)]
@@ -114,6 +143,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None):
         if report is not None:
             right += [f"Initial population: {report['population']}", f"Mastered: {report['mastered']}/{report['population']}", ""]
         if current:
+            if report is not None:
+                right += feedback_lines(question_feedback(path,sid,current[0])) + [""]
             right += question_lines(current[1])
         else:
             if export_message is None:

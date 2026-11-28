@@ -166,3 +166,37 @@ def _mastery_report(db, sid):
             "external": {"population": len(external), **counts(external)},
             "policy": {"backoff": list(policy.backoff), "max_cycles": policy.max_cycles},
             **counts(initial)}
+
+
+def question_feedback(path, sid, position, *, answered=False):
+    """Return per-presentation mastery and retained lifetime answer counts."""
+    with closing(connect(path)) as db:
+        policy = mastery_store.session_policy(db, sid)
+        if policy is None:
+            return None
+        row = db.execute("SELECT question_id FROM exam_question WHERE session_id=? AND position=?",
+                         (sid, position)).fetchone()
+        if row is None:
+            return None
+        qid = row["question_id"]
+        history = db.execute("""SELECT count(*), coalesce(sum(a.correct=0),0)
+            FROM attempt a JOIN exam_question q
+            ON q.session_id=a.session_id AND q.position=a.position
+            WHERE q.question_id=?""", (qid,)).fetchone()
+        prior = None
+        if answered:
+            event = db.execute("SELECT * FROM mastery_event WHERE session_id=? AND position=?",
+                               (sid, position)).fetchone()
+            if event is None:
+                return None
+            from .mastery import State, Status
+            state = State(Status(event["status"]), event["level"], event["failed_cycles"], event["due"])
+            if event["prior_status"] is not None:
+                prior = (event["prior_status"], event["prior_level"])
+        else:
+            state = mastery_store.current_state(db, sid, qid)
+        return {"status": state.status.value, "level": state.level,
+                "levels": len(policy.backoff), "failed_cycles": state.failed_cycles,
+                "max_cycles": policy.max_cycles, "prior": prior,
+                "interval": state.due - position - 2 if answered and state.due is not None else None,
+                "presentations": history[0], "incorrect": history[1]}
