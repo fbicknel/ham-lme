@@ -78,3 +78,19 @@ def session_status(path, sid):
         answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
         return {"id": sid, "total": total, "answered": answered,
                 "completed": row["completed_at"] is not None}
+
+
+def latest_unfinished(path):
+    with closing(connect(path)) as db:
+        row = db.execute("SELECT id FROM exam_session WHERE completed_at IS NULL ORDER BY id DESC LIMIT 1").fetchone()
+        if row is None:
+            raise ValueError("No unfinished examination")
+        return row[0]
+
+def discard_session(path, sid):
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        _require(db, sid)
+        for table in ("attempt", "exam_question"):
+            db.execute(f"DELETE FROM {table} WHERE session_id=?", (sid,))
+        db.execute("DELETE FROM exam_session WHERE id=?", (sid,))
