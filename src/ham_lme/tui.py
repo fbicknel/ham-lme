@@ -4,7 +4,7 @@ import re
 import textwrap
 import time
 from .export import export_session
-from .session import next_question, submit, load_attempts, session_status, session_statistics
+from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session
 
 def question_lines(q):
     return [q.wording, ""] + [line for letter,choice in zip("ABCD",q.choices) for line in (f"{letter}. {choice[1]}", "")] + (
@@ -42,11 +42,26 @@ CREG = "C Certain | R Reasoned | E Elimination | G Guess"
 def instant_complete(entry):
     return re.fullmatch(r"[A-D]-?[CREG]", entry, re.I) is not None
 
-def run(path, sid, *, instant=False):
-    curses.wrapper(_run,path,sid,instant)
+def run(path, sid, *, instant=False, active_right=False):
+    return curses.wrapper(_run,path,sid,instant,active_right)
 
-def _run(screen,path,sid,instant=False):
+def _run(screen,path,sid,instant=False,active_right=False):
     screen.keypad(True)
+    command = None
+    confirm = False
+    z_pending = False
+    good = curses.A_BOLD | curses.A_REVERSE
+    bad = curses.A_UNDERLINE
+    if curses.has_colors():
+        try:
+            curses.start_color()
+            curses.use_default_colors()
+            curses.init_pair(1,curses.COLOR_GREEN,-1)
+            curses.init_pair(2,curses.COLOR_RED,-1)
+            good = curses.A_BOLD | curses.color_pair(1)
+            bad = curses.A_BOLD | curses.color_pair(2)
+        except curses.error:
+            pass
     entry = ""
     error = ""
     offsets = [0,0]
@@ -79,33 +94,98 @@ def _run(screen,path,sid,instant=False):
                 except (OSError, ValueError) as exc:
                     export_message = f"Export failed: {exc}; use export command to retry."
             right = ["EXAM COMPLETE", "", *score_lines(stats), "", "Diagnostic export:", export_message]
-        legend = wrap_lines([CREG], w-mid-5) if current else []
+        ax,aw = (mid+3,w-mid-5) if active_right else (2,mid-4)
+        rx,rw = (2,mid-4) if active_right else (mid+3,w-mid-5)
+        legend = wrap_lines([CREG], aw) if current else []
         capacity = h-5-len(legend)
         for y in range(h-1):
             screen.addch(y,mid,curses.ACS_VLINE)
-        for i,(lines,x,width) in enumerate(((left,2,mid-4),(right,mid+3,w-mid-5))):
+        for i,(lines,x,width) in enumerate(((left,rx,rw),(right,ax,aw))):
             wrapped = wrap_lines(lines,width)
+            styles = {}
+            if i == 0 and attempts:
+                a = attempts[-1]
+                correct = next(letter for letter,choice in zip("ABCD",a.question.choices)
+                               if choice[0] == a.question.correct_choice)
+                index = 0
+                for j,line in enumerate(lines):
+                    parts = wrap_lines([line],width)
+                    if j in (4,6,8,10):
+                        style = good if line[0] == correct else bad if line[0] == a.displayed_choice else 0
+                        for k in range(len(parts)):
+                            styles[index+k] = style
+                    index += len(parts)
             offsets[i] = max(0,min(offsets[i],max(0,len(wrapped)-(capacity))))
             for y,line in enumerate(wrapped[offsets[i]:offsets[i]+capacity]):
                 attr = curses.A_BOLD if line in ("PREVIOUS QUESTION","RUNNING SCORE","EXAM COMPLETE","CORRECT","INCORRECT") or line.startswith("QUESTION ") else curses.A_NORMAL
-                screen.addnstr(y,x,line,width,attr)
+                screen.addnstr(y,x,line,width,attr | styles.get(y+offsets[i],0))
             if i == 1:
                 visible = min(capacity,len(wrapped)-offsets[i])
                 if len(wrapped)>capacity:
                     screen.addnstr(capacity,x,f"Lines {offsets[i]+1}-{offsets[i]+visible}/{len(wrapped)}",width)
         py = h-2-len(legend) if error or len(wrapped)>capacity else min(h-2-len(legend),visible+1)
         if error:
-            screen.addnstr(h-3-len(legend),mid+3,error,w-mid-5)
+            screen.addnstr(h-3-len(legend),ax,error,aw)
         prompt = (("Answer: " if instant else "Answer (e.g. CC): ")+entry) if current else "Q: exit"
-        screen.addnstr(py,mid+3,prompt,w-mid-5)
+        if command is not None:
+            prompt = ":"+command
+        if confirm:
+            prompt = "Quit, retain session? y/n"
+        screen.addnstr(py,ax,prompt,aw)
         for i,line in enumerate(legend):
-            screen.addnstr(py+1+i,mid+3,line,w-mid-5,curses.A_DIM)
-        screen.addnstr(h-1,0,"Up/Down: right scroll | PgUp/PgDn: left scroll | Q: save & quit",w-1)
-        screen.move(py,min(w-2,mid+3+len(prompt)))
+            screen.addnstr(py+1+i,ax,line,aw,curses.A_DIM)
+        screen.addnstr(h-1,0,f"Session {sid} | Up/Down: active | PgUp/PgDn: review | Q: quit | : commands",w-1)
+        screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
         key = screen.getch()
-        if key in (ord("q"),ord("Q"),17):
+        if confirm:
+            if key in (ord("y"),ord("Y")):
+                return
+            if key in (ord("n"),ord("N"),27):
+                confirm = False
+            continue
+        if command is not None:
+            if key == 27:
+                command = None
+            elif key in (10,13,curses.KEY_ENTER):
+                action,command = command,None
+                if action in ("q!","wq"):
+                    return
+                if action in ("q","quit"):
+                    if not current:
+                        return
+                    confirm = True
+                elif action == "quit!":
+                    discard_session(path,sid)
+                    return "discarded"
+                else:
+                    error = "Unknown command"
+            elif key in (8,127,curses.KEY_BACKSPACE):
+                command = command[:-1]
+            elif 32 <= key <= 126 and len(command)<16:
+                command += chr(key)
+            continue
+        if z_pending:
+            z_pending = False
+            if key in (ord("Z"),ord("Q")):
+                return
+            continue
+        if key == ord("Z"):
+            z_pending = True
+            continue
+        if key == ord(":"):
+            command = ""
+            continue
+        if key == 17:
             return
+        if key in (ord("q"),ord("Q")):
+            if not current:
+                return
+            confirm = True
+            continue
+        if key == 27:
+            entry,error = "",""
+            continue
         if key == curses.KEY_UP:
             offsets[1]-=1
         elif key == curses.KEY_DOWN:
