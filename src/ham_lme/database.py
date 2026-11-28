@@ -143,6 +143,23 @@ MIGRATIONS = (
     GROUP BY q.question_id;
     """,
 
+    """
+    CREATE TABLE mastery_policy (
+        session_id INTEGER PRIMARY KEY REFERENCES exam_session(id),
+        backoff TEXT NOT NULL,
+        max_cycles INTEGER CHECK(max_cycles IS NULL OR max_cycles > 0)
+    );
+    CREATE TABLE mastery_event (
+        session_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('mastered','reinforcing','deferred')),
+        level INTEGER NOT NULL CHECK(level >= 0),
+        failed_cycles INTEGER NOT NULL CHECK(failed_cycles >= 0),
+        due INTEGER,
+        PRIMARY KEY(session_id, position),
+        FOREIGN KEY(session_id, position) REFERENCES attempt(session_id, position)
+    );
+    """,
 )
 
 def connect(path):
