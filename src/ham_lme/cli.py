@@ -7,7 +7,7 @@ from .database import migrate, connect, MIGRATIONS
 from contextlib import closing
 from .synthetic import seed
 from .engine import select_questions
-from .session import create_session, latest_unfinished
+from .session import create_session, latest_unfinished, list_sessions
 from .tui import run
 from .plan import load_plan
 from .mastery import Policy
@@ -18,6 +18,7 @@ def main(argv=None):
     parser.add_argument("--db", type=Path, default=Path("data/ham-lme.db"))
     commands = parser.add_subparsers(dest="command",required=True)
     commands.add_parser("init")
+    commands.add_parser("sessions", help="List retained examinations")
     pool_cli.configure(commands.add_parser("pool"))
     commands.add_parser("seed-demo")
     exam = commands.add_parser("exam")
@@ -61,6 +62,17 @@ def main(argv=None):
                 raise ValueError("Database schema is newer than this application")
             if args.command == "pool":
                 pool_cli.execute(args)
+                return
+            if args.command == "sessions":
+                rows = list_sessions(args.db)
+                if not rows:
+                    print("No retained examinations.")
+                    return
+                print(f"{'ID':>5}  {'Started (local)':19}  {'Status':10}  {'Population':>10}  {'Answered':>8}  Mastery")
+                for row in rows:
+                    status = "Completed" if row["completed"] else "Unfinished"
+                    mastery = "-" if row["mastered"] is None else f"{row['mastered']}/{row['population']}"
+                    print(f"{row['id']:>5}  {row['created']:19}  {status:10}  {row['population']:>10}  {row['answered']:>8}  {mastery}")
                 return
             if args.command == "export":
                 print(export_session(args.db,args.session,args.output))
