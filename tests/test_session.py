@@ -1,5 +1,4 @@
 from contextlib import closing
-import sqlite3
 import pytest
 from ham_lme.database import connect, migrate, MIGRATIONS
 from ham_lme.engine import select_questions
@@ -55,14 +54,17 @@ def test_snapshot(exam):
         db.execute("UPDATE question SET wording='Changed' WHERE id=?", (questions[0].id,))
     assert next_question(path,sid) == (0,questions[0])
 
-def test_empty_and_duplicate_session(exam):
+def test_empty_and_repeated_question_session(exam):
     path,sid,questions = exam
     with pytest.raises(ValueError):
         create_session(path,[])
-    with pytest.raises(sqlite3.IntegrityError):
-        create_session(path,[questions[0],questions[0]])
-    with closing(connect(path)) as db:
-        assert db.execute("SELECT count(*) FROM exam_session").fetchone()[0] == 1
+    repeated = create_session(path,[questions[0],questions[0]])
+    assert next_question(path,repeated) == (0,questions[0])
+    submit(path,repeated,0,correct_input(questions[0]),1)
+    assert next_question(path,repeated) == (1,questions[0])
+    submit(path,repeated,1,correct_input(questions[0]),1)
+    assert len(load_attempts(path,repeated)) == 2
+    assert next_question(path,repeated) is None
 
 def test_upgrade(tmp_path):
     path = tmp_path/"old.db"
@@ -70,6 +72,6 @@ def test_upgrade(tmp_path):
         db.executescript(MIGRATIONS[0]+"PRAGMA user_version=1;")
         db.execute("INSERT INTO topic(name) VALUES ('preserved')")
         db.commit()
-    assert migrate(path) == [2, 3]
+    assert migrate(path) == [2, 3, 4]
     with closing(connect(path)) as db:
         assert db.execute("SELECT name FROM topic").fetchone()[0] == "preserved"
