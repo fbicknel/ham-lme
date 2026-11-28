@@ -179,6 +179,9 @@ MIGRATIONS = (
     ALTER TABLE adaptive_candidate ADD COLUMN entry_status TEXT
         CHECK(entry_status IN ('unseen','reinforcing','mastered'));
     """,
+    """
+    ALTER TABLE adaptive_exam ADD COLUMN final_report TEXT;
+    """,
 )
 
 def connect(path):
