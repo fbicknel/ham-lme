@@ -182,6 +182,10 @@ MIGRATIONS = (
     """
     ALTER TABLE adaptive_exam ADD COLUMN final_report TEXT;
     """,
+    """
+    ALTER TABLE mastery_event ADD COLUMN prior_status TEXT;
+    ALTER TABLE mastery_event ADD COLUMN prior_level INTEGER;
+    """,
 )
 
 def connect(path):
