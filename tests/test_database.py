@@ -6,10 +6,10 @@ from ham_lme.synthetic import seed
 
 def test_migrations(tmp_path):
     path = tmp_path / "new.db"
-    assert migrate(path) == [1, 2]
+    assert migrate(path) == [1, 2, 3]
     assert migrate(path) == []
     with closing(connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 3
 
 def test_future_version(tmp_path):
     path = tmp_path / "new.db"
