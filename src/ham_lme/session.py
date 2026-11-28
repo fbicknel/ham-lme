@@ -114,6 +114,24 @@ def discard_session(path, sid):
         db.execute("DELETE FROM exam_session WHERE id=?", (sid,))
         for qid in ids:
             mastery_store.rebuild(db, qid, reconcile=True)
+        # A retained pending presentation may no longer be eligible after replay.
+        from .mastery import Status
+        for row in db.execute("""SELECT s.id FROM exam_session s JOIN adaptive_exam a
+                ON a.session_id=s.id WHERE s.completed_at IS NULL""").fetchall():
+            other = row["id"]
+            pending = _next(db, other)
+            if pending is None:
+                continue
+            state = mastery_store.current_state(db, other, pending["question_id"])
+            if state.status == Status.DEFERRED or (
+                    state.due is not None and pending["position"] + 1 < state.due):
+                db.execute("DELETE FROM exam_question WHERE session_id=? AND position=?",
+                           (other, pending["position"]))
+                if not scheduler.schedule(db, other):
+                    db.execute("UPDATE exam_session SET completed_at=CURRENT_TIMESTAMP WHERE id=?", (other,))
+                    report = _mastery_report(db, other)
+                    db.execute("UPDATE adaptive_exam SET final_report=? WHERE session_id=?",
+                               (json.dumps(report), other))
 
 
 def mastery_report(path, sid):
