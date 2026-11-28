@@ -31,6 +31,7 @@ def test_quit_confirmation(monkeypatch, keys, expected, discarded):
     monkeypatch.setattr(tui, "next_question", lambda *args: (1, question))
     monkeypatch.setattr(tui, "session_status", lambda *args: {"answered": 0, "total": 1})
     monkeypatch.setattr(tui, "load_attempts", lambda *args: [])
+    monkeypatch.setattr(tui, "mastery_report", lambda *args: None)
     monkeypatch.setattr(tui, "session_statistics", lambda *args: {
         "overall": {"correct": 0, "total": 0, "mastered": 0}, "classes": {}
     })
