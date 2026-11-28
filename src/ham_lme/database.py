@@ -186,6 +186,9 @@ MIGRATIONS = (
     ALTER TABLE mastery_event ADD COLUMN prior_status TEXT;
     ALTER TABLE mastery_event ADD COLUMN prior_level INTEGER;
     """,
+    """
+    ALTER TABLE exam_session ADD COLUMN source_session_id INTEGER REFERENCES exam_session(id) ON DELETE SET NULL;
+    """,
 )
 
 def connect(path):
