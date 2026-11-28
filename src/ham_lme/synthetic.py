@@ -26,8 +26,8 @@ def add_question(db, pool, cls, n, withdrawn=False, revised=False):
     wording = f"Synthetic {cls} fixture: what is {a} + 2?"
     if revised:
         wording += " (historical wording)"
-    if n == 8:
-        wording += " " + "Additional fictional context for wrapping tests. " * 15
+    if n in (7,8):
+        wording += "\n\nAssume ordinary integer arithmetic. Consider the values given above and choose the statement that correctly describes the result of adding two to the starting value."
     if n == 9:
         wording = "Synthetic fixture: which option refers to option A?"
         key = "B"
@@ -38,6 +38,8 @@ def add_question(db, pool, cls, n, withdrawn=False, revised=False):
     ).lastrowid
     for i, letter in enumerate("ABCD"):
         answer = str(a + 2 if letter == key else a + 3 + i)
+        if n in (6,8):
+            answer += " is the proposed result of the calculation. This fictional answer deliberately includes a longer explanation to exercise hanging indentation and scrolling in a narrow terminal pane."
         if n == 9:
             answer = ("A fictional item", "Option A", "Neither item", "Another item")[i]
         db.execute("INSERT INTO choice VALUES (?,?,?)", (q, letter, answer))

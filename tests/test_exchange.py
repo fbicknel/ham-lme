@@ -1,5 +1,5 @@
 import pytest
-import yaml
+import json
 from ham_lme.plan import load_plan
 from ham_lme.export import export_session
 from ham_lme.engine import select_questions
@@ -23,11 +23,13 @@ def test_export(sample_db,tmp_path):
     questions=select_questions(sample_db,2,"T",synthetic=True,seed=1)
     sid=create_session(sample_db,questions)
     submit(sample_db,sid,0,"AC",3.5)
-    target=export_session(sample_db,sid,tmp_path/"result.yaml")
-    data=yaml.safe_load(target.read_text())
+    target=export_session(sample_db,sid,tmp_path/"result.json")
+    data=json.loads(target.read_text())
     assert data["version"]==1
     assert data["questions"][0]["attempt"]["elapsed_seconds"]==3.5
     assert data["questions"][0]["synthetic"]
+    assert data["questions"][0]["topics"][0]["name"] == "fixture.arithmetic"
+    assert data["questions"][0]["correct_displayed_choice"] == next(d for d,c in zip("ABCD",questions[0].choices) if c[0]==questions[0].correct_choice)
     assert data["questions"][1]["attempt"] is None
     assert data["statistics"]["overall"]["total"]==1
     assert data["questions"][0]["choices"][0]["original"]==questions[0].choices[0][0]

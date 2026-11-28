@@ -27,3 +27,10 @@ def test_cli_seed(tmp_path):
     path = tmp_path/"demo.db"
     main(["--db",str(path),"seed-demo"])
     assert path.exists()
+
+
+def test_hanging_indent():
+    assert wrap_lines(["A. alpha beta gamma"],12) == ["A. alpha","   beta","   gamma"]
+
+def test_paragraphs():
+    assert wrap_lines(["one\n\ntwo"],12) == ["one","","two"]
