@@ -38,7 +38,7 @@ def normalize_url(url):
     p = urlsplit(url)
     if p.scheme == "http" and p.hostname in ("ncvec.org", "www.ncvec.org"):
         p = p._replace(scheme="https")
-    p = p._replace(path=quote(p.path, safe="/%:@!safe="/%:@!class Links(HTMLParser):'()*+,;=-._~"'()*+,;=-._~"),
+    p = p._replace(path=quote(p.path, safe="/%:@!$&'()*+,;=-._~"),
                    query=quote(p.query, safe="%=&?/:+;,-._~"), fragment="")
     return official_url(urlunsplit(p))
 
