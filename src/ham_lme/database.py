@@ -175,6 +175,10 @@ MIGRATIONS = (
         PRIMARY KEY(session_id, question_id)
     );
     """,
+    """
+    ALTER TABLE adaptive_candidate ADD COLUMN entry_status TEXT
+        CHECK(entry_status IN ('unseen','reinforcing','mastered'));
+    """,
 )
 
 def connect(path):
