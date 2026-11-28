@@ -118,6 +118,8 @@ def _run(screen,path,sid,instant=False,active_right=False):
             offsets[i] = max(0,min(offsets[i],max(0,len(wrapped)-(capacity))))
             for y,line in enumerate(wrapped[offsets[i]:offsets[i]+capacity]):
                 attr = curses.A_BOLD if line in ("PREVIOUS QUESTION","RUNNING SCORE","EXAM COMPLETE","CORRECT","INCORRECT") or line.startswith("QUESTION ") else curses.A_NORMAL
+                if i == 0 and line in ("CORRECT","INCORRECT"):
+                    attr |= good if line == "CORRECT" else bad
                 screen.addnstr(y,x,line,width,attr | styles.get(y+offsets[i],0))
             if i == 1:
                 visible = min(capacity,len(wrapped)-offsets[i])
@@ -149,7 +151,15 @@ def _run(screen,path,sid,instant=False,active_right=False):
                 command = None
             elif key in (10,13,curses.KEY_ENTER):
                 action,command = command,None
-                if action in ("q!","wq"):
+                if action in ("w","w!","wq","w!q","wq!"):
+                    try:
+                        error = "Exported: " + str(export_session(path,sid))
+                    except (OSError, ValueError) as exc:
+                        error = f"Export failed: {exc}"
+                        continue
+                    if "q" in action:
+                        return
+                elif action == "q!":
                     return
                 if action in ("q","quit"):
                     if not current:
