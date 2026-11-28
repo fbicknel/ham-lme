@@ -41,3 +41,7 @@ Keep multiple learner profiles in scope for Phase II or III, particularly for te
 ## Scope control
 
 This roadmap is a backlog, not a release commitment. Resolve dependencies, acceptance criteria, migration requirements and scheduling before implementing individual items. No Phase I behavior changes are implied by this document.
+
+## Phase IIb: visual mastery feedback
+
+The visual indicator must convey the full meaning of textual mastery feedback, including progression, cycle budget, transitions, revocation, deferral, spacing and answer history. Preserve text presentation as a CLI option. Individual active-question feedback remains opt-in to avoid influencing confidence assessment.
