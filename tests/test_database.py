@@ -6,10 +6,10 @@ from ham_lme.synthetic import seed
 
 def test_migrations(tmp_path):
     path = tmp_path / "new.db"
-    assert migrate(path) == [1, 2, 3]
+    assert migrate(path) == [1, 2, 3, 4]
     assert migrate(path) == []
     with closing(connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 4
 
 def test_future_version(tmp_path):
     path = tmp_path / "new.db"
@@ -49,3 +49,40 @@ def test_special_fixtures(sample_db):
         assert db.execute("SELECT count(*) FROM question WHERE shuffle_safe=0").fetchone()[0] == 3
         assert db.execute("SELECT count(*) FROM question WHERE figure IS NOT NULL").fetchone()[0] == 3
         assert db.execute("SELECT count(*) FROM question_topic").fetchone()[0] == 72
+
+
+def test_upgrade_v3(tmp_path, monkeypatch):
+    import ham_lme.database as database
+    path = tmp_path / "legacy.db"
+    migrations = database.MIGRATIONS
+    with monkeypatch.context() as patch:
+        patch.setattr(database, "MIGRATIONS", migrations[:3])
+        assert migrate(path) == [1, 2, 3]
+        seed(path)
+    with closing(connect(path)) as db, db:
+        ids = [r[0] for r in db.execute("SELECT id FROM question ORDER BY id LIMIT 4")]
+        for sid in (1, 2):
+            db.execute("INSERT INTO exam_session(id) VALUES (?)", (sid,))
+        for sid, pos, qid, correct, confidence in [
+            (1, 0, ids[0], 1, "R"),
+            (1, 1, ids[1], 0, "C"),
+            (2, 0, ids[1], 1, "C"),
+            (1, 2, ids[2], 1, "E"),
+        ]:
+            db.execute("INSERT INTO exam_question VALUES (?,?,?,?)",
+                       (sid, pos, qid, '{"snapshot":true}'))
+            db.execute("""INSERT INTO attempt VALUES
+                (?,?,?,?,?,?,?,?)""",
+                (sid, pos, "B", "A", confidence, correct, 2.5, "2026-01-01"))
+        before = [tuple(r) for r in db.execute("SELECT * FROM attempt ORDER BY session_id,position")]
+        snapshots = [tuple(r) for r in db.execute("SELECT * FROM exam_question ORDER BY session_id,position")]
+    assert migrate(path) == [4]
+    assert migrate(path) == []
+    with closing(connect(path)) as db, db:
+        assert [tuple(r) for r in db.execute("SELECT * FROM attempt ORDER BY session_id,position")] == before
+        assert [tuple(r) for r in db.execute("SELECT * FROM exam_question ORDER BY session_id,position")] == snapshots
+        assert [tuple(r) for r in db.execute("SELECT * FROM question_mastery ORDER BY question_id")] == [
+            (ids[0], "mastered", 4), (ids[1], "reinforcing", 0), (ids[2], "reinforcing", 0)]
+        db.execute("INSERT INTO exam_question VALUES (1,3,?,?)", (ids[0], "{}"))
+        db.execute("INSERT INTO attempt VALUES (1,3,'A','A','C',1,1,'2026-01-02')")
+        assert not db.execute("PRAGMA foreign_key_check").fetchall()
