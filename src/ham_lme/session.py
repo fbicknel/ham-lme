@@ -4,6 +4,7 @@ from dataclasses import asdict
 import json
 import math
 from .database import connect
+from . import mastery_store
 from .engine import Question, Attempt, evaluate, statistics
 
 def _decode(snapshot):
@@ -11,12 +12,14 @@ def _decode(snapshot):
     data["choices"] = tuple(tuple(c) for c in data["choices"])
     return Question(**data)
 
-def create_session(path, questions):
+def create_session(path, questions, *, mastery_policy=None):
     questions = list(questions)
     if not questions:
         raise ValueError("An exam requires questions")
     with closing(connect(path)) as db, db:
         sid = db.execute("INSERT INTO exam_session DEFAULT VALUES").lastrowid
+        if mastery_policy is not None:
+            mastery_store.configure(db, sid, mastery_policy)
         db.executemany("INSERT INTO exam_question VALUES (?,?,?,?)",
             [(sid, i, q.id, json.dumps(asdict(q))) for i,q in enumerate(questions)])
         return sid
@@ -50,11 +53,14 @@ def submit(path, sid, position, value, elapsed_seconds):
         if row is None or row["position"] != position:
             raise ValueError("Question is not the next unanswered question")
         result = evaluate(_decode(row["snapshot"]), value)
+        policy = mastery_store.session_policy(db, sid)
+        prior = mastery_store.current_state(db, sid, row["question_id"]) if policy else None
         db.execute("""INSERT INTO attempt
             (session_id,position,displayed_choice,original_choice,confidence,correct,elapsed_seconds)
             VALUES (?,?,?,?,?,?,?)""",
             (sid, position, result.displayed_choice, result.original_choice,
              result.confidence, int(result.correct), elapsed_seconds))
+        mastery_store.record(db, sid, position, row['question_id'], result, policy, prior)
         if _next(db, sid) is None:
             db.execute("UPDATE exam_session SET completed_at=CURRENT_TIMESTAMP WHERE id=?", (sid,))
         return result
@@ -91,6 +97,9 @@ def discard_session(path, sid):
     with closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         _require(db, sid)
-        for table in ("attempt", "exam_question"):
+        ids = [r[0] for r in db.execute("SELECT DISTINCT question_id FROM exam_question WHERE session_id=?", (sid,))]
+        for table in ("mastery_event", "mastery_policy", "attempt", "exam_question"):
             db.execute(f"DELETE FROM {table} WHERE session_id=?", (sid,))
         db.execute("DELETE FROM exam_session WHERE id=?", (sid,))
+        for qid in ids:
+            mastery_store.rebuild(db, qid)
