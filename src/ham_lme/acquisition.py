@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
 from urllib.error import HTTPError
-from urllib.parse import urljoin, urlsplit, unquote
+from urllib.parse import urljoin, urlsplit, unquote, quote, urlunsplit
 from urllib.request import Request, urlopen
 
 
@@ -31,6 +31,16 @@ def official_url(url):
     if p.scheme != "https" or p.hostname not in ("ncvec.org", "www.ncvec.org") or p.username or p.password:
         raise ValueError(f"Unexpected source URL: {url}")
     return url
+
+
+def normalize_url(url):
+    """Upgrade legacy official links and encode literal spaces."""
+    p = urlsplit(url)
+    if p.scheme == "http" and p.hostname in ("ncvec.org", "www.ncvec.org"):
+        p = p._replace(scheme="https")
+    p = p._replace(path=quote(p.path, safe="/%:@!class Links(HTMLParser):'()*+,;=-._~"),
+                   query=quote(p.query, safe="%=&?/:+;,-._~"), fragment="")
+    return official_url(urlunsplit(p))
 
 
 class Links(HTMLParser):
@@ -58,11 +68,11 @@ def discover(source, html):
         url = urljoin(source.page, href)
         name = unquote(urlsplit(url).path).rsplit("/", 1)[-1].lower()
         if name.endswith(".docx") and source.cycle in name and "pool" in name:
-            official_url(url)
+            url = normalize_url(url)
             if url not in docs:
                 docs.append(url)
         elif re.search(r"diagram|figure|graphic|svg", name) and name.endswith((".pdf", ".jpg", ".jpeg", ".png", ".zip", ".svg")):
-            official_url(url)
+            url = normalize_url(url)
             if url not in diagrams:
                 diagrams.append(url)
     if not docs:
@@ -84,7 +94,7 @@ def atomic_write(path, data):
 
 def acquire(url, cache, *, force=False, opener=urlopen):
     """Fetch a source; retain original bytes and per-URL HTTP provenance."""
-    official_url(url)
+    url = normalize_url(url)
     cache = Path(cache)
     record = cache / "urls" / (sha256(url.encode()).hexdigest() + ".json")
     old = json.loads(record.read_text()) if record.exists() else {}
