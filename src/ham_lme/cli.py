@@ -24,11 +24,13 @@ def main(argv=None):
     exam.add_argument("--synthetic",action="store_true")
     exam.add_argument("--seed",type=int)
     exam.add_argument("--plan",type=Path)
+    exam.add_argument("--instant",action="store_true",help="Submit complete CREG answers without Enter")
     export = commands.add_parser("export")
     export.add_argument("session",type=int)
     export.add_argument("--output",type=Path)
     resume = commands.add_parser("resume")
     resume.add_argument("session",type=int)
+    resume.add_argument("--instant",action="store_true")
     args = parser.parse_args(argv)
     try:
         if args.command in ("init","seed-demo"):
@@ -57,7 +59,7 @@ def main(argv=None):
                 sid = create_session(args.db,questions)
             else:
                 sid = args.session
-            run(args.db,sid)
+            run(args.db,sid,instant=True) if args.instant else run(args.db,sid)
             print(f"Session {sid}; resume with: ham-lme --db {args.db} resume {sid}")
     except (ValueError, OSError, sqlite3.Error) as exc:
         parser.error(str(exc))
