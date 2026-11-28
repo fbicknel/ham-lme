@@ -110,7 +110,7 @@ def _run(screen,path,sid,instant=False,active_right=False):
                 index = 0
                 for j,line in enumerate(lines):
                     parts = wrap_lines([line],width)
-                    if j in (4,6,8,10):
+                    if j in (5,7,9,11) and re.match(r"^[A-D]\. ",line):
                         style = good if line[0] == correct else bad if line[0] == a.displayed_choice else 0
                         for k in range(len(parts)):
                             styles[index+k] = style
