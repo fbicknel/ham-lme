@@ -21,23 +21,47 @@ def current_state(db, sid, qid):
     if row:
         return State(Status(row["status"]), row["level"], row["failed_cycles"], row["due"])
     row = db.execute("SELECT * FROM question_mastery WHERE question_id=?", (qid,)).fetchone()
-    return new_exam(State(Status(row["status"]), row["level"])) if row else State()
+    state = new_exam(State(Status(row["status"]), row["level"])) if row else State()
+    policy = session_policy(db, sid)
+    if policy and state.status == Status.REINFORCING and state.level >= len(policy.backoff):
+        state = State(Status.REINFORCING)
+    return state
 
 
-def rebuild(db, qid):
+def rebuild(db, qid, *, reconcile=False):
     """Reconstruct projection from surviving evidence in insertion order.
 
     Conventional attempts never establish reinforcement progression.
     Adaptive events record the outcome actually earned in that session.
     """
     state = State()
-    rows = db.execute("""SELECT a.correct,a.confidence,e.status,e.level
+    rows = db.execute("""SELECT a.session_id,a.position,a.correct,a.confidence,e.status,e.level,e.failed_cycles,e.due
         FROM attempt a JOIN exam_question q
         ON q.session_id=a.session_id AND q.position=a.position
         LEFT JOIN mastery_event e ON e.session_id=a.session_id AND e.position=a.position
         WHERE q.question_id=? ORDER BY a.rowid""", (qid,))
+    sessions = {}
     for row in rows:
-        if row["status"] is not None:
+        if reconcile and row["status"] is not None:
+            sid = row["session_id"]
+            policy = session_policy(db, sid)
+            prior = sessions.get(sid, new_exam(state))
+            if prior.status == Status.REINFORCING and prior.level >= len(policy.backoff):
+                prior = State(Status.REINFORCING)
+            position = row["position"] + 1
+            # Retained answers remain evidence, but cannot earn credit for
+            # reinforcement that would have been ineligible after deletion.
+            if prior.status == Status.DEFERRED or (prior.due is not None and position < prior.due):
+                if not row["correct"] or row["confidence"] not in ("C","R"):
+                    prior = State(Status.REINFORCING, 0, prior.failed_cycles)
+                earned = prior
+            else:
+                earned = transition(prior, bool(row["correct"]), row["confidence"], position, policy)
+            sessions[sid] = earned
+            state = earned
+            db.execute("UPDATE mastery_event SET status=?,level=?,failed_cycles=?,due=? WHERE session_id=? AND position=?",
+                       (earned.status.value, earned.level, earned.failed_cycles, earned.due, sid, row["position"]))
+        elif row["status"] is not None:
             state = State(Status(row["status"]), row["level"])
         elif not row["correct"] or row["confidence"] not in ("C","R"):
             state = State(Status.REINFORCING)

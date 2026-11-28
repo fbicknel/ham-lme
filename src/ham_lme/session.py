@@ -110,7 +110,7 @@ def discard_session(path, sid):
             db.execute(f"DELETE FROM {table} WHERE session_id=?", (sid,))
         db.execute("DELETE FROM exam_session WHERE id=?", (sid,))
         for qid in ids:
-            mastery_store.rebuild(db, qid)
+            mastery_store.rebuild(db, qid, reconcile=True)
 
 
 def mastery_report(path, sid):
