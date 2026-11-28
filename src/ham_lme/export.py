@@ -5,7 +5,7 @@ import json
 import os
 import tempfile
 from .database import connect
-from .session import _decode
+from .session import _decode, _mastery_report
 from .engine import Attempt, statistics
 
 def export_session(path,sid,destination=None):
@@ -39,6 +39,9 @@ def export_session(path,sid,destination=None):
                 attempts.append(Attempt(_decode(row["snapshot"]),row["displayed_choice"],row["original_choice"],row["confidence"],bool(row["correct"])))
         data = {"version":1,"session":dict(session),"statistics":statistics(attempts),
                 "questions":questions}
+        report = _mastery_report(db,sid)
+        if report is not None:
+            data['mastery'] = report
     target = Path(destination) if destination else Path("exports")/f"{Path(path).stem}-session-{sid}.json"
     target = target.resolve()
     if target == Path(path).resolve():
