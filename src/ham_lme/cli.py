@@ -1,0 +1,47 @@
+"""Command-line entry point for local examinations."""
+import argparse
+from pathlib import Path
+from .database import migrate
+from .synthetic import seed
+from .engine import select_questions
+from .session import create_session
+from .tui import run
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="ham-lme")
+    parser.add_argument("--db", type=Path, default=Path("data/ham-lme.db"))
+    commands = parser.add_subparsers(dest="command",required=True)
+    commands.add_parser("init")
+    commands.add_parser("seed-demo")
+    exam = commands.add_parser("exam")
+    exam.add_argument("--questions",type=int,default=10)
+    exam.add_argument("--classes",default="T,G,E")
+    exam.add_argument("--synthetic",action="store_true")
+    exam.add_argument("--seed",type=int)
+    resume = commands.add_parser("resume")
+    resume.add_argument("session",type=int)
+    args = parser.parse_args(argv)
+    try:
+        if args.command in ("init","seed-demo"):
+            args.db.parent.mkdir(parents=True,exist_ok=True)
+            if args.command == "init":
+                print("Applied migrations:",migrate(args.db))
+            else:
+                seed(args.db)
+                print("Synthetic questions seeded:",args.db)
+        else:
+            if not args.db.is_file():
+                raise ValueError("Database does not exist; initialize it first")
+            if args.command == "exam":
+                questions = select_questions(args.db,args.questions,args.classes.upper().split(","),
+                                             synthetic=args.synthetic,seed=args.seed)
+                sid = create_session(args.db,questions)
+            else:
+                sid = args.session
+            run(args.db,sid)
+            print(f"Session {sid}; resume with: ham-lme --db {args.db} resume {sid}")
+    except ValueError as exc:
+        parser.error(str(exc))
+
+if __name__ == "__main__":
+    main()
