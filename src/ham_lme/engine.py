@@ -1,0 +1,101 @@
+"""UI-independent survey selection and LME scoring."""
+from dataclasses import dataclass
+from contextlib import closing
+from datetime import date
+import random
+import re
+from .database import connect
+
+@dataclass(frozen=True)
+class Question:
+    id: int
+    official_id: str
+    license_class: str
+    revision: str
+    wording: str
+    choices: tuple[tuple[str, str], ...]
+    correct_choice: str
+    figure: str | None
+
+@dataclass(frozen=True)
+class Attempt:
+    question: Question
+    displayed_choice: str
+    original_choice: str
+    confidence: str
+    correct: bool
+
+def select_questions(path, count, classes, *, synthetic=False, as_of=None,
+                     seed=None, shuffle_questions=True, shuffle_answers=True):
+    """Select without replacement from the latest effective revision per class."""
+    classes = tuple(dict.fromkeys(classes))
+    if not classes or any(c not in ("T", "G", "E") for c in classes):
+        raise ValueError("Select valid license classes")
+    if type(count) is not int or count < 1:
+        raise ValueError("Question count must be positive")
+    day = as_of or date.today().isoformat()
+    rng = random.Random(seed)
+    answer_rng = random.Random(rng.getrandbits(128))
+    marks = ",".join("?" for _ in classes)
+    with closing(connect(path)) as db:
+        rows = db.execute(f"""
+            WITH eligible AS (
+                SELECT *, row_number() OVER (
+                    PARTITION BY license_class ORDER BY effective_from DESC, id DESC
+                ) AS rank
+                FROM pool WHERE synthetic=? AND effective_from<=? AND effective_to>=?
+                    AND license_class IN ({marks})
+            )
+            SELECT q.*, p.license_class, p.revision
+            FROM question q JOIN eligible p ON p.id=q.pool_id
+            WHERE p.rank=1 AND q.withdrawn=0 ORDER BY q.id
+        """, (int(synthetic), day, day, *classes)).fetchall()
+        if count > len(rows):
+            raise ValueError(f"Requested {count} questions; only {len(rows)} available")
+        selected = rng.sample(rows, count)
+        if not shuffle_questions:
+            selected.sort(key=lambda row: row["id"])
+        questions = []
+        for row in selected:
+            choices = [tuple(c) for c in db.execute(
+                "SELECT letter,wording FROM choice WHERE question_id=? ORDER BY letter",
+                (row["id"],))]
+            if len(choices) != 4:
+                raise ValueError(f"Question {row['official_id']} lacks four choices")
+            if shuffle_answers and row["shuffle_safe"]:
+                answer_rng.shuffle(choices)
+            questions.append(Question(row["id"], row["official_id"],
+                row["license_class"], row["revision"], row["wording"],
+                tuple(choices), row["correct_choice"], row["figure"]))
+    return questions
+
+def parse_answer(value):
+    match = re.fullmatch(r"([A-D])-?([CREG])", value.strip().upper())
+    if not match:
+        raise ValueError("Enter A-D followed by C, R, E or G")
+    return match.groups()
+
+def evaluate(question, value):
+    displayed, confidence = parse_answer(value)
+    original = question.choices[ord(displayed)-ord("A")][0]
+    return Attempt(question, displayed, original, confidence,
+                   original == question.correct_choice)
+
+def statistics(attempts):
+    attempts = list(attempts)
+    def summarize(items):
+        total = len(items)
+        correct = sum(a.correct for a in items)
+        mastered = sum(a.correct and a.confidence == "C" for a in items)
+        return {
+            "total": total, "correct": correct, "mastered": mastered,
+            "score": correct / total if total else None,
+            "mastery": mastered / total if total else None,
+            "confidence": {c: {
+                "correct": sum(a.correct and a.confidence == c for a in items),
+                "incorrect": sum(not a.correct and a.confidence == c for a in items)
+            } for c in "CREG"}
+        }
+    return {"overall": summarize(attempts),
+            "classes": {c: summarize([a for a in attempts
+                        if a.question.license_class == c]) for c in "TGE"}}
