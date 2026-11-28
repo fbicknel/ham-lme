@@ -16,9 +16,12 @@ def revision_date(url):
     match = re.search(r"([A-Za-z]+)\s+(\d{1,2})\s*,?\s+(20\d{2})\.docx$", name, re.I)
     if not match:
         raise ValueError(f"Undated pool document: {name}")
+    month, day, year = match.groups()
+    if month.lower() == "sept":
+        month = "Sep"
     for fmt in ("%b %d %Y", "%B %d %Y"):
         try:
-            return datetime.strptime(" ".join(match.groups()), fmt).date()
+            return datetime.strptime(" ".join((month, day, year)), fmt).date()
         except ValueError:
             pass
     raise ValueError(f"Invalid revision date: {name}")
