@@ -48,4 +48,4 @@ The visual indicator must convey the full meaning of textual mastery feedback, i
 
 ## Phase IIa: examination pause
 
-Space pauses the examination and response timer immediately. Conceal both panes and display the project name (proposed Test Foundary; spelling/branding pending) and `Press Esc to resume` together at a new in-bounds location every five seconds. Ignore other keys while paused; Esc restores entry, scroll positions and examination state. Exclude paused duration from response latency. Consider latency in mastery scoring only in Phase IIb or III, after studying question complexity and timing validity.
+Space pauses the examination and response timer immediately. Conceal both panes and display the project name (proposed Test Foundry) and `Press Esc to resume` together at a new in-bounds location every five seconds. Ignore other keys while paused; Esc restores entry, scroll positions and examination state. Exclude paused duration from response latency. Consider latency in mastery scoring only in Phase IIb or III, after studying question complexity and timing validity.
