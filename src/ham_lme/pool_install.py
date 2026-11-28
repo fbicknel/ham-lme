@@ -1,11 +1,11 @@
 """Install parsed official pools; never mutate historical questions."""
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import date
 from hashlib import sha256
 from ham_lme.database import connect
 from ham_lme.pool_figures import resolve_figures, canonical_figure, question_fingerprint
 
-def install_pool(path, pool, *, revision, effective_from, effective_to, source):
+def install_pool(path, pool, *, revision, effective_from, effective_to, source, _db=None):
     """Install one validated revision in an explicitly migrated database.
 
     Return the pool ID. Reinstalling identical source bytes and metadata
@@ -28,8 +28,11 @@ def install_pool(path, pool, *, revision, effective_from, effective_to, source):
         elif not q.wording or tuple(c[0] for c in q.choices) != tuple("ABCD") or q.correct_choice not in "ABCD" or any(not c[1] for c in q.choices):
             raise ValueError("Invalid active question")
     metadata = (pool.license_class, revision, start.isoformat(), end.isoformat(), source)
-    with closing(connect(path)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
+    with (closing(connect(path)) if _db is None else nullcontext(_db)) as db:
+        if _db is None:
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                return install_pool(path, pool, revision=revision, effective_from=effective_from, effective_to=effective_to, source=source, _db=db)
         old = db.execute("""
             SELECT p.id, p.license_class, p.revision, p.effective_from,
                    p.effective_to, p.source
