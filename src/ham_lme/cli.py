@@ -1,5 +1,7 @@
 """Command-line entry point for local examinations."""
 import argparse
+import sqlite3
+from . import pool_cli
 from pathlib import Path
 from .database import migrate
 from .synthetic import seed
@@ -14,6 +16,7 @@ def main(argv=None):
     parser.add_argument("--db", type=Path, default=Path("data/ham-lme.db"))
     commands = parser.add_subparsers(dest="command",required=True)
     commands.add_parser("init")
+    pool_cli.configure(commands.add_parser("pool"))
     commands.add_parser("seed-demo")
     exam = commands.add_parser("exam")
     exam.add_argument("--questions",type=int,default=10)
@@ -38,6 +41,9 @@ def main(argv=None):
         else:
             if not args.db.is_file():
                 raise ValueError("Database does not exist; initialize it first")
+            if args.command == "pool":
+                pool_cli.execute(args)
+                return
             if args.command == "export":
                 print(export_session(args.db,args.session,args.output))
                 return
@@ -53,7 +59,7 @@ def main(argv=None):
                 sid = args.session
             run(args.db,sid)
             print(f"Session {sid}; resume with: ham-lme --db {args.db} resume {sid}")
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, sqlite3.Error) as exc:
         parser.error(str(exc))
 
 if __name__ == "__main__":
