@@ -15,3 +15,4 @@ dist/
 /plans/local/
 /data/pool-cache/
 /data/pool-sources/
+*.candidate.json
