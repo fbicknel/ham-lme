@@ -4,7 +4,10 @@ from contextlib import closing
 from .database import connect
 
 POSITION = re.compile(
-    r"\b(?:above|below|preceding|following)\b"
+    r"\b(?:all|none|both|any|some|one|two|three)\s+of\s+(?:the\s+)?(?:above|below|preceding)\b"
+    r"|\b(?:above|below|preceding|following)\s+(?:answers?|choices?|options?)\b"
+    r"|\b(?:answers?|choices?|options?)\s+(?:above|below|preceding|following)\b"
+    r"|\b(?:all|none|both|any|some|one|two|three)\s+(?:the\s+)?(?:above|below)\b"
     r"|\b(?:answers?|choices?|options?)\s+(?:[A-D]\b|[1-4]\b)"
     r"|\b(?:both|either|neither)\s+[A-D]\s+(?:and|or|nor)\s+[A-D]\b"
     r"|\b[A-D]\s*(?:and|or|&|,)\s*[A-D]\b"
@@ -39,7 +42,7 @@ def audit(path, *, commit=False):
             counts["safe" if safe else "protected"] += 1
             item = {"pool":key,"official_id":row["official_id"],"old":row["shuffle_safe"],"new":safe}
             if not safe:
-                protected.append(item)
+                protected.append(dict(item, question=row["wording"], answers=[list(c) for c in choices]))
             if safe != row["shuffle_safe"]:
                 changes.append(item)
                 counts["changes"] += 1

@@ -31,3 +31,21 @@ def test_audit(sample_db):
         after = [tuple(r) for r in db.execute("SELECT * FROM question ORDER BY id")]
         assert [r[:6]+r[7:] for r in after] == [r[:6]+r[7:] for r in before]
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+@pytest.mark.parametrize("answer,safe", [
+    ("Above the climber's head level", True),
+    ("Height Above Average Terrain", True),
+    ("Following single sideband amplitude modulation", True),
+    ("Just below the MUF", True),
+    ("Above the ground", True),
+    ("Amateur bands above 50 MHz", True),
+    ("Power level is below 0.1 watt", True),
+    ("All of the above", False),
+    ("None of the below", False),
+    ("Both A and C", False),
+    ("The preceding answers", False),
+    ("All these choices are correct", True),
+])
+def test_technical_position_words(answer, safe):
+    assert shuffle_safe("Which of the following is correct?",
+                        [("A", answer)]) is safe
