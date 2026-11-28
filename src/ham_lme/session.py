@@ -71,6 +71,9 @@ def submit(path, sid, position, value, elapsed_seconds):
         mastery_store.record(db, sid, position, row['question_id'], result, policy, prior)
         if _next(db, sid) is None and not scheduler.schedule(db, sid):
             db.execute("UPDATE exam_session SET completed_at=CURRENT_TIMESTAMP WHERE id=?", (sid,))
+            report = _mastery_report(db, sid)
+            if report is not None:
+                db.execute("UPDATE adaptive_exam SET final_report=? WHERE session_id=?", (json.dumps(report), sid))
         return result
 
 def load_attempts(path, sid):
@@ -120,9 +123,11 @@ def mastery_report(path, sid):
 
 def _mastery_report(db, sid):
     from .mastery import Status
-    config = db.execute("SELECT outcome FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
+    config = db.execute("SELECT outcome,final_report FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
     if config is None:
         return None
+    if config["final_report"] is not None:
+        return json.loads(config["final_report"])
     rows = db.execute("SELECT * FROM adaptive_candidate WHERE session_id=?", (sid,)).fetchall()
     presented = {r[0] for r in db.execute("SELECT question_id FROM exam_question WHERE session_id=?", (sid,))}
     initial = [r for r in rows if r["initial"]]
