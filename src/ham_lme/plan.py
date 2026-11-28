@@ -9,6 +9,8 @@ class Plan:
     classes: tuple[str, ...]
     randomize_questions: bool = True
     randomize_answers: bool = True
+    include: tuple[str, ...] = ()
+    quotas: dict[str, int] | None = None
 
 def load_plan(path):
     with open(path,encoding="utf-8") as stream:
@@ -21,7 +23,7 @@ def load_plan(path):
     if set(data)-{"version","name","exam"}:
         raise ValueError("Unsupported plan fields")
     exam = data.get("exam")
-    if not isinstance(exam,dict) or set(exam)-{"questions","classes","randomize_questions","randomize_answers","feedback","confidence"}:
+    if not isinstance(exam,dict) or set(exam)-{"questions","classes","randomize_questions","randomize_answers","feedback","confidence","include","quotas"}:
         raise ValueError("Unsupported exam fields")
     count, classes = exam.get("questions"), exam.get("classes")
     if type(count) is not int or count < 1:
@@ -36,4 +38,13 @@ def load_plan(path):
     name = data.get("name","Survey")
     if not isinstance(name,str) or not name.strip():
         raise ValueError("Invalid plan name")
-    return Plan(name,count,tuple(classes),*flags)
+    include = exam.get("include", [])
+    quotas = exam.get("quotas")
+    if not isinstance(include,list) or any(not isinstance(i,str) or not i for i in include) or len(set(include)) != len(include):
+        raise ValueError("Include must contain unique question IDs")
+    if len(include) > count:
+        raise ValueError("Too many required questions")
+    if quotas is not None:
+        if not isinstance(quotas,dict) or set(quotas) != set(classes) or any(type(n) is not int or n < 0 for n in quotas.values()) or sum(quotas.values()) != count:
+            raise ValueError("Quotas must match classes and total question count")
+    return Plan(name,count,tuple(classes),*flags,tuple(include),quotas)
