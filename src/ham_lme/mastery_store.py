@@ -59,8 +59,8 @@ def rebuild(db, qid, *, reconcile=False):
                 earned = transition(prior, bool(row["correct"]), row["confidence"], position, policy)
             sessions[sid] = earned
             state = earned
-            db.execute("UPDATE mastery_event SET status=?,level=?,failed_cycles=?,due=? WHERE session_id=? AND position=?",
-                       (earned.status.value, earned.level, earned.failed_cycles, earned.due, sid, row["position"]))
+            db.execute("UPDATE mastery_event SET status=?,level=?,failed_cycles=?,due=?,prior_status=?,prior_level=? WHERE session_id=? AND position=?",
+                       (earned.status.value, earned.level, earned.failed_cycles, earned.due, prior.status.value, prior.level, sid, row["position"]))
         elif row["status"] is not None:
             state = State(Status(row["status"]), row["level"])
         elif not row["correct"] or row["confidence"] not in ("C","R"):
@@ -77,6 +77,6 @@ def rebuild(db, qid, *, reconcile=False):
 def record(db, sid, position, qid, result, policy, prior):
     if policy is not None:
         state = transition(prior, result.correct, result.confidence, position + 1, policy)
-        db.execute("INSERT INTO mastery_event VALUES (?,?,?,?,?,?)",
-                   (sid, position, state.status.value, state.level, state.failed_cycles, state.due))
+        db.execute("INSERT INTO mastery_event (session_id,position,status,level,failed_cycles,due,prior_status,prior_level) VALUES (?,?,?,?,?,?,?,?)",
+                   (sid, position, state.status.value, state.level, state.failed_cycles, state.due, prior.status.value, prior.level))
     rebuild(db, qid)
