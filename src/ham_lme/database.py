@@ -100,6 +100,49 @@ MIGRATIONS = (
         citation TEXT NOT NULL
     );
     """,
+    """
+    ALTER TABLE attempt RENAME TO attempt_v3;
+    ALTER TABLE exam_question RENAME TO exam_question_v3;
+    CREATE TABLE exam_question (
+        session_id INTEGER NOT NULL REFERENCES exam_session(id),
+        position INTEGER NOT NULL CHECK(position >= 0),
+        question_id INTEGER NOT NULL REFERENCES question(id),
+        snapshot TEXT NOT NULL,
+        PRIMARY KEY(session_id, position)
+    );
+    INSERT INTO exam_question SELECT * FROM exam_question_v3;
+    CREATE TABLE attempt (
+        session_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        displayed_choice TEXT NOT NULL CHECK(displayed_choice IN ('A','B','C','D')),
+        original_choice TEXT NOT NULL CHECK(original_choice IN ('A','B','C','D')),
+        confidence TEXT NOT NULL CHECK(confidence IN ('C','R','E','G')),
+        correct INTEGER NOT NULL CHECK(correct IN (0,1)),
+        elapsed_seconds REAL NOT NULL CHECK(elapsed_seconds >= 0),
+        answered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(session_id, position),
+        FOREIGN KEY(session_id, position) REFERENCES exam_question(session_id, position)
+    );
+    INSERT INTO attempt SELECT * FROM attempt_v3;
+    DROP TABLE attempt_v3;
+    DROP TABLE exam_question_v3;
+    CREATE INDEX exam_question_identity ON exam_question(question_id);
+    CREATE TABLE question_mastery (
+        question_id INTEGER PRIMARY KEY REFERENCES question(id),
+        status TEXT NOT NULL CHECK(status IN ('mastered','reinforcing')),
+        level INTEGER NOT NULL CHECK(level >= 0)
+    );
+    INSERT INTO question_mastery(question_id, status, level)
+    SELECT q.question_id,
+           CASE WHEN MIN(a.correct = 1 AND a.confidence IN ('C','R')) = 1
+                THEN 'mastered' ELSE 'reinforcing' END,
+           CASE WHEN MIN(a.correct = 1 AND a.confidence IN ('C','R')) = 1
+                THEN 4 ELSE 0 END
+    FROM exam_question q JOIN attempt a
+      ON a.session_id=q.session_id AND a.position=q.position
+    GROUP BY q.question_id;
+    """,
+
 )
 
 def connect(path):
