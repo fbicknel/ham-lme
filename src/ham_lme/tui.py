@@ -1,12 +1,13 @@
 """Two-pane terminal examination interface."""
 import curses
+import re
 import textwrap
 import time
 from .export import export_session
 from .session import next_question, submit, load_attempts, session_status, session_statistics
 
 def question_lines(q):
-    return [q.wording, ""] + [f"{letter}. {choice[1]}" for letter,choice in zip("ABCD",q.choices)] + (
+    return [q.wording, ""] + [line for letter,choice in zip("ABCD",q.choices) for line in (f"{letter}. {choice[1]}", "")] + (
         ["", f"Figure: {q.figure} (viewer not implemented)"] if q.figure else [])
 
 def evaluation_lines(a):
@@ -25,7 +26,16 @@ def score_lines(stats):
     return lines
 
 def wrap_lines(lines, width):
-    return [part for line in lines for part in (textwrap.wrap(line,width=width) or [""])]
+    result = []
+    for line in lines:
+        for paragraph in line.split("\n"):
+            indent = "   " if width > 4 and re.match(r"^[A-D]\. ",paragraph) else ""
+            result.extend(textwrap.wrap(paragraph,width=width,subsequent_indent=indent) or [""])
+    return result
+
+def prompt_row(height, visible_lines):
+    return min(height-2, visible_lines+1)
+
 
 def run(path, sid):
     curses.wrapper(_run,path,sid)
@@ -66,16 +76,23 @@ def _run(screen,path,sid):
             right = ["EXAM COMPLETE", "", *score_lines(stats), "", "Diagnostic export:", export_message]
         for y in range(h-1):
             screen.addch(y,mid,curses.ACS_VLINE)
-        for i,(lines,x,width) in enumerate(((left,0,mid-1),(right,mid+2,w-mid-3))):
+        for i,(lines,x,width) in enumerate(((left,2,mid-4),(right,mid+3,w-mid-5))):
             wrapped = wrap_lines(lines,width)
-            offsets[i] = max(0,min(offsets[i],max(0,len(wrapped)-(h-4))))
-            for y,line in enumerate(wrapped[offsets[i]:offsets[i]+h-4]):
-                screen.addnstr(y,x,line,width)
-        screen.addnstr(h-3,mid+2,error,w-mid-3)
+            offsets[i] = max(0,min(offsets[i],max(0,len(wrapped)-(h-5))))
+            for y,line in enumerate(wrapped[offsets[i]:offsets[i]+h-5]):
+                attr = curses.A_BOLD if line in ("PREVIOUS QUESTION","RUNNING SCORE","EXAM COMPLETE","CORRECT","INCORRECT") or line.startswith("QUESTION ") else curses.A_NORMAL
+                screen.addnstr(y,x,line,width,attr)
+            if i == 1:
+                visible = min(h-5,len(wrapped)-offsets[i])
+                if len(wrapped)>h-5:
+                    screen.addnstr(h-4,x,f"Lines {offsets[i]+1}-{offsets[i]+visible}/{len(wrapped)}",width)
+        py = h-2 if error or len(wrapped)>h-4 else prompt_row(h,visible)
+        if error:
+            screen.addnstr(h-3,mid+3,error,w-mid-5)
         prompt = "Answer (e.g. CC): "+entry if current else "Q: exit"
-        screen.addnstr(h-2,mid+2,prompt,w-mid-3)
+        screen.addnstr(py,mid+3,prompt,w-mid-5)
         screen.addnstr(h-1,0,"Up/Down: right scroll | PgUp/PgDn: left scroll | Q: save & quit",w-1)
-        screen.move(h-2,min(w-2,mid+2+len(prompt)))
+        screen.move(py,min(w-2,mid+3+len(prompt)))
         screen.refresh()
         key = screen.getch()
         if key in (ord("q"),ord("Q"),17):
