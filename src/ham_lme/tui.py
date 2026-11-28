@@ -24,7 +24,7 @@ def evaluation_lines(a):
 def score_lines(stats):
     lines = []
     for label, s in [("Overall",stats["overall"]), *stats["classes"].items()]:
-        lines.append(f"{label}: {s['correct']}/{s['total']} correct; {s['mastered']} certain correct")
+        lines.append(f"{label}: {s['correct']}/{s['total']} correct; {s['mastered']} qualifying correct")
     return lines
 
 def mastery_lines(report):
