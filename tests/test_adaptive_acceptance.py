@@ -81,3 +81,25 @@ def test_completed_report_stable_after_discard(sample_db,tmp_path):
     assert mastery_report(sample_db,sid)==before
     data=json.loads(export_session(sample_db,sid,tmp_path/"stable.json").read_text())
     assert data["mastery"]==before
+
+
+def test_question_feedback(sample_db):
+    from ham_lme.session import question_feedback
+    from ham_lme.tui import feedback_lines
+    q,filler = population(sample_db)
+    sid = create_session(sample_db,[q,filler],adaptive=True,mastery_policy=Policy((1,2)))
+    assert question_feedback(sample_db,sid,0)["status"] == "unseen"
+    answer(sample_db,sid,False)
+    info = question_feedback(sample_db,sid,0,answered=True)
+    assert info["prior"] == ("unseen",0)
+    assert info["interval"] == 1
+    assert info["incorrect"] == info["presentations"] == 1
+    answer(sample_db,sid)
+    assert question_feedback(sample_db,sid,2)["status"] == "reinforcing"
+    answer(sample_db,sid)
+    info = question_feedback(sample_db,sid,2,answered=True)
+    assert info["prior"] == ("reinforcing",0)
+    assert info["level"] == 1
+    assert info["interval"] == 2
+    assert info["presentations"] == 2
+    assert "Reinforcing 0/2 -> Reinforcing 1/2" in feedback_lines(info,answered=True)[0]
