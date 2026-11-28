@@ -64,3 +64,10 @@ Separate conventional correctness, qualifying response count, distinct initial p
 5. End-to-end acceptance.
 
 Include the pending quit prompt change (D for discard, Y retain, Esc cancel) in the next code PR. Sad trombone is not a Phase I dependency.
+
+
+## Phase I release gate: packaging and distribution
+
+After integration and acceptance testing, prepare an installable release with a README covering prerequisites, installation (prefer pipx), first-run database setup, official pool acquisition, quick start, controls, mastery modes, upgrades and pool maintenance. Validate a clean installation independently of the development environment. Decide supported platforms, licensing, release version and repository visibility before publication; public visibility requires owner approval.
+
+Discard reconciliation replays retained adaptive evidence in attempt insertion order. A qualifying answer that becomes ineligible after deletion earns no reinforcement credit. Historical answer snapshots and existing exported files remain unchanged.
