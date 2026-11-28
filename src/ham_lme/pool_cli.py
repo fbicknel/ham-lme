@@ -4,6 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 import json
 from .database import connect
+from .shuffle_audit import audit
 from .pool_sync import pull
 from .pool_stage import review, commit, discard, baseline
 
@@ -17,6 +18,8 @@ def configure(parser):
     mode = fetch.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--commit", action="store_true")
+    shuffle = commands.add_parser("shuffle-audit")
+    shuffle.add_argument("--commit", action="store_true")
     for name in ("review","commit","discard","status","history","validate"):
         commands.add_parser(name)
 
@@ -27,6 +30,8 @@ def execute(args):
         result = pull(args.db, candidate, args.cache,
                       classes=args.classes.upper().split(","), force=args.force,
                       install=args.commit)
+    elif command == "shuffle-audit":
+        result = audit(args.db, commit=args.commit)
     elif command == "review":
         result = review(candidate)
     elif command == "commit":

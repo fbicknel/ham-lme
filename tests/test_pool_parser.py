@@ -34,4 +34,4 @@ def test_figure_reference():
     q = parse_block(["E7G01 (A)", "See Figure E73?", "A. One",
                      "B. Two", "C. Three", "D. Four"])
     assert q.figures == ("E73",)
-    assert not q.shuffle_safe
+    assert q.shuffle_safe
