@@ -1,0 +1,9 @@
+version: 1
+name: Mixed class survey
+exam:
+  questions: 10
+  classes: [T, G, E]
+  randomize_questions: true
+  randomize_answers: true
+  feedback: immediate
+  confidence: required
