@@ -34,6 +34,11 @@ def mastery_lines(report):
              f"Reinforcing: {report['reinforcing']} | Deferred: {report['deferred']}",
              f"Unseen: {report['unseen']}",
              f"Qualifying answers: {report['qualifying']}/{report['presentations']}"]
+    if report.get("mastered_at_entry") is not None:
+        lines.append(f"Entry: {report['mastered_at_entry']} | New: {report['newly_mastered']} | Regressed: {report['regressed']}")
+    external = report.get("external")
+    if external and external["population"]:
+        lines.append(f"External filler: {external['population']} | Reinforcing: {external['reinforcing']} | Deferred: {external['deferred']}")
     outcomes = {"mastered": "All required questions mastered",
                 "cycle_exhausted": "Cycle budget exhausted",
                 "spacing_blocked": "Insufficient eligible filler"}
