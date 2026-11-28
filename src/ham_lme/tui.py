@@ -37,10 +37,15 @@ def prompt_row(height, visible_lines):
     return min(height-2, visible_lines+1)
 
 
-def run(path, sid):
-    curses.wrapper(_run,path,sid)
+CREG = "C Certain | R Reasoned | E Elimination | G Guess"
 
-def _run(screen,path,sid):
+def instant_complete(entry):
+    return re.fullmatch(r"[A-D]-?[CREG]", entry, re.I) is not None
+
+def run(path, sid, *, instant=False):
+    curses.wrapper(_run,path,sid,instant)
+
+def _run(screen,path,sid,instant=False):
     screen.keypad(True)
     entry = ""
     error = ""
@@ -74,23 +79,27 @@ def _run(screen,path,sid):
                 except (OSError, ValueError) as exc:
                     export_message = f"Export failed: {exc}; use export command to retry."
             right = ["EXAM COMPLETE", "", *score_lines(stats), "", "Diagnostic export:", export_message]
+        legend = wrap_lines([CREG], w-mid-5) if current else []
+        capacity = h-5-len(legend)
         for y in range(h-1):
             screen.addch(y,mid,curses.ACS_VLINE)
         for i,(lines,x,width) in enumerate(((left,2,mid-4),(right,mid+3,w-mid-5))):
             wrapped = wrap_lines(lines,width)
-            offsets[i] = max(0,min(offsets[i],max(0,len(wrapped)-(h-5))))
-            for y,line in enumerate(wrapped[offsets[i]:offsets[i]+h-5]):
+            offsets[i] = max(0,min(offsets[i],max(0,len(wrapped)-(capacity))))
+            for y,line in enumerate(wrapped[offsets[i]:offsets[i]+capacity]):
                 attr = curses.A_BOLD if line in ("PREVIOUS QUESTION","RUNNING SCORE","EXAM COMPLETE","CORRECT","INCORRECT") or line.startswith("QUESTION ") else curses.A_NORMAL
                 screen.addnstr(y,x,line,width,attr)
             if i == 1:
-                visible = min(h-5,len(wrapped)-offsets[i])
-                if len(wrapped)>h-5:
-                    screen.addnstr(h-4,x,f"Lines {offsets[i]+1}-{offsets[i]+visible}/{len(wrapped)}",width)
-        py = h-2 if error or len(wrapped)>h-4 else prompt_row(h,visible)
+                visible = min(capacity,len(wrapped)-offsets[i])
+                if len(wrapped)>capacity:
+                    screen.addnstr(capacity,x,f"Lines {offsets[i]+1}-{offsets[i]+visible}/{len(wrapped)}",width)
+        py = h-2-len(legend) if error or len(wrapped)>capacity else min(h-2-len(legend),visible+1)
         if error:
-            screen.addnstr(h-3,mid+3,error,w-mid-5)
-        prompt = "Answer (e.g. CC): "+entry if current else "Q: exit"
+            screen.addnstr(h-3-len(legend),mid+3,error,w-mid-5)
+        prompt = (("Answer: " if instant else "Answer (e.g. CC): ")+entry) if current else "Q: exit"
         screen.addnstr(py,mid+3,prompt,w-mid-5)
+        for i,line in enumerate(legend):
+            screen.addnstr(py+1+i,mid+3,line,w-mid-5,curses.A_DIM)
         screen.addnstr(h-1,0,"Up/Down: right scroll | PgUp/PgDn: left scroll | Q: save & quit",w-1)
         screen.move(py,min(w-2,mid+3+len(prompt)))
         screen.refresh()
@@ -102,10 +111,16 @@ def _run(screen,path,sid):
         elif key == curses.KEY_DOWN:
             offsets[1]+=1
         elif key == curses.KEY_PPAGE:
-            offsets[0]-=max(1,h-5)
+            offsets[0]-=max(1,capacity)
         elif key == curses.KEY_NPAGE:
-            offsets[0]+=max(1,h-5)
-        elif current and key in (10,13,curses.KEY_ENTER):
+            offsets[0]+=max(1,capacity)
+        elif key in (curses.KEY_BACKSPACE,127,8):
+            entry = entry[:-1]
+            error = ""
+        elif current and 32 <= key <= 126 and len(entry)<12:
+            entry += chr(key)
+            error = ""
+        if current and (key in (10,13,curses.KEY_ENTER) or (instant and instant_complete(entry))):
             try:
                 submit(path,sid,current[0],entry,time.monotonic()-started)
             except ValueError as exc:
@@ -115,7 +130,3 @@ def _run(screen,path,sid):
                 entry,error = "",""
                 offsets = [0,0]
                 started = time.monotonic()
-        elif key in (curses.KEY_BACKSPACE,127,8):
-            entry = entry[:-1]
-        elif current and 32 <= key <= 126 and len(entry)<12:
-            entry += chr(key)
