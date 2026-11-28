@@ -6,6 +6,8 @@ from .synthetic import seed
 from .engine import select_questions
 from .session import create_session
 from .tui import run
+from .plan import load_plan
+from .export import export_session
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="ham-lme")
@@ -18,6 +20,10 @@ def main(argv=None):
     exam.add_argument("--classes",default="T,G,E")
     exam.add_argument("--synthetic",action="store_true")
     exam.add_argument("--seed",type=int)
+    exam.add_argument("--plan",type=Path)
+    export = commands.add_parser("export")
+    export.add_argument("session",type=int)
+    export.add_argument("--output",type=Path)
     resume = commands.add_parser("resume")
     resume.add_argument("session",type=int)
     args = parser.parse_args(argv)
@@ -32,15 +38,22 @@ def main(argv=None):
         else:
             if not args.db.is_file():
                 raise ValueError("Database does not exist; initialize it first")
+            if args.command == "export":
+                print(export_session(args.db,args.session,args.output))
+                return
             if args.command == "exam":
-                questions = select_questions(args.db,args.questions,args.classes.upper().split(","),
-                                             synthetic=args.synthetic,seed=args.seed)
+                plan = load_plan(args.plan) if args.plan else None
+                questions = select_questions(args.db,plan.questions if plan else args.questions,
+                    plan.classes if plan else args.classes.upper().split(","),
+                    synthetic=args.synthetic,seed=args.seed,
+                    shuffle_questions=plan.randomize_questions if plan else True,
+                    shuffle_answers=plan.randomize_answers if plan else True)
                 sid = create_session(args.db,questions)
             else:
                 sid = args.session
             run(args.db,sid)
             print(f"Session {sid}; resume with: ham-lme --db {args.db} resume {sid}")
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         parser.error(str(exc))
 
 if __name__ == "__main__":
