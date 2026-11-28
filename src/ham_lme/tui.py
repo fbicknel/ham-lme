@@ -2,6 +2,7 @@
 import curses
 import textwrap
 import time
+from .export import export_session
 from .session import next_question, submit, load_attempts, session_status, session_statistics
 
 def question_lines(q):
@@ -36,6 +37,7 @@ def _run(screen,path,sid):
     offsets = [0,0]
     started = time.monotonic()
     current = next_question(path,sid)
+    export_message = None
     while True:
         screen.erase()
         h,w = screen.getmaxyx()
@@ -56,7 +58,12 @@ def _run(screen,path,sid):
         if current:
             right += question_lines(current[1])
         else:
-            right = ["EXAM COMPLETE", "", *score_lines(stats), "", "Export not implemented yet."]
+            if export_message is None:
+                try:
+                    export_message = str(export_session(path,sid))
+                except (OSError, ValueError) as exc:
+                    export_message = f"Export failed: {exc}; use export command to retry."
+            right = ["EXAM COMPLETE", "", *score_lines(stats), "", "Diagnostic export:", export_message]
         for y in range(h-1):
             screen.addch(y,mid,curses.ACS_VLINE)
         for i,(lines,x,width) in enumerate(((left,0,mid-1),(right,mid+2,w-mid-3))):
