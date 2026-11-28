@@ -3,6 +3,7 @@ from contextlib import closing
 from dataclasses import asdict
 import json
 import math
+import random
 from .database import connect
 from . import mastery_store, scheduler
 from .engine import Question, Attempt, evaluate, statistics
@@ -223,7 +224,7 @@ def list_sessions(path):
     with closing(connect(path)) as db:
         db.execute("BEGIN")
         result = []
-        for row in db.execute("""SELECT id, created_at, completed_at,
+        for row in db.execute("""SELECT id, created_at, completed_at, source_session_id,
                 datetime(created_at,'localtime') AS local_created,
                 datetime(completed_at,'localtime') AS local_completed
                 FROM exam_session ORDER BY id DESC""").fetchall():
@@ -231,10 +232,45 @@ def list_sessions(path):
             report = _mastery_report(db, sid)
             population = db.execute("SELECT count(DISTINCT question_id) FROM exam_question WHERE session_id=?", (sid,)).fetchone()[0]
             answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
-            result.append({"id": sid, "created": row["local_created"],
+            result.append({"id": sid, "source_session_id": row["source_session_id"], "created": row["local_created"],
                 "completed": row["local_completed"],
                 "population": report["population"] if report is not None else population,
                 "answered": answered,
                 "mastered": report["mastered"] if report is not None else None,
                 "outcome": report["outcome"] if report is not None else None})
         return result
+
+
+def review_session(path, source=None):
+    """Create a new adaptive session from a completed source's snapshots."""
+    from .mastery import Policy
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        if source is None:
+            row = db.execute("SELECT id FROM exam_session WHERE completed_at IS NOT NULL ORDER BY completed_at DESC,id DESC LIMIT 1").fetchone()
+            if row is None:
+                raise ValueError("No completed examination")
+            source = row[0]
+        if _require(db, source)["completed_at"] is None:
+            raise ValueError("Review requires a completed examination; use resume instead")
+        adaptive = db.execute("SELECT 1 FROM adaptive_exam WHERE session_id=?", (source,)).fetchone()
+        wider = []
+        if adaptive:
+            rows = db.execute("SELECT initial,snapshot FROM adaptive_candidate WHERE session_id=? ORDER BY ordinal", (source,)).fetchall()
+            questions = [_decode(r["snapshot"]) for r in rows if r["initial"]]
+            wider = [_decode(r["snapshot"]) for r in rows if not r["initial"]]
+        else:
+            questions = []
+            seen = set()
+            for row in db.execute("SELECT question_id,snapshot FROM exam_question WHERE session_id=? ORDER BY position", (source,)):
+                if row["question_id"] not in seen:
+                    questions.append(_decode(row["snapshot"]))
+                    seen.add(row["question_id"])
+        if not questions:
+            raise ValueError("Source examination has no questions")
+        random.shuffle(questions)
+        sid = db.execute("INSERT INTO exam_session(source_session_id) VALUES (?)", (source,)).lastrowid
+        mastery_store.configure(db, sid, mastery_store.session_policy(db, source) or Policy())
+        scheduler.configure(db, sid, questions, wider, True)
+        scheduler.schedule(db, sid)
+        return sid
