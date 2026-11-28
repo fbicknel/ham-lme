@@ -6,7 +6,7 @@ from pathlib import Path
 from .database import migrate
 from .synthetic import seed
 from .engine import select_questions
-from .session import create_session
+from .session import create_session, latest_unfinished
 from .tui import run
 from .plan import load_plan
 from .export import export_session
@@ -25,11 +25,13 @@ def main(argv=None):
     exam.add_argument("--seed",type=int)
     exam.add_argument("--plan",type=Path)
     exam.add_argument("--instant",action="store_true",help="Submit complete CREG answers without Enter")
+    exam.add_argument("--active-right","--active_right",action="store_true")
     export = commands.add_parser("export")
     export.add_argument("session",type=int)
     export.add_argument("--output",type=Path)
     resume = commands.add_parser("resume")
-    resume.add_argument("session",type=int)
+    resume.add_argument("session",type=int,nargs="?")
+    resume.add_argument("--active-right","--active_right",action="store_true")
     resume.add_argument("--instant",action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -58,8 +60,15 @@ def main(argv=None):
                     shuffle_answers=plan.randomize_answers if plan else True)
                 sid = create_session(args.db,questions)
             else:
-                sid = args.session
-            run(args.db,sid,instant=True) if args.instant else run(args.db,sid)
+                sid = args.session if args.session is not None else latest_unfinished(args.db)
+            options = {}
+            if args.instant:
+                options['instant'] = True
+            if args.active_right:
+                options['active_right'] = True
+            if run(args.db,sid,**options) == 'discarded':
+                print(f'Session {sid} discarded')
+                return
             print(f"Session {sid}; resume with: ham-lme --db {args.db} resume {sid}")
     except (ValueError, OSError, sqlite3.Error) as exc:
         parser.error(str(exc))
