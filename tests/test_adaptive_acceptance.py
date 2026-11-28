@@ -66,3 +66,18 @@ def test_unlimited_beyond_default_budget(sample_db):
         answer(sample_db,sid,correct)
     assert next_question(sample_db,sid) is None
     assert mastery_report(sample_db,sid)["outcome"]=="mastered"
+
+
+def test_completed_report_stable_after_discard(sample_db,tmp_path):
+    q,filler=population(sample_db)
+    first=create_session(sample_db,[q])
+    answer(sample_db,first,False)
+    sid=create_session(sample_db,[q],adaptive=True,mastery_policy=Policy((1,2)))
+    answer(sample_db,sid)
+    before=mastery_report(sample_db,sid)
+    assert before["outcome"]=="spacing_blocked"
+    assert before["reinforcing"]==1
+    discard_session(sample_db,first)
+    assert mastery_report(sample_db,sid)==before
+    data=json.loads(export_session(sample_db,sid,tmp_path/"stable.json").read_text())
+    assert data["mastery"]==before

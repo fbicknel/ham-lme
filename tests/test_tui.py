@@ -21,7 +21,7 @@ def test_wrapping():
     assert wrap_lines(["abcdef",""],3) == ["abc","def",""]
 
 def test_score_lines():
-    assert score_lines(statistics([]))[0] == "Overall: 0/0 correct; 0 certain correct"
+    assert score_lines(statistics([]))[0] == "Overall: 0/0 correct; 0 qualifying correct"
 
 def test_cli_seed(tmp_path):
     path = tmp_path/"demo.db"

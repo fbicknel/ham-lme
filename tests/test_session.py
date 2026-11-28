@@ -72,6 +72,6 @@ def test_upgrade(tmp_path):
         db.executescript(MIGRATIONS[0]+"PRAGMA user_version=1;")
         db.execute("INSERT INTO topic(name) VALUES ('preserved')")
         db.commit()
-    assert migrate(path) == [2, 3, 4, 5, 6, 7]
+    assert migrate(path) == [2, 3, 4, 5, 6, 7, 8]
     with closing(connect(path)) as db:
         assert db.execute("SELECT name FROM topic").fetchone()[0] == "preserved"

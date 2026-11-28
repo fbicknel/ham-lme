@@ -57,3 +57,9 @@ def test_scoring(sample_db):
 
 def test_empty_statistics():
     assert statistics([])["overall"]["mastery"] is None
+
+
+def test_reasoned_qualifies(sample_db):
+    q = select(sample_db, 1, "T")[0]
+    letter = next(d for d,c in zip("ABCD",q.choices) if c[0]==q.correct_choice)
+    assert statistics([evaluate(q,letter+"R")])["overall"]["mastery"] == 1

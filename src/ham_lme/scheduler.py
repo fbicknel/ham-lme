@@ -7,7 +7,7 @@ from .mastery_store import current_state
 
 
 def configure(db, sid, initial, wider, shuffle_answers):
-    db.execute("INSERT INTO adaptive_exam VALUES (?,?,NULL)", (sid, int(shuffle_answers)))
+    db.execute("INSERT INTO adaptive_exam(session_id,shuffle_answers,outcome) VALUES (?,?,NULL)", (sid, int(shuffle_answers)))
     seen = set()
     for is_initial, questions in ((1, initial), (0, wider)):
         for q in questions:
