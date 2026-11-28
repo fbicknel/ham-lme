@@ -7,7 +7,7 @@ from .database import migrate, connect, MIGRATIONS
 from contextlib import closing
 from .synthetic import seed
 from .engine import select_questions
-from .session import create_session, latest_unfinished, list_sessions
+from .session import create_session, latest_unfinished, list_sessions, review_session
 from .tui import run
 from .plan import load_plan
 from .mastery import Policy
@@ -40,7 +40,11 @@ def main(argv=None):
     resume.add_argument("session",type=int,nargs="?")
     resume.add_argument("--active-right","--active_right",action="store_true")
     resume.add_argument("--instant",action="store_true")
-    for command in (exam, resume):
+    review = commands.add_parser("review", help="Review a completed examination")
+    review.add_argument("session", type=int, nargs="?")
+    review.add_argument("--instant", action="store_true")
+    review.add_argument("--active-right","--active_right",action="store_true")
+    for command in (exam, resume, review):
         command.add_argument("--show-active-mastery", action="store_true", help="Show individual mastery before answering")
     args = parser.parse_args(argv)
     try:
@@ -68,11 +72,11 @@ def main(argv=None):
                 if not rows:
                     print("No retained examinations.")
                     return
-                print(f"{'ID':>5}  {'Started (local)':19}  {'Status':10}  {'Population':>10}  {'Answered':>8}  Mastery")
+                print(f"{'ID':>5}  {'Started (local)':19}  {'Status':10}  {'Population':>10}  {'Answered':>8}  Mastery  Source")
                 for row in rows:
                     status = "Completed" if row["completed"] else "Unfinished"
                     mastery = "-" if row["mastered"] is None else f"{row['mastered']}/{row['population']}"
-                    print(f"{row['id']:>5}  {row['created']:19}  {status:10}  {row['population']:>10}  {row['answered']:>8}  {mastery}")
+                    print(f"{row['id']:>5}  {row['created']:19}  {status:10}  {row['population']:>10}  {row['answered']:>8}  {mastery:7}  {row['source_session_id'] or '-'}")
                 return
             if args.command == "export":
                 print(export_session(args.db,args.session,args.output))
@@ -101,6 +105,8 @@ def main(argv=None):
                         wider=wider,shuffle_answers=plan.randomize_answers if plan else True)
                 else:
                     sid = create_session(args.db,questions)
+            elif args.command == "review":
+                sid = review_session(args.db, args.session)
             else:
                 sid = args.session if args.session is not None else latest_unfinished(args.db)
             options = {}
