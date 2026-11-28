@@ -39,9 +39,9 @@ def mastery_lines(report):
     external = report.get("external")
     if external and external["population"]:
         lines.append(f"External filler: {external['population']} | Reinforcing: {external['reinforcing']} | Deferred: {external['deferred']}")
-    outcomes = {"mastered": "All required questions mastered",
-                "cycle_exhausted": "Cycle budget exhausted",
-                "spacing_blocked": "Insufficient eligible filler"}
+    outcomes = {"mastered": "Mastery achieved",
+                "cycle_exhausted": "Mastery cycle limit reached",
+                "spacing_blocked": "Reinforcement blocked: insufficient eligible spacing"}
     if report["outcome"]:
         lines.append(outcomes[report["outcome"]])
     return lines
@@ -67,10 +67,10 @@ def feedback_lines(info, *, answered=False):
         cycle = info["failed_cycles"] + 1
         lines[0] += f" | Cycle {cycle}/{limit}" if limit is not None else f" | Cycle {cycle} (unlimited)"
     if answered and info["interval"] is not None:
-        lines.append(f"Next reinforcement: after {info['interval']} intervening questions (minimum)")
+        lines.append(f"Next reinforcement: after {info['interval']} intervening {'question' if info['interval'] == 1 else 'questions'} (minimum)")
     total, wrong = info["presentations"], info["incorrect"]
     rate = f" ({wrong/total:.0%})" if total else ""
-    lines.append(f"History: {total} presentations | {wrong} incorrect{rate}")
+    lines.append(f"History: {total} {'presentation' if total == 1 else 'presentations'} | {wrong} incorrect{rate}")
     return lines
 
 
@@ -91,11 +91,11 @@ CREG = "C Certain | R Reasoned | E Elimination | G Guess"
 def instant_complete(entry):
     return re.fullmatch(r"[A-D]-?[CREG]", entry, re.I) is not None
 
-def run(path, sid, *, instant=False, active_right=False):
+def run(path, sid, *, instant=False, active_right=False, show_active_mastery=False):
     with TemporaryDirectory(prefix='ham-lme-figures-') as directory:
-        return curses.wrapper(_run,path,sid,instant,active_right,directory)
+        return curses.wrapper(_run,path,sid,instant,active_right,directory,show_active_mastery)
 
-def _run(screen,path,sid,instant=False,active_right=False,directory=None):
+def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False):
     screen.keypad(True)
     command = None
     confirm = False
@@ -143,7 +143,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None):
         if report is not None:
             right += [f"Initial population: {report['population']}", f"Mastered: {report['mastered']}/{report['population']}", ""]
         if current:
-            if report is not None:
+            if report is not None and show_active_mastery:
                 right += feedback_lines(question_feedback(path,sid,current[0])) + [""]
             right += question_lines(current[1])
         else:
@@ -153,6 +153,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None):
                 except (OSError, ValueError) as exc:
                     export_message = f"Export failed: {exc}; use export command to retry."
             right = ["EXAM COMPLETE", "", *score_lines(stats), "", *mastery_lines(report), "", "Diagnostic export:", export_message]
+            if report is not None:
+                right.insert(2, f"Total presentations: {report['presentations']}")
         ax,aw = (mid+3,w-mid-5) if active_right else (2,mid-4)
         rx,rw = (2,mid-4) if active_right else (mid+3,w-mid-5)
         legend = wrap_lines([CREG], aw) if current else []
