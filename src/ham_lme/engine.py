@@ -26,7 +26,8 @@ class Attempt:
     correct: bool
 
 def select_questions(path, count, classes, *, synthetic=False, as_of=None,
-                     seed=None, shuffle_questions=True, shuffle_answers=True):
+                     seed=None, shuffle_questions=True, shuffle_answers=True,
+                     include=(), quotas=None):
     """Select without replacement from the latest effective revision per class."""
     classes = tuple(dict.fromkeys(classes))
     if not classes or any(c not in ("T", "G", "E") for c in classes):
@@ -52,7 +53,28 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
         """, (int(synthetic), day, day, *classes)).fetchall()
         if count > len(rows):
             raise ValueError(f"Requested {count} questions; only {len(rows)} available")
-        selected = rng.sample(rows, count)
+        include = tuple(include)
+        by_id = {r["official_id"]: r for r in rows}
+        if len(set(include)) != len(include) or len(include) > count:
+            raise ValueError("Invalid required question count or duplicate IDs")
+        missing = set(include) - by_id.keys()
+        if missing:
+            raise ValueError("Unavailable required questions: " + ", ".join(sorted(missing)))
+        selected = [by_id[i] for i in include]
+        remaining = [r for r in rows if r["official_id"] not in include]
+        if quotas is None:
+            selected += rng.sample(remaining, count-len(selected))
+        else:
+            if set(quotas) != set(classes) or any(type(n) is not int or n < 0 for n in quotas.values()) or sum(quotas.values()) != count:
+                raise ValueError("Invalid class quotas")
+            for cls in classes:
+                needed = quotas[cls] - sum(r["license_class"] == cls for r in selected)
+                candidates = [r for r in remaining if r["license_class"] == cls]
+                if needed < 0 or needed > len(candidates):
+                    raise ValueError(f"Cannot satisfy quota for {cls}")
+                selected += rng.sample(candidates, needed)
+        if shuffle_questions and (include or quotas is not None):
+            rng.shuffle(selected)
         if not shuffle_questions:
             selected.sort(key=lambda row: row["id"])
         questions = []
