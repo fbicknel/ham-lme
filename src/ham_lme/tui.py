@@ -3,12 +3,14 @@ import curses
 import re
 import textwrap
 import time
+from tempfile import TemporaryDirectory
+from .figure_viewer import show_figures
 from .export import export_session
 from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session
 
 def question_lines(q):
     return [q.wording, ""] + [line for letter,choice in zip("ABCD",q.choices) for line in (f"{letter}. {choice[1]}", "")] + (
-        ["", f"Figure: {q.figure} (viewer not implemented)"] if q.figure else [])
+        ["", f"Figure: {q.figure} (F2: view active; F3: review)"] if q.figure else [])
 
 def evaluation_lines(a):
     correct = next(letter for letter,choice in zip("ABCD",a.question.choices)
@@ -43,9 +45,10 @@ def instant_complete(entry):
     return re.fullmatch(r"[A-D]-?[CREG]", entry, re.I) is not None
 
 def run(path, sid, *, instant=False, active_right=False):
-    return curses.wrapper(_run,path,sid,instant,active_right)
+    with TemporaryDirectory(prefix='ham-lme-figures-') as directory:
+        return curses.wrapper(_run,path,sid,instant,active_right,directory)
 
-def _run(screen,path,sid,instant=False,active_right=False):
+def _run(screen,path,sid,instant=False,active_right=False,directory=None):
     screen.keypad(True)
     command = None
     confirm = False
@@ -136,7 +139,7 @@ def _run(screen,path,sid,instant=False,active_right=False):
         screen.addnstr(py,ax,prompt,aw)
         for i,line in enumerate(legend):
             screen.addnstr(py+1+i,ax,line,aw,curses.A_DIM)
-        screen.addnstr(h-1,0,f"Session {sid} | Up/Down: active | PgUp/PgDn: review | Q: quit | : commands",w-1)
+        screen.addnstr(h-1,0,f"Session {sid} | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Q: quit | : commands",w-1)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
         key = screen.getch()
@@ -195,6 +198,16 @@ def _run(screen,path,sid,instant=False,active_right=False):
             continue
         if key == 27:
             entry,error = "",""
+            continue
+        if key in (curses.KEY_F2,curses.KEY_F3):
+            q = (current[1] if current else None) if key == curses.KEY_F2 else (attempts[-1].question if attempts else None)
+            try:
+                if q is None:
+                    raise ValueError("No question in this pane")
+                show_figures(path,q,directory)
+                error = "Figure viewer launched"
+            except (ValueError,OSError) as exc:
+                error = str(exc)
             continue
         if key == curses.KEY_UP:
             offsets[1]-=1
