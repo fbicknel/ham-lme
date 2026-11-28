@@ -1,5 +1,6 @@
 """Read NCVEC DOCX pools without modifying installed data."""
 from dataclasses import dataclass, asdict
+from .shuffle_audit import shuffle_safe
 from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile
@@ -27,7 +28,7 @@ class QuestionRecord:
 
     @property
     def checksum(self):
-        return sha256(json.dumps(asdict(self), ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        return sha256(json.dumps(dict(asdict(self), shuffle_safe=False), ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 @dataclass(frozen=True)
 class ParsedPool:
@@ -104,5 +105,4 @@ def parse_block(block):
         raise ValueError(f'Invalid question/choices: {m[1]}')
     text = '\n'.join(wording)
     refs = tuple(dict.fromkeys(FIGURE.findall(text)))
-    # Conservative: keep source answer order until semantic shuffle audit.
-    return QuestionRecord(m[1], text, tuple(choices), m[2], m[3], False, refs, False)
+    return QuestionRecord(m[1], text, tuple(choices), m[2], m[3], False, refs, shuffle_safe(text, choices))
