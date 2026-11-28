@@ -1,0 +1,80 @@
+"""Persistent examination sessions with immutable question snapshots."""
+from contextlib import closing
+from dataclasses import asdict
+import json
+import math
+from .database import connect
+from .engine import Question, Attempt, evaluate, statistics
+
+def _decode(snapshot):
+    data = json.loads(snapshot)
+    data["choices"] = tuple(tuple(c) for c in data["choices"])
+    return Question(**data)
+
+def create_session(path, questions):
+    questions = list(questions)
+    if not questions:
+        raise ValueError("An exam requires questions")
+    with closing(connect(path)) as db, db:
+        sid = db.execute("INSERT INTO exam_session DEFAULT VALUES").lastrowid
+        db.executemany("INSERT INTO exam_question VALUES (?,?,?,?)",
+            [(sid, i, q.id, json.dumps(asdict(q))) for i,q in enumerate(questions)])
+        return sid
+
+def _require(db, sid):
+    row = db.execute("SELECT * FROM exam_session WHERE id=?", (sid,)).fetchone()
+    if row is None:
+        raise ValueError("Unknown session")
+    return row
+
+def _next(db, sid):
+    return db.execute("""
+        SELECT q.* FROM exam_question q LEFT JOIN attempt a
+        ON a.session_id=q.session_id AND a.position=q.position
+        WHERE q.session_id=? AND a.position IS NULL ORDER BY q.position LIMIT 1
+    """, (sid,)).fetchone()
+
+def next_question(path, sid):
+    with closing(connect(path)) as db:
+        _require(db, sid)
+        row = _next(db, sid)
+        return (row["position"], _decode(row["snapshot"])) if row else None
+
+def submit(path, sid, position, value, elapsed_seconds):
+    if not math.isfinite(elapsed_seconds) or elapsed_seconds < 0:
+        raise ValueError("Invalid elapsed time")
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        _require(db, sid)
+        row = _next(db, sid)
+        if row is None or row["position"] != position:
+            raise ValueError("Question is not the next unanswered question")
+        result = evaluate(_decode(row["snapshot"]), value)
+        db.execute("""INSERT INTO attempt
+            (session_id,position,displayed_choice,original_choice,confidence,correct,elapsed_seconds)
+            VALUES (?,?,?,?,?,?,?)""",
+            (sid, position, result.displayed_choice, result.original_choice,
+             result.confidence, int(result.correct), elapsed_seconds))
+        if _next(db, sid) is None:
+            db.execute("UPDATE exam_session SET completed_at=CURRENT_TIMESTAMP WHERE id=?", (sid,))
+        return result
+
+def load_attempts(path, sid):
+    with closing(connect(path)) as db:
+        _require(db, sid)
+        rows = db.execute("""SELECT a.*, q.snapshot FROM attempt a JOIN exam_question q
+            ON q.session_id=a.session_id AND q.position=a.position
+            WHERE a.session_id=? ORDER BY a.position""", (sid,))
+        return [Attempt(_decode(r["snapshot"]), r["displayed_choice"],
+                        r["original_choice"], r["confidence"], bool(r["correct"])) for r in rows]
+
+def session_statistics(path, sid):
+    return statistics(load_attempts(path, sid))
+
+def session_status(path, sid):
+    with closing(connect(path)) as db:
+        row = _require(db, sid)
+        total = db.execute("SELECT count(*) FROM exam_question WHERE session_id=?", (sid,)).fetchone()[0]
+        answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
+        return {"id": sid, "total": total, "answered": answered,
+                "completed": row["completed_at"] is not None}
