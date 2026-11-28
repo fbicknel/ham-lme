@@ -135,7 +135,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None):
         if command is not None:
             prompt = ":"+command
         if confirm:
-            prompt = "Quit, retain session? y/n"
+            prompt = "Quit: Y=retain, N=discard, Esc=cancel"
         screen.addnstr(py,ax,prompt,aw)
         for i,line in enumerate(legend):
             screen.addnstr(py+1+i,ax,line,aw,curses.A_DIM)
@@ -146,7 +146,10 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None):
         if confirm:
             if key in (ord("y"),ord("Y")):
                 return
-            if key in (ord("n"),ord("N"),27):
+            if key in (ord("n"),ord("N")):
+                discard_session(path,sid)
+                return "discarded"
+            if key == 27:
                 confirm = False
             continue
         if command is not None:
