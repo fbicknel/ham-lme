@@ -1,0 +1,3 @@
+# Persistent sessions
+
+Migration 2 adds exam_session, exam_question and attempt. Session creation stores immutable JSON question snapshots including original answer identifiers and display order. Positions are zero-based. submit requires the expected position, validated CREG input and finite nonnegative elapsed seconds supplied by the caller. BEGIN IMMEDIATE serializes competing submissions; the answer and completion timestamp commit together. Invalid submissions roll back. next_question resumes by session ID; load_attempts reconstructs scoring data. Timing across pauses, session discovery, UI and export are future work. Elapsed seconds and timestamps are stored in SQLite but not yet exposed in the scoring Attempt object.
