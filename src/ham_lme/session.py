@@ -111,3 +111,19 @@ def discard_session(path, sid):
         db.execute("DELETE FROM exam_session WHERE id=?", (sid,))
         for qid in ids:
             mastery_store.rebuild(db, qid)
+
+
+def mastery_report(path, sid):
+    from .mastery import Status
+    with closing(connect(path)) as db:
+        config = db.execute("SELECT outcome FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
+        if config is None:
+            return None
+        ids = [r[0] for r in db.execute(
+            "SELECT question_id FROM adaptive_candidate WHERE session_id=? AND initial=1", (sid,))]
+        states = [mastery_store.current_state(db, sid, qid) for qid in ids]
+        counts = {status.value: sum(s.status == status for s in states) for status in Status}
+        answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
+        qualifying = db.execute("SELECT count(*) FROM attempt WHERE session_id=? AND correct=1 AND confidence IN ('C','R')", (sid,)).fetchone()[0]
+        return {"population": len(ids), "presentations": answered,
+                "qualifying": qualifying, "outcome": config["outcome"], **counts}
