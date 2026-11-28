@@ -4,9 +4,9 @@ from pathlib import Path
 import json
 import os
 import tempfile
-import yaml
 from .database import connect
-from .session import session_statistics
+from .session import _decode
+from .engine import Attempt, statistics
 
 def export_session(path,sid,destination=None):
     with closing(connect(path)) as db:
@@ -21,9 +21,12 @@ def export_session(path,sid,destination=None):
             LEFT JOIN attempt a ON a.session_id=q.session_id AND a.position=q.position
             WHERE q.session_id=? ORDER BY q.position""",(sid,)).fetchall()
         questions = []
+        attempts = []
         for row in rows:
             item = json.loads(row["snapshot"])
-            item.pop("id")
+            qid = item.pop("id")
+            item["topics"] = [dict(t) for t in db.execute("SELECT t.name, qt.is_primary FROM question_topic qt JOIN topic t ON t.id=qt.topic_id WHERE qt.question_id=? ORDER BY qt.is_primary DESC,t.name",(qid,))]
+            item["correct_displayed_choice"] = next(d for d,c in zip("ABCD",item["choices"]) if c[0]==item["correct_choice"])
             item["position"] = row["position"]+1
             item["synthetic"] = bool(row["synthetic"])
             item["choices"] = [{"displayed":d,"original":c[0],"wording":c[1]}
@@ -32,9 +35,11 @@ def export_session(path,sid,destination=None):
                 k: bool(row[k]) if k=="correct" else row[k]
                 for k in ("displayed_choice","original_choice","confidence","correct","elapsed_seconds","answered_at")}
             questions.append(item)
-        data = {"version":1,"session":dict(session),"statistics":session_statistics(path,sid),
+            if item["attempt"] is not None:
+                attempts.append(Attempt(_decode(row["snapshot"]),row["displayed_choice"],row["original_choice"],row["confidence"],bool(row["correct"])))
+        data = {"version":1,"session":dict(session),"statistics":statistics(attempts),
                 "questions":questions}
-    target = Path(destination) if destination else Path("exports")/f"{Path(path).stem}-session-{sid}.yaml"
+    target = Path(destination) if destination else Path("exports")/f"{Path(path).stem}-session-{sid}.json"
     target = target.resolve()
     if target == Path(path).resolve():
         raise ValueError("Export cannot overwrite database")
@@ -43,7 +48,8 @@ def export_session(path,sid,destination=None):
     try:
         with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=target.parent,delete=False) as stream:
             temp = Path(stream.name)
-            yaml.safe_dump(data,stream,sort_keys=False,allow_unicode=True)
+            json.dump(data,stream,indent=2,ensure_ascii=False,allow_nan=False)
+            stream.write("\n")
         os.replace(temp,target)
     finally:
         if temp is not None:
