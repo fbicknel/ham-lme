@@ -17,3 +17,9 @@ def test_pending_candidate(tmp_path):
     candidate.write_text(json.dumps(dict(version=1,baseline="test",entries=[])))
     assert pull(tmp_path/"db",candidate,tmp_path/"cache") == {"baseline":"test","entries":[]}
     assert not (tmp_path/"cache").exists()
+
+
+def test_extra_sept_revision():
+    old = "https://ncvec.org/downloads/2024-2028%20Extra%20Class%20Question%20Pool%20and%20Syllabus%20Public%20Release%20with%203rd%20Errata%20Sept%2025%202025.docx"
+    new = "https://ncvec.org/downloads/2024-2028%20Extra%20Class%20Question%20Pool%20and%20Syllabus%20Public%20Release%20with%204th%20Errata%20Feb%204%202026.docx"
+    assert select_document([old,new]) == ("2026-02-04",new)
