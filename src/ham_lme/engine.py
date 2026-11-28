@@ -110,7 +110,7 @@ def statistics(attempts):
     def summarize(items):
         total = len(items)
         correct = sum(a.correct for a in items)
-        mastered = sum(a.correct and a.confidence == "C" for a in items)
+        mastered = sum(a.correct and a.confidence in ("C", "R") for a in items)
         return {
             "total": total, "correct": correct, "mastered": mastered,
             "score": correct / total if total else None,
