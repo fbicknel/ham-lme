@@ -74,6 +74,32 @@ MIGRATIONS = (
         FOREIGN KEY(session_id, position) REFERENCES exam_question(session_id, position)
     );
     """,
+    """
+    CREATE TABLE pool_provenance (
+        pool_id INTEGER PRIMARY KEY REFERENCES pool(id),
+        source_checksum TEXT NOT NULL,
+        installed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(source_checksum)
+    );
+    CREATE TABLE withdrawn_question (
+        pool_id INTEGER NOT NULL REFERENCES pool(id),
+        official_id TEXT NOT NULL,
+        checksum TEXT NOT NULL,
+        PRIMARY KEY(pool_id, official_id)
+    );
+    CREATE TABLE pool_figure (
+        pool_id INTEGER NOT NULL REFERENCES pool(id),
+        figure_id TEXT NOT NULL,
+        checksum TEXT NOT NULL,
+        image BLOB NOT NULL,
+        PRIMARY KEY(pool_id, figure_id)
+    );
+    CREATE TABLE question_provenance (
+        question_id INTEGER PRIMARY KEY REFERENCES question(id),
+        checksum TEXT NOT NULL,
+        citation TEXT NOT NULL
+    );
+    """,
 )
 
 def connect(path):
