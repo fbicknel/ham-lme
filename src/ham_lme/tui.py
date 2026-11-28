@@ -44,6 +44,13 @@ def mastery_lines(report):
                 "spacing_blocked": "Reinforcement blocked: insufficient eligible spacing"}
     if report["outcome"]:
         lines.append(outcomes[report["outcome"]])
+        if "revocations" in report:
+            lines.append(f"Mastery revocations: {report['revocations']}")
+        if report.get("outstanding"):
+            lines += ["", "OUTSTANDING QUESTIONS"]
+            for q in report["outstanding"]:
+                lines.append(f"{q['official_id']} | {q['status']} | {q['presentations']} shown, {q['incorrect']} incorrect" + (" | external" if q["external"] else ""))
+                lines.append(q["wording"])
     return lines
 
 
