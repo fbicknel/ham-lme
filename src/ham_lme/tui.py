@@ -6,7 +6,7 @@ import time
 from tempfile import TemporaryDirectory
 from .figure_viewer import show_figures
 from .export import export_session
-from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session
+from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, mastery_report
 
 def question_lines(q):
     return [q.wording, ""] + [line for letter,choice in zip("ABCD",q.choices) for line in (f"{letter}. {choice[1]}", "")] + (
@@ -26,6 +26,21 @@ def score_lines(stats):
     for label, s in [("Overall",stats["overall"]), *stats["classes"].items()]:
         lines.append(f"{label}: {s['correct']}/{s['total']} correct; {s['mastered']} certain correct")
     return lines
+
+def mastery_lines(report):
+    if report is None:
+        return []
+    lines = ["MASTERY", f"Mastered: {report['mastered']}/{report['population']} distinct questions",
+             f"Reinforcing: {report['reinforcing']} | Deferred: {report['deferred']}",
+             f"Unseen: {report['unseen']}",
+             f"Qualifying answers: {report['qualifying']}/{report['presentations']}"]
+    outcomes = {"mastered": "All required questions mastered",
+                "cycle_exhausted": "Cycle budget exhausted",
+                "spacing_blocked": "Insufficient eligible filler"}
+    if report["outcome"]:
+        lines.append(outcomes[report["outcome"]])
+    return lines
+
 
 def wrap_lines(lines, width):
     result = []
@@ -84,10 +99,15 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None):
         status = session_status(path,sid)
         attempts = load_attempts(path,sid)
         stats = session_statistics(path,sid)
+        report = mastery_report(path,sid)
         left = ["PREVIOUS QUESTION", ""]
         left += evaluation_lines(attempts[-1]) if attempts else [f"Session {sid}", "No answers yet."]
         left += ["", "RUNNING SCORE", *score_lines(stats)]
-        right = [f"QUESTION {status['answered']+1} OF {status['total']}", ""]
+        if report is not None:
+            left += ["", *mastery_lines(report)]
+        right = [f"QUESTION {status['answered']+1}" if report is not None else f"QUESTION {status['answered']+1} OF {status['total']}", ""]
+        if report is not None:
+            right += [f"Initial population: {report['population']}", f"Mastered: {report['mastered']}/{report['population']}", ""]
         if current:
             right += question_lines(current[1])
         else:
@@ -96,7 +116,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None):
                     export_message = str(export_session(path,sid))
                 except (OSError, ValueError) as exc:
                     export_message = f"Export failed: {exc}; use export command to retry."
-            right = ["EXAM COMPLETE", "", *score_lines(stats), "", "Diagnostic export:", export_message]
+            right = ["EXAM COMPLETE", "", *score_lines(stats), "", *mastery_lines(report), "", "Diagnostic export:", export_message]
         ax,aw = (mid+3,w-mid-5) if active_right else (2,mid-4)
         rx,rw = (2,mid-4) if active_right else (mid+3,w-mid-5)
         legend = wrap_lines([CREG], aw) if current else []
