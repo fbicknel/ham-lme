@@ -6,10 +6,10 @@ from ham_lme.synthetic import seed
 
 def test_migrations(tmp_path):
     path = tmp_path / "new.db"
-    assert migrate(path) == [1, 2, 3, 4, 5, 6]
+    assert migrate(path) == [1, 2, 3, 4, 5, 6, 7]
     assert migrate(path) == []
     with closing(connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 7
 
 def test_future_version(tmp_path):
     path = tmp_path / "new.db"
@@ -76,7 +76,7 @@ def test_upgrade_v3(tmp_path, monkeypatch):
                 (sid, pos, "B", "A", confidence, correct, 2.5, "2026-01-01"))
         before = [tuple(r) for r in db.execute("SELECT * FROM attempt ORDER BY session_id,position")]
         snapshots = [tuple(r) for r in db.execute("SELECT * FROM exam_question ORDER BY session_id,position")]
-    assert migrate(path) == [4, 5, 6]
+    assert migrate(path) == [4, 5, 6, 7]
     assert migrate(path) == []
     with closing(connect(path)) as db, db:
         assert [tuple(r) for r in db.execute("SELECT * FROM attempt ORDER BY session_id,position")] == before
