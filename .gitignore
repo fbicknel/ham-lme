@@ -13,3 +13,5 @@ dist/
 *.sqlite3-*
 /exports/
 /plans/local/
+/data/pool-cache/
+/data/pool-sources/
