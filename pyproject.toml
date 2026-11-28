@@ -9,6 +9,9 @@ description = "Local learned measurement exams"
 requires-python = ">=3.13"
 dependencies = ["PyYAML>=6"]
 
+[project.scripts]
+ham-lme = "ham_lme.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 
