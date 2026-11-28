@@ -1,0 +1,9 @@
+version: 1
+name: LME reinforcement
+exam:
+  questions: 10
+  classes: [T, G, E]
+  include: [E7C01, E1D04, G0A02, E8A04, E9D06]
+  quotas: {T: 2, G: 3, E: 5}
+  randomize_questions: true
+  randomize_answers: true
