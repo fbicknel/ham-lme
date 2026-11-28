@@ -32,7 +32,7 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
     classes = tuple(dict.fromkeys(classes))
     if not classes or any(c not in ("T", "G", "E") for c in classes):
         raise ValueError("Select valid license classes")
-    if type(count) is not int or count < 1:
+    if count is not None and (type(count) is not int or count < 1):
         raise ValueError("Question count must be positive")
     day = as_of or date.today().isoformat()
     rng = random.Random(seed)
@@ -51,6 +51,8 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             FROM question q JOIN eligible p ON p.id=q.pool_id
             WHERE p.rank=1 AND q.withdrawn=0 ORDER BY q.id
         """, (int(synthetic), day, day, *classes)).fetchall()
+        if count is None:
+            count = len(rows)
         if count > len(rows):
             raise ValueError(f"Requested {count} questions; only {len(rows)} available")
         include = tuple(include)
