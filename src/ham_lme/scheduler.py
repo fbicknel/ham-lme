@@ -16,8 +16,8 @@ def configure(db, sid, initial, wider, shuffle_answers):
                     raise ValueError("Initial population must be distinct")
                 continue
             seen.add(q.id)
-            db.execute("INSERT INTO adaptive_candidate VALUES (?,?,?,?,?)",
-                       (sid, q.id, len(seen), is_initial, json.dumps(asdict(q))))
+            db.execute("INSERT INTO adaptive_candidate VALUES (?,?,?,?,?,?)",
+                       (sid, q.id, len(seen), is_initial, json.dumps(asdict(q)), current_state(db, sid, q.id).status.value))
 
 
 def schedule(db, sid):

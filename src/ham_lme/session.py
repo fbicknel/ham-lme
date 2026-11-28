@@ -114,16 +114,32 @@ def discard_session(path, sid):
 
 
 def mastery_report(path, sid):
-    from .mastery import Status
     with closing(connect(path)) as db:
-        config = db.execute("SELECT outcome FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
-        if config is None:
-            return None
-        ids = [r[0] for r in db.execute(
-            "SELECT question_id FROM adaptive_candidate WHERE session_id=? AND initial=1", (sid,))]
-        states = [mastery_store.current_state(db, sid, qid) for qid in ids]
-        counts = {status.value: sum(s.status == status for s in states) for status in Status}
-        answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
-        qualifying = db.execute("SELECT count(*) FROM attempt WHERE session_id=? AND correct=1 AND confidence IN ('C','R')", (sid,)).fetchone()[0]
-        return {"population": len(ids), "presentations": answered,
-                "qualifying": qualifying, "outcome": config["outcome"], **counts}
+        return _mastery_report(db, sid)
+
+
+def _mastery_report(db, sid):
+    from .mastery import Status
+    config = db.execute("SELECT outcome FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
+    if config is None:
+        return None
+    rows = db.execute("SELECT * FROM adaptive_candidate WHERE session_id=?", (sid,)).fetchall()
+    presented = {r[0] for r in db.execute("SELECT question_id FROM exam_question WHERE session_id=?", (sid,))}
+    initial = [r for r in rows if r["initial"]]
+    external = [r for r in rows if not r["initial"] and r["question_id"] in presented]
+    def state(r):
+        return mastery_store.current_state(db, sid, r["question_id"]).status
+    def counts(group):
+        return {status.value: sum(state(r) == status for r in group) for status in Status}
+    baseline_known = all(r["entry_status"] is not None for r in initial)
+    answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
+    qualifying = db.execute("SELECT count(*) FROM attempt WHERE session_id=? AND correct=1 AND confidence IN ('C','R')", (sid,)).fetchone()[0]
+    policy = mastery_store.session_policy(db, sid)
+    return {"population": len(initial), "presentations": answered,
+            "qualifying": qualifying, "outcome": config["outcome"],
+            "mastered_at_entry": sum(r["entry_status"] == "mastered" for r in initial) if baseline_known else None,
+            "newly_mastered": sum(r["entry_status"] != "mastered" and state(r) == Status.MASTERED for r in initial) if baseline_known else None,
+            "regressed": sum(r["entry_status"] == "mastered" and state(r) != Status.MASTERED for r in initial) if baseline_known else None,
+            "external": {"population": len(external), **counts(external)},
+            "policy": {"backoff": list(policy.backoff), "max_cycles": policy.max_cycles},
+            **counts(initial)}
