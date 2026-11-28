@@ -9,6 +9,7 @@ from .engine import select_questions
 from .session import create_session, latest_unfinished
 from .tui import run
 from .plan import load_plan
+from .mastery import Policy
 from .export import export_session
 
 def main(argv=None):
@@ -24,6 +25,10 @@ def main(argv=None):
     exam.add_argument("--synthetic",action="store_true")
     exam.add_argument("--seed",type=int)
     exam.add_argument("--plan",type=Path)
+    exam.add_argument("--adaptive",action="store_true",help="Enable mastery reinforcement")
+    budget = exam.add_mutually_exclusive_group()
+    budget.add_argument("--max-mastery-cycles",type=int)
+    budget.add_argument("--until-mastered",action="store_true")
     exam.add_argument("--instant",action="store_true",help="Submit complete CREG answers without Enter")
     exam.add_argument("--active-right","--active_right",action="store_true")
     export = commands.add_parser("export")
@@ -59,7 +64,22 @@ def main(argv=None):
                     shuffle_questions=plan.randomize_questions if plan else True,
                     shuffle_answers=plan.randomize_answers if plan else True,
                     include=plan.include if plan else (), quotas=plan.quotas if plan else None)
-                sid = create_session(args.db,questions)
+                policy = plan.mastery if plan else None
+                if args.adaptive or args.until_mastered or args.max_mastery_cycles is not None or policy is not None:
+                    policy = policy or Policy()
+                    if args.until_mastered:
+                        policy = Policy(policy.backoff, None)
+                    elif args.max_mastery_cycles is not None:
+                        if args.max_mastery_cycles < 1:
+                            raise ValueError("Cycle budget must be positive")
+                        policy = Policy(policy.backoff, args.max_mastery_cycles)
+                    wider = select_questions(args.db,None,
+                        plan.classes if plan else args.classes.upper().split(","),
+                        synthetic=args.synthetic,shuffle_questions=False,shuffle_answers=False)
+                    sid = create_session(args.db,questions,adaptive=True,mastery_policy=policy,
+                        wider=wider,shuffle_answers=plan.randomize_answers if plan else True)
+                else:
+                    sid = create_session(args.db,questions)
             else:
                 sid = args.session if args.session is not None else latest_unfinished(args.db)
             options = {}
