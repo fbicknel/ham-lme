@@ -216,3 +216,25 @@ def question_feedback(path, sid, position, *, answered=False):
                 "max_cycles": policy.max_cycles, "prior": prior,
                 "interval": state.due - position - 2 if answered and state.due is not None else None,
                 "presentations": history[0], "incorrect": history[1]}
+
+
+def list_sessions(path):
+    """List retained sessions without changing their state."""
+    with closing(connect(path)) as db:
+        db.execute("BEGIN")
+        result = []
+        for row in db.execute("""SELECT id, created_at, completed_at,
+                datetime(created_at,'localtime') AS local_created,
+                datetime(completed_at,'localtime') AS local_completed
+                FROM exam_session ORDER BY id DESC""").fetchall():
+            sid = row["id"]
+            report = _mastery_report(db, sid)
+            population = db.execute("SELECT count(DISTINCT question_id) FROM exam_question WHERE session_id=?", (sid,)).fetchone()[0]
+            answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
+            result.append({"id": sid, "created": row["local_created"],
+                "completed": row["local_completed"],
+                "population": report["population"] if report is not None else population,
+                "answered": answered,
+                "mastered": report["mastered"] if report is not None else None,
+                "outcome": report["outcome"] if report is not None else None})
+        return result
