@@ -1,0 +1,108 @@
+# User guide
+
+## Getting started
+
+Follow the [installation instructions](../README.md). Initialize the database, install the official pools, and verify their integrity:
+
+```sh
+ham-lme init
+ham-lme pool pull --classes T,G,E --commit
+ham-lme pool status
+ham-lme pool validate
+```
+
+T, G and E denote Technician, General and Amateur Extra. The pool downloader needs internet access; installed questions and figures are available offline. Pool pull without --commit stages changes for review rather than installing them. Use pool review, pool commit or pool discard to manage a staged candidate.
+
+## Choose a study mode
+
+| Command | Purpose |
+|---|---|
+| `ham-lme exam --questions 10 --instant` | Conventional fixed-length practice |
+| `ham-lme exam --adaptive --questions 20 --instant` | Adaptive mastery practice |
+| `ham-lme exam --adaptive --classes T --questions 20` | Technician-only practice |
+| `ham-lme exam --adaptive --until-mastered --questions 10` | Remove the per-question cycle limit |
+| `ham-lme exam --adaptive --max-mastery-cycles 3` | Override the cycle limit for this session |
+
+Conventional practice is not a guaranteed simulation of the official FCC examination composition or passing criteria. Adaptive question counts describe the initial distinct population, not the eventual number of presentations. Both modes retain answer history and contribute to persistent mastery.
+
+## Answering questions
+
+Enter the displayed letter A–D followed by your confidence:
+
+| Code | Meaning |
+|---|---|
+| C | Certain: you know or recall the answer |
+| R | Reasoned: you derive the answer |
+| E | Elimination: you narrow the choices |
+| G | Guess: you lack a reliable basis |
+
+For example, BC means answer B, certain. With --instant the complete entry submits automatically; otherwise press Enter. Answer honestly before viewing feedback. Correctness and confidence are separate: a correct E or G earns conventional score credit but does not qualify for mastery.
+
+## Adaptive mastery
+
+A previously unseen question answered correctly with C or R becomes mastered immediately. Other answers establish reinforcement. The default progression requires qualifying answers after at least 1, 2, 4 and 8 intervening presentations. A nonqualifying reinforcement response resets progression and consumes a cycle. The initial failure on an unseen question does not consume a cycle. The default limit is two cycles per question per examination. A mastered question can lose mastery after a nonqualifying answer.
+
+Due reinforcement takes priority; other initial questions and mastered filler provide spacing. The scheduler never deliberately shortens the required interval. A session may finish with all questions mastered, cycle limits reached, or insufficient eligible spacing. Unlimited cycles do not remove the spacing constraint.
+
+Conventional answers can establish initial mastery or revoke it, but cannot advance reinforcement levels. Retained reinforcement progress carries into later adaptive examinations, with a renewed cycle budget. The configured outstanding percentage reserves initial selection for outstanding questions when available; it does not force them to appear first.
+
+## Terminal controls
+
+The active question is on the left by default. The evaluation pane shows the preceding answer, running score and adaptive mastery information. Its border is green for correct and red for incorrect when terminal colors are supported. Correct C/R answers are qualifying; the border alone does not indicate mastery.
+
+| Control | Action |
+|---|---|
+| Up / Down | Scroll active pane |
+| PgUp / PgDn | Scroll evaluation pane |
+| F2 / F3 | Open active / previous question figure |
+| Esc | Clear entry or cancel command |
+| Q | Quit menu: Y retain, D discard, Esc cancel |
+| :w | Export diagnostic JSON |
+| :wq | Export and quit, retaining session |
+| :q! | Quit and retain without confirmation |
+| :quit! | Discard session without confirmation |
+| ZZ / ZQ / Ctrl-Q | Quit and retain |
+
+Colon commands require Enter. On completion Q exits. Use --active-right to reverse panes, or --show-active-mastery to show individual mastery before answering. Both options are available on exam, resume and review. Figures use an external viewer; see [figure viewer](figure-viewer.md). The minimum terminal size is 64 columns by 12 rows; a larger terminal is recommended.
+
+## Sessions and review
+
+```sh
+ham-lme sessions
+ham-lme resume
+ham-lme resume 12
+ham-lme review
+ham-lme review 12
+ham-lme review 12 --outstanding
+ham-lme export 12
+ham-lme export 12 --output review.json
+```
+
+Resume continues an unfinished session with its saved question order. Review creates a new adaptive session from a completed examination, inheriting current mastery and leaving the source intact. Without an ID, review uses the latest completed session; resume uses the latest unfinished session. Outstanding review restricts the initial population to currently unmastered source questions. Mastered questions can still supply filler.
+
+Diagnostic exports include answer ordering, selected answers, confidence, correctness, response times and adaptive mastery transitions. Completed examinations automatically export. These files contain your study history; share only when intended. Discard deletes the selected session and reconciles mastery using retained evidence.
+
+## Configuration and maintenance
+
+See [configuration](configuration.md) and [data locations](data-locations.md). Uncomment the parent mastery key and desired settings in the installed YAML template. Defaults are 30 percent outstanding, backoff [1,2,4,8], two cycles. Existing configuration is preserved by init. New adaptive examinations use current configuration; retained sessions use saved policy.
+
+Close active examinations before backing up or upgrading. With sqlite3 installed, a default database backup can be made using:
+
+```sh
+sqlite3 ~/.local/share/ham-lme/ham-lme.db ".backup 'ham-lme-backup.db'"
+```
+
+Use your actual database path if overridden. Back up configuration separately. See the README for upgrades.
+
+## Troubleshooting
+
+- Command not found: check pipx list and pipx ensurepath; reopen the terminal. Development installations require the appropriate virtual environment.
+- Database missing: run ham-lme init. For existing databases use --db PATH before the subcommand.
+- Database upgrade required: back up, then run init against that same database.
+- No questions available: verify pool status and install effective official pools for the selected classes. Synthetic demo questions are separate.
+- Figure viewer unavailable: install a desktop image viewer and xdg-open; headless terminals may not support viewing.
+- Terminal too small: enlarge it to at least 64 by 12.
+- Export failed: retry with ham-lme export ID --output PATH.
+- Unexpected answer ordering: some questions are protected from shuffling; see [shuffle audit](shuffle-audit.md).
+
+Use ham-lme --help and ham-lme SUBCOMMAND --help for current command options.
