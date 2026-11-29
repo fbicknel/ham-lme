@@ -46,28 +46,93 @@ This roadmap is a backlog, not a release commitment. Resolve dependencies, accep
 
 The visual indicator must convey the full meaning of textual mastery feedback, including progression, cycle budget, transitions, revocation, deferral, spacing and answer history. Preserve text presentation as a CLI option. Individual active-question feedback remains opt-in to avoid influencing confidence assessment.
 
-## Phase IIa: examination pause
+## Phase IIa: Application usability and interaction
 
-Space pauses the examination and response timer immediately. Conceal both panes and display the project name (proposed Test Foundry) and `Press Esc to resume` together at a new in-bounds location every five seconds. Ignore other keys while paused; Esc restores entry, scroll positions and examination state. Exclude paused duration from response latency. Consider latency in mastery scoring only in Phase IIb or III, after studying question complexity and timing validity.
+### In-app Help and About
 
-## Phase IIb: historical difficulty selection
+Provide contextual Help accessible from the examination interface using `h`. Help temporarily replaces the evaluation pane, respecting the configured active-pane orientation.
 
-Use retained answer history to favor historically difficult questions both in initial population selection and mastered spacing filler selection. Keep difficulty separate from mastery and time-based decay. Weighting, recency and randomness remain open design decisions.
+Include an About section showing the application name, installed package version, license and project URL. Document available keyboard commands and CREG confidence codes.
 
-## Phase IIa: CLI output and question history
+Esc dismisses Help and restores the previous display, preserving partial answer entry, scroll positions and examination state. Exclude time spent in Help from response latency.
 
-Default applicable reporting and administrative commands to human-readable output; offer `--json` with existing structured output preserved, valid JSON on stdout and diagnostics on stderr. Display lifetime question history as correct/total and rounded correctness percentage, independently of mastery.
+Resolve key handling during command entry and paused states before implementation.
+
+### Examination pause
+
+Space pauses the examination and response timer immediately. Conceal both panes and display the application name and `Press Esc to resume` together at a new, in-bounds location every five seconds.
+
+Ignore other keys while paused. Esc restores partial answer entry, scroll positions and examination state. Exclude paused duration from response latency.
+
+Consider response latency as a factor in mastery scoring only in Phase IIb or III, after studying question complexity and timing validity.
+
+### Active-question mastery visibility
+
+Provide a temporary toggle for active-question mastery visibility without modifying persistent configuration. Initialize visibility according to the configured preference.
+
+The keyboard assignment remains open. Ctrl-M is not reserved.
+
+Momentary activation, whereby mastery information is displayed only while a key is depressed, is deferred to a future enhancement using capable terminal protocols. Eventually, support both toggle and momentary activation as configurable behaviors, with toggle activation available as a compatibility fallback.
+
+### Figure window management
+
+The minimum implementation requirements are:
+
+- Close all application-owned figure windows upon examination exit, including exit from the completion screen.
+- Provide a keyboard command to dismiss figure windows manually (Ctrl-F proposed).
+
+Retain figure windows during an examination by default.
+
+Configurable automatic dismissal when the associated question leaves the evaluation pane is desirable but secondary to reliable exit cleanup.
+
+Application-controlled viewer ownership may be necessary to implement reliable window management.
+
+### CLI output and question history
+
+Default applicable reporting and administrative commands to human-readable output. Offer `--json`, preserving existing structured output, with valid JSON on stdout and diagnostics on stderr.
+
+Display lifetime question history as correct responses over total presentations, accompanied by a rounded correctness percentage, independently of mastery.
+
+Example: `History: 5/6 correct (83%)`.
+
+## Phase IIb: Historical difficulty selection
+
+Use retained answer history to favor historically difficult questions both in initial population selection and mastered spacing filler selection.
+
+Keep historical difficulty separate from mastery and time-based decay. Weighting, recency and randomness remain open design decisions.
 
 ## Phase III: Accessible colors
 
-Allow configurable semantic colors for evaluation borders, answer letters and mastery indicators, accepting named colors and quoted hexadecimal RGB values (`#BB00CC`). Respect terminal capabilities, approximate unsupported colors, support monochrome, and retain non-color correctness cues.
+Allow configurable semantic colors for evaluation borders, answer letters and mastery indicators, accepting named colors and quoted hexadecimal RGB values (`#BB00CC`).
 
-## Phase IIa: Interaction refinements
+Respect terminal capabilities, approximate unsupported colors, support monochrome and retain non-color correctness cues.
 
-Help (`h`) temporarily replaces the evaluation pane, respecting active-pane orientation; Esc restores its contents and scroll position. Space retains the previously specified full-screen pause behavior. Provide a temporary toggle for active-question mastery visibility without changing persistent configuration; key assignment remains open. Momentary press/release activation is deferred to capable terminal protocols, with configurable toggle fallback; Ctrl-M is not reserved.
+## Future enhancement: Instructional material interaction
 
-Figure management must close application-owned figure windows on examination exit, including exit from the completion screen. Provide manual dismissal (proposed Ctrl-F). Retain windows during examinations by default; configurable automatic dismissal when the associated question leaves the evaluation pane is desirable but secondary to reliable exit cleanup. Application-controlled viewer ownership may be necessary.
+### Instructional access
 
-## Future instructional material interaction
+When instructional content becomes available, provide access to material explaining the concepts underlying a question, both before and after answering it.
 
-When instructional content becomes available, allow access both before answering the active question (Ctrl-R proposed) and after answering the most recently evaluated question (Ctrl-T proposed). Preserve ordinary CREG confidence entry. Record pre-answer and post-answer instructional access independently against the relevant presentation. Pre-answer access irrevocably makes that presentation nonqualifying for mastery, with the same mastery consequences as G regardless of reported confidence. Post-answer access must not alter the recorded answer, confidence or mastery transition. Esc restores the previous display. Proposed presentation is an overlay in the evaluation pane; exact key assignments, content provenance, storage schema and scheduling remain to be resolved before implementation.
+Proposed keyboard assignments:
+
+- Ctrl-R: Read instructional material for the active question.
+- Ctrl-T: Read instructional material for the most recently evaluated question.
+- Esc: Dismiss instructional material and restore the previous display.
+
+Present instructional material in the evaluation pane, subject to further interface design.
+
+### Confidence and mastery implications
+
+Preserve ordinary CREG confidence entry. Do not introduce an additional confidence code for instruction-assisted responses.
+
+Record pre-answer and post-answer instructional access independently against the relevant question presentation.
+
+Pre-answer instructional access irrevocably makes that presentation nonqualifying for mastery, with the same mastery consequences as a G response, regardless of the confidence actually reported.
+
+Post-answer instructional access must not alter the recorded answer, confidence or mastery transition.
+
+Preserve both forms of instructional access in the learner's history to support future analysis of instructional effectiveness and subsequent independent performance.
+
+### Outstanding design decisions
+
+Resolve exact keyboard assignments, content provenance, storage schema, instructional presentation and implementation scheduling before development.
