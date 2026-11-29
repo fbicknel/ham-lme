@@ -104,6 +104,7 @@ def help_lines():
             "Enter: submit (unless instant mode)",
             "Backspace: edit answer", "Esc: clear entry",
             "Space: pause; Esc resumes",
+            "m: toggle active-question mastery (adaptive exams)",
             "Up/Down: scroll active question",
             "PgUp/PgDn: scroll evaluation or Help",
             "F2/F3: active/previous figure",
@@ -354,6 +355,10 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             continue
         if key == ord(" ") and current:
             started += pause_screen(screen)
+            continue
+        if key == ord("m"):
+            if current and report is not None:
+                show_active_mastery = not show_active_mastery
             continue
         if key == ord("h"):
             help_started = time.monotonic()

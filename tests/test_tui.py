@@ -119,3 +119,35 @@ def test_pause_screen_ignores_keys_and_restores_timeout(monkeypatch):
     assert len(screen.frames) == 2
     assert screen.frames[0] != screen.frames[1]
     assert all([line for y,x,line in frame] == ["ham-lme","Press Esc to resume"] for frame in screen.frames)
+
+
+def test_mastery_toggle_preserves_entry_and_initial_preference(monkeypatch):
+    from ham_lme import tui
+    from types import SimpleNamespace
+    import curses
+    q = SimpleNamespace(wording="Question", choices=[(c,c) for c in "ABCD"], figure=None)
+    for initial in (False, True):
+        keys = iter([ord("A"), ord("m"), ord("m"), ord("C"), 17])
+        submitted, frames = [], []
+        class Screen:
+            def keypad(self,*a): pass
+            def erase(self): frames.append([])
+            def getmaxyx(self): return (30,100)
+            def addstr(self,*a): pass
+            def addnstr(self,y,x,line,*a): frames[-1].append(line)
+            def move(self,*a): pass
+            def refresh(self): pass
+            def getch(self): return next(keys)
+        monkeypatch.setattr(curses,"has_colors",lambda: False)
+        monkeypatch.setattr(tui,"next_question",lambda *a: (0,q))
+        monkeypatch.setattr(tui,"session_status",lambda *a: {"answered":0,"total":1})
+        monkeypatch.setattr(tui,"load_attempts",lambda *a: [])
+        monkeypatch.setattr(tui,"session_statistics",lambda *a: {"overall":{"correct":0,"total":0,"mastered":0},"classes":{}})
+        monkeypatch.setattr(tui,"mastery_report",lambda *a: {"population":1,"mastered":0})
+        monkeypatch.setattr(tui,"mastery_lines",lambda *a: [])
+        monkeypatch.setattr(tui,"question_feedback",lambda *a,**kw: {})
+        monkeypatch.setattr(tui,"feedback_lines",lambda *a,**kw: ["ACTIVE MASTERY DETAIL"])
+        monkeypatch.setattr(tui,"submit",lambda *a: submitted.append(a[3]))
+        tui._run(Screen(),None,1,instant=True,show_active_mastery=initial)
+        assert submitted == ["AC"]
+        assert ["ACTIVE MASTERY DETAIL" in frame for frame in frames[:4]] == [initial,initial,not initial,initial]
