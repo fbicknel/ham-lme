@@ -27,13 +27,15 @@ class Attempt:
 
 def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                      seed=None, shuffle_questions=True, shuffle_answers=True,
-                     include=(), quotas=None):
+                     include=(), quotas=None, outstanding_percent=0):
     """Select without replacement from the latest effective revision per class."""
     classes = tuple(dict.fromkeys(classes))
     if not classes or any(c not in ("T", "G", "E") for c in classes):
         raise ValueError("Select valid license classes")
     if count is not None and (type(count) is not int or count < 1):
         raise ValueError("Question count must be positive")
+    if type(outstanding_percent) is not int or not 0 <= outstanding_percent <= 100:
+        raise ValueError("outstanding_percent must be an integer from 0 to 100")
     day = as_of or date.today().isoformat()
     rng = random.Random(seed)
     answer_rng = random.Random(rng.getrandbits(128))
@@ -64,6 +66,34 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             raise ValueError("Unavailable required questions: " + ", ".join(sorted(missing)))
         selected = [by_id[i] for i in include]
         remaining = [r for r in rows if r["official_id"] not in include]
+        if outstanding_percent:
+            # Latest retained evidence distinguishes deferred from reinforcing.
+            history = {r["question_id"]: r for r in db.execute("""
+                SELECT question_id, status, last_attempt, event_status FROM (
+                    SELECT q.question_id, m.status, a.answered_at AS last_attempt,
+                        e.status AS event_status,
+                        row_number() OVER (PARTITION BY q.question_id ORDER BY a.rowid DESC) AS rank
+                    FROM question_mastery m JOIN exam_question q ON q.question_id=m.question_id
+                    JOIN attempt a ON a.session_id=q.session_id AND a.position=q.position
+                    LEFT JOIN mastery_event e ON e.session_id=a.session_id AND e.position=a.position
+                    WHERE m.status='reinforcing'
+                ) WHERE rank=1
+            """)}
+            target = (count * outstanding_percent + 50) // 100
+            needed = max(0, target - sum(r["id"] in history for r in selected))
+            candidates = [r for r in remaining if r["id"] in history]
+            rng.shuffle(candidates)
+            candidates.sort(key=lambda r: (history[r["id"]]["event_status"] != "deferred",
+                                           history[r["id"]]["last_attempt"]))
+            for r in candidates:
+                if needed == 0 or len(selected) == count:
+                    break
+                cls = r["license_class"]
+                if quotas is not None and sum(x["license_class"] == cls for x in selected) >= quotas.get(cls, 0):
+                    continue
+                selected.append(r)
+                remaining.remove(r)
+                needed -= 1
         if quotas is None:
             selected += rng.sample(remaining, count-len(selected))
         else:
@@ -75,7 +105,7 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                 if needed < 0 or needed > len(candidates):
                     raise ValueError(f"Cannot satisfy quota for {cls}")
                 selected += rng.sample(candidates, needed)
-        if shuffle_questions and (include or quotas is not None):
+        if shuffle_questions and (include or quotas is not None or outstanding_percent):
             rng.shuffle(selected)
         if not shuffle_questions:
             selected.sort(key=lambda row: row["id"])

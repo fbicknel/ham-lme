@@ -34,12 +34,12 @@ def schedule(db, sid):
     active = [r for r in rows if (r["initial"] or r["question_id"] in seen)]
     pending = [r for r in active if states[r["question_id"]].status == Status.REINFORCING]
     unseen = [r for r in active if r["initial"] and r["question_id"] not in seen]
-    due = [r for r in pending if states[r["question_id"]].due is None or
-           states[r["question_id"]].due <= position]
+    due = [r for r in pending if r["question_id"] in seen and (states[r["question_id"]].due is None or
+           states[r["question_id"]].due <= position)]
     if due:
         chosen = min(due, key=lambda r: (states[r["question_id"]].due or 0, r["ordinal"]))
     elif unseen:
-        chosen = min(unseen, key=lambda r: (states[r["question_id"]].status == Status.MASTERED, r["ordinal"]))
+        chosen = min(unseen, key=lambda r: r["ordinal"])
     elif pending:
         filler = [r for r in rows if states[r["question_id"]].status == Status.MASTERED]
         local = [r for r in filler if r["initial"]]
