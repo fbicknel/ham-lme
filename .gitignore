@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 build/
+data/
 dist/
 *.db
 *.sqlite
@@ -16,6 +17,9 @@ dist/
 /data/pool-cache/
 /data/pool-sources/
 *.candidate.json
+
+# Generated artifact
+CHECKSUM
 
 # Local editor and diagnostic artifacts
 *.swp

@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") [OPTIONS]
+
+  -m FILE    Manifest file (default: MANIFEST)
+  -o FILE    Output file (default: CHECKSUM)
+  -k KEY     GPG signing key ID or fingerprint
+  -h         Show this help
+
+Paths in the manifest are relative to the
+directory containing the manifest.
+EOF
+}
+
+manifest=MANIFEST
+output=CHECKSUM
+key=""
+
+while getopts ":m:o:k:h" opt; do
+    case "$opt" in
+        m) manifest="$OPTARG" ;;
+        o) output="$OPTARG" ;;
+        k) key="$OPTARG" ;;
+        h) usage; exit 0 ;;
+        *) usage >&2; exit 1 ;;
+    esac
+done
+
+shift "$((OPTIND - 1))"
+
+if (( $# != 0 )); then
+    usage >&2
+    exit 1
+fi
+
+die() {
+    printf 'Error: %s\n' "$*" >&2
+    exit 1
+}
+
+[[ -f "$manifest" ]] ||
+    die "Manifest not found: $manifest"
+
+manifest=$(realpath -- "$manifest")
+output=$(realpath -m -- "$output")
+base=$(dirname -- "$manifest")
+
+[[ "$manifest" != "$output" ]] ||
+    die "Output cannot overwrite manifest"
+
+plain=$(mktemp)
+signed=""
+
+cleanup() {
+    rm -f -- "$plain"
+    if [[ -n "$signed" ]]; then
+        rm -f -- "$signed"
+    fi
+}
+
+trap cleanup EXIT
+
+signed=$(mktemp -- "${output}.XXXXXX")
+
+cd -- "$base"
+
+declare -A seen
+count=0
+
+while IFS= read -r file || [[ -n "$file" ]]; do
+
+    # Ignore blank lines and comments.
+    [[ "$file" =~ ^[[:space:]]*$ ]] && continue
+    [[ "$file" =~ ^[[:space:]]*# ]] && continue
+
+    [[ -f "$file" && -r "$file" ]] ||
+        die "Missing or unreadable file: $file"
+
+    resolved=$(realpath -- "$file")
+
+    [[ "$resolved" == "$base/"* ]] ||
+        die "File outside distribution: $file"
+
+    [[ "$resolved" != "$output" ]] ||
+        die "Cannot checksum the output file"
+
+    [[ -z "${seen[$file]+x}" ]] ||
+        die "Duplicate manifest entry: $file"
+
+    seen["$file"]=1
+
+    printf 'Checksumming: %s\n' "$file" >&2
+
+    size=$(stat -Lc '%s' -- "$file")
+
+    {
+        printf '# %s: %s bytes\n' "$file" "$size"
+        sha256sum --tag -- "$file"
+    } >> "$plain"
+
+    count=$((count + 1))
+
+done < "$manifest"
+
+(( count > 0 )) || die "Manifest is empty"
+
+# Construct GPG arguments.
+gpg_args=(
+    --yes
+    --armor
+    --digest-algo SHA256
+    --output "$signed"
+)
+
+if [[ -n "$key" ]]; then
+    gpg_args+=(--local-user "$key")
+fi
+
+# Sign the checksum document.
+gpg "${gpg_args[@]}" --clearsign "$plain"
+
+# Verify the signature before publishing.
+gpg --verify "$signed"
+
+# Publish only after successful signing and verification.
+chmod 644 "$signed"
+mv -T -- "$signed" "$output"
+
+printf '\nCreated: %s\n' "$output"
+printf 'Files checksummed: %d\n' "$count"
