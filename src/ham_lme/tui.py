@@ -112,15 +112,15 @@ def evaluation_border(screen, x, width, height, attr):
         glyphs.encode(getattr(screen, "encoding", None) or locale.getpreferredencoding(False))
     except (UnicodeError, LookupError):
         glyphs = "++++-|"
-    tl, tr, bl, br, horizontal, vertical = map(ord, glyphs)
+    tl, tr, bl, br, horizontal, vertical = glyphs
     for y, a, b in ((0, tl, tr), (bottom, bl, br)):
-        screen.addch(y,left,a,attr)
-        screen.addch(y,right,b,attr)
+        screen.addstr(y,left,a,attr)
+        screen.addstr(y,right,b,attr)
         for col in range(x,right):
-            screen.addch(y,col,horizontal,attr)
+            screen.addstr(y,col,horizontal,attr)
     for y in range(1,bottom):
-        screen.addch(y,left,vertical,attr)
-        screen.addch(y,right,vertical,attr)
+        screen.addstr(y,left,vertical,attr)
+        screen.addstr(y,right,vertical,attr)
 
 
 def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False):

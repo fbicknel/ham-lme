@@ -21,7 +21,7 @@ def test_quit_confirmation(monkeypatch, keys, expected, discarded):
         getch=lambda: next(inputs),
         getmaxyx=lambda: (40, 160),
     )
-    for name in ("keypad", "erase", "addch", "addnstr", "move", "refresh"):
+    for name in ("keypad", "erase", "addch", "addstr", "addnstr", "move", "refresh"):
         setattr(screen, name, lambda *args: None)
     monkeypatch.setattr(curses, "has_colors", lambda: False)
     monkeypatch.setattr(curses, "ACS_VLINE", ord("|"), raising=False)
