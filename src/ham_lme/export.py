@@ -7,6 +7,7 @@ import tempfile
 from .database import connect
 from .session import _decode, _mastery_report
 from .engine import Attempt, statistics
+from .paths import database_path, data_dir
 
 def export_session(path,sid,destination=None):
     with closing(connect(path)) as db:
@@ -50,7 +51,7 @@ def export_session(path,sid,destination=None):
         report = _mastery_report(db,sid)
         if report is not None:
             data['mastery'] = report
-    target = Path(destination) if destination else Path("exports")/f"{Path(path).stem}-session-{sid}.json"
+    target = Path(destination) if destination else (data_dir() / "exports" if Path(path).resolve() == database_path().resolve() else Path("exports")) / f"{Path(path).stem}-session-{sid}.json"
     target = target.resolve()
     if target == Path(path).resolve():
         raise ValueError("Export cannot overwrite database")

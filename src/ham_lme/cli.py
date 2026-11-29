@@ -13,10 +13,11 @@ from .plan import load_plan
 from .mastery import Policy
 from .export import export_session
 from .config import load_config
+from .paths import database_path
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="ham-lme")
-    parser.add_argument("--db", type=Path, default=Path("data/ham-lme.db"))
+    parser.add_argument("--db", type=Path, default=database_path(), help="Database file (default: %(default)s)")
     commands = parser.add_subparsers(dest="command",required=True)
     commands.add_parser("init")
     commands.add_parser("sessions", help="List retained examinations")
@@ -54,12 +55,13 @@ def main(argv=None):
             args.db.parent.mkdir(parents=True,exist_ok=True)
             if args.command == "init":
                 print("Applied migrations:",migrate(args.db))
+                print("Database:", args.db)
             else:
                 seed(args.db)
                 print("Synthetic questions seeded:",args.db)
         else:
             if not args.db.is_file():
-                raise ValueError("Database does not exist; initialize it first")
+                raise ValueError(f"Database does not exist: {args.db}; run ham-lme --db {args.db} init")
             with closing(connect(args.db)) as db:
                 version = db.execute("PRAGMA user_version").fetchone()[0]
             if version < len(MIGRATIONS):
