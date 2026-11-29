@@ -2,7 +2,8 @@
 import curses
 import sqlite3
 from .selector import Item, choose
-from .session import list_sessions, create_session, review_session
+from .session import (list_sessions, create_session, review_session,
+                      rename_session, archive_session, discard_session)
 from .engine import select_questions
 from .config import load_config
 from .tui import run
@@ -85,10 +86,14 @@ def select_action(screen, path):
     while True:
         action = choose(screen, "ham-lme | Examination Selector",
                         [Item("new", "New examination"), Item("resume", "Resume examination"),
-                         Item("review", "Review examination"), Item("quit", "Quit")])
+                         Item("review", "Review examination"),
+                         Item("manage", "Manage examinations"), Item("quit", "Quit")])
         if action in (None, "quit"):
             return None
         try:
+            if action == "manage":
+                manage(screen, path)
+                continue
             if action == "new":
                 result = new_exam(screen, path)
                 if result is not None:
@@ -126,3 +131,40 @@ def launch(path):
             return
         sid, options = result
         run(path, sid, **options)
+
+
+def manage(screen, path):
+    """Manage retained examinations, including archived records."""
+    while True:
+        rows = list_sessions(path, include_archived=True)
+        if not rows:
+            choose(screen, "No retained examinations", [Item("back", "Back")])
+            return
+        items = [Item(str(r["id"]), r["name"] or "(unnamed)",
+                      f'#{r["id"]} | ' +
+                      ("Archived | " if r["archived"] else "") +
+                      ("Completed" if r["completed"] else "Unfinished") +
+                      f' | {r["created"]}') for r in rows]
+        key = choose(screen, "Manage examinations", items)
+        if key is None:
+            return
+        row = next(r for r in rows if str(r["id"]) == key)
+        sid = row["id"]
+        label = f'#{sid} {row["name"] or "(unnamed)"}'
+        action = choose(screen, label, [
+            Item("rename", "Rename"),
+            Item("restore", "Restore") if row["archived"] else Item("archive", "Archive"),
+            Item("delete", "Delete permanently"), Item("back", "Back")])
+        try:
+            if action == "rename":
+                name = prompt(screen, "Name (empty clears)", row["name"] or "")
+                if name is not None:
+                    rename_session(path, sid, name.strip() or None)
+            elif action in ("archive", "restore"):
+                archive_session(path, sid, action == "archive")
+            elif action == "delete":
+                confirmation = prompt(screen, f"Delete {label} permanently? Type DELETE {sid}")
+                if confirmation == f"DELETE {sid}":
+                    discard_session(path, sid)
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            choose(screen, "Error: " + str(exc), [Item("back", "Back")])
