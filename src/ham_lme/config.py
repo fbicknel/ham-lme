@@ -1,0 +1,42 @@
+"""Persistent user defaults for new adaptive examinations."""
+from dataclasses import dataclass
+from pathlib import Path
+import os
+import yaml
+from .mastery import Policy
+
+@dataclass(frozen=True)
+class Config:
+    outstanding_percent: int = 30
+    policy: Policy = Policy()
+
+def config_path():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ham-lme" / "config.yaml"
+
+def load_config(path=None):
+    path = Path(path) if path is not None else config_path()
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return Config()
+    except yaml.YAMLError as exc:
+        raise ValueError(f"Invalid configuration YAML: {exc}") from exc
+    if data is None:
+        return Config()
+    if not isinstance(data, dict) or set(data) - {"mastery"}:
+        raise ValueError("Unsupported configuration fields")
+    settings = data.get("mastery")
+    if settings is None:
+        settings = {}
+    if not isinstance(settings, dict) or set(settings) - {"outstanding_percent", "backoff", "max_cycles"}:
+        raise ValueError("Unsupported mastery configuration fields")
+    percent = settings.get("outstanding_percent", 30)
+    backoff = settings.get("backoff", [1, 2, 4, 8])
+    cycles = settings.get("max_cycles", 2)
+    if type(percent) is not int or not 0 <= percent <= 100:
+        raise ValueError("outstanding_percent must be an integer from 0 to 100")
+    if not isinstance(backoff, list) or not backoff or any(type(n) is not int or n < 1 for n in backoff):
+        raise ValueError("backoff must contain positive integers")
+    if cycles is not None and (type(cycles) is not int or cycles < 1):
+        raise ValueError("max_cycles must be positive or null")
+    return Config(percent, Policy(tuple(backoff), cycles))

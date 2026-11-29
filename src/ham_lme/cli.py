@@ -12,6 +12,7 @@ from .tui import run
 from .plan import load_plan
 from .mastery import Policy
 from .export import export_session
+from .config import load_config
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="ham-lme")
@@ -84,15 +85,18 @@ def main(argv=None):
                 return
             if args.command == "exam":
                 plan = load_plan(args.plan) if args.plan else None
+                policy = plan.mastery if plan else None
+                adaptive = args.adaptive or args.until_mastered or args.max_mastery_cycles is not None or policy is not None
+                config = load_config() if adaptive else None
                 questions = select_questions(args.db,plan.questions if plan else args.questions,
                     plan.classes if plan else args.classes.upper().split(","),
                     synthetic=args.synthetic,seed=args.seed,
                     shuffle_questions=plan.randomize_questions if plan else True,
                     shuffle_answers=plan.randomize_answers if plan else True,
-                    include=plan.include if plan else (), quotas=plan.quotas if plan else None)
-                policy = plan.mastery if plan else None
-                if args.adaptive or args.until_mastered or args.max_mastery_cycles is not None or policy is not None:
-                    policy = policy or Policy()
+                    include=plan.include if plan else (), quotas=plan.quotas if plan else None,
+                    outstanding_percent=config.outstanding_percent if config else 0)
+                if adaptive:
+                    policy = policy or config.policy
                     if args.until_mastered:
                         policy = Policy(policy.backoff, None)
                     elif args.max_mastery_cycles is not None:
