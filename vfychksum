@@ -100,6 +100,10 @@ actual=$(
 
 printf '      Fingerprint: %s\n' "$actual"
 
+IFS= read -r first_line < "$checksum" || die "Empty checksum file"
+[[ "$first_line" == "-----BEGIN PGP SIGNED MESSAGE-----" ]] ||
+    die "Expected a cleartext signed checksum document"
+
 printf '[2/4] Verifying OpenPGP signature...\n'
 
 gpg "${gpg_args[@]}" \
@@ -114,6 +118,7 @@ gpg "${gpg_args[@]}" \
 
 awk -v expected="$fingerprint" '
     $2 == "VALIDSIG" {
+        if ($10 != 8) bad=1
         if ($3 == expected || $12 == expected)
             valid++
         else

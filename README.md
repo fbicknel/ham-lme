@@ -47,6 +47,31 @@ For an installation from a local checkout, update the checkout and reinstall fro
 
 For a tag-pinned installation, install the desired newer tag explicitly with `pipx install --force --python python3.13 'git+https://github.com/fbicknel/ham-lme.git@NEW_TAG'`, replacing `NEW_TAG` with the release tag.
 
+## Signed distribution bundles
+
+For a separately supplied signed distribution archive, verify its detached signature
+before extraction, using a previously authenticated publisher key:
+
+```sh
+gpg --verify ham-lme-1.0.1-distribution.tar.gz.asc ham-lme-1.0.1-distribution.tar.gz
+```
+
+Confirm the signer fingerprint is independently trusted:
+`4B8326432606E34973DE3A7744C941EFC3340481`.
+Extract into a fresh directory, then run from that directory:
+
+```sh
+./vfychksum -k 4B8326432606E34973DE3A7744C941EFC3340481
+pipx install --python python3.13 ./dist/ham_lme-1.0.1-py3-none-any.whl
+ham-lme setup
+```
+
+Proceed only if both verification steps succeed. The supplied public key alone
+does not establish trust. The verifier checks listed files, not arbitrary extra
+files or dependencies. Keep the directory protected from concurrent modification.
+The existing online installer still uses unsigned SHA256SUMS; it does not perform
+OpenPGP verification.
+
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development installation, testing and building distributions.
