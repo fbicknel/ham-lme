@@ -17,3 +17,14 @@ def test_evaluation_border(x, width, attr):
                 if y in (0, 10) or col in (x-1, x+width)}
     assert set(cells) == expected
     assert all(style == attr for ch, style in cells.values())
+
+@pytest.mark.parametrize("encoding,attr,expected", [
+    ("UTF-8", 0, "┌┐└┘─│"),
+    ("UTF-8", 123, "┏┓┗┛━┃"),
+    ("ascii", 123, "++++-|"),
+])
+def test_border_glyphs(encoding, attr, expected):
+    cells = {}
+    screen = SimpleNamespace(encoding=encoding, addch=lambda y,x,ch,style: cells.__setitem__((y,x),chr(ch)))
+    evaluation_border(screen, 2, 5, 12, attr)
+    assert "".join(cells[p] for p in [(0,1),(0,7),(10,1),(10,7),(0,2),(1,1)]) == expected
