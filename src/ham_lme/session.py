@@ -241,7 +241,7 @@ def list_sessions(path):
         return result
 
 
-def review_session(path, source=None):
+def review_session(path, source=None, *, outstanding=False):
     """Create a new adaptive session from a completed source's snapshots."""
     from .mastery import Policy
     with closing(connect(path)) as db, db:
@@ -268,6 +268,18 @@ def review_session(path, source=None):
                     seen.add(row["question_id"])
         if not questions:
             raise ValueError("Source examination has no questions")
+        if outstanding:
+            # Keep excluded mastered source questions available as spacing filler.
+            remaining = []
+            for q in questions:
+                state = db.execute("SELECT status FROM question_mastery WHERE question_id=?", (q.id,)).fetchone()
+                if state is not None and state["status"] == "mastered":
+                    wider.append(q)
+                else:
+                    remaining.append(q)
+            questions = remaining
+            if not questions:
+                raise ValueError("No outstanding questions in source examination")
         random.shuffle(questions)
         sid = db.execute("INSERT INTO exam_session(source_session_id) VALUES (?)", (source,)).lastrowid
         mastery_store.configure(db, sid, mastery_store.session_policy(db, source) or Policy())

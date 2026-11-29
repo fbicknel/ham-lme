@@ -42,6 +42,7 @@ def main(argv=None):
     resume.add_argument("--instant",action="store_true")
     review = commands.add_parser("review", help="Review a completed examination")
     review.add_argument("session", type=int, nargs="?")
+    review.add_argument("--outstanding", action="store_true", help="Review only currently unmastered source questions")
     review.add_argument("--instant", action="store_true")
     review.add_argument("--active-right","--active_right",action="store_true")
     for command in (exam, resume, review):
@@ -106,7 +107,7 @@ def main(argv=None):
                 else:
                     sid = create_session(args.db,questions)
             elif args.command == "review":
-                sid = review_session(args.db, args.session)
+                sid = review_session(args.db, args.session, outstanding=args.outstanding)
             else:
                 sid = args.session if args.session is not None else latest_unfinished(args.db)
             options = {}
