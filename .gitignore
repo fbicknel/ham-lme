@@ -16,3 +16,10 @@ dist/
 /data/pool-cache/
 /data/pool-sources/
 *.candidate.json
+
+# Local editor and diagnostic artifacts
+*.swp
+*.swo
+/shuffle-audit.json
+/shuffle-committed.json
+/shuffle-validation.csv
