@@ -20,3 +20,7 @@ nested subject classifications. CISSP domains are subject classifications,
 not distinct qualifications. Study selections and formal examination weighting
 or passing rules are separate concerns. The selector must not implement
 qualification-specific policy. No database migration is needed for 05a.
+
+## 05b workflow
+
+Run `ham-lme` or `ham-lme menu` after initialization. New examination uses a sequence of prompts for name, mode, count, pools and options, then confirmation. Resume and review filter retained examinations by completion status; archived examinations are excluded. Review offers the entire population or outstanding questions. After an examination exits, the selector reopens. Management is deferred to 05c. Explicit CLI subcommands retain their defaults.
