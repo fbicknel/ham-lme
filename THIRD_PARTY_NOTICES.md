@@ -2,6 +2,16 @@
 
 The MIT license covers original ham-lme software and associated original documentation, not third-party question pools, figures, or dependencies. Official NCVEC examination materials acquired by the application remain subject to their applicable source terms. No additional rights in those materials are granted by this repository's license. Review source terms and dependency notices before redistribution. Learner databases and examination exports are personal data, not distributed project content.
 
+## Third-Party Materials and User Responsibility
+
+The software may provide facilities for acquiring, importing, processing, storing, and presenting materials obtained from third-party sources.
+
+Such materials are not covered by the license governing this software merely because they are acquired or processed through it. They may be subject to separate copyrights, licenses, terms of use, or other legal restrictions.
+
+Users are responsible for determining the applicable rights and restrictions associated with third-party materials and for ensuring that their acquisition, use, reproduction, modification, and redistribution of those materials comply with applicable laws and terms.
+
+The software's authors, contributors, and distributors make no representations or warranties concerning the licensing status, accuracy, completeness, or suitability of third-party materials. To the fullest extent permitted by applicable law, they disclaim responsibility and liability arising from users' acquisition, use, or redistribution of such materials.
+
 ## Verified source declarations (2026-11-29)
 
 NCVEC explicitly releases these question pools into the public domain:
