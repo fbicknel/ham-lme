@@ -102,6 +102,20 @@ def run(path, sid, *, instant=False, active_right=False, show_active_mastery=Fal
     with TemporaryDirectory(prefix='ham-lme-figures-') as directory:
         return curses.wrapper(_run,path,sid,instant,active_right,directory,show_active_mastery)
 
+def evaluation_border(screen, x, width, height, attr):
+    """Frame the evaluation pane without occupying the status row."""
+    left, right = x-1, x+width
+    bottom = height-2
+    for y in (0, bottom):
+        screen.addch(y,left,ord("+"),attr)
+        screen.addch(y,right,ord("+"),attr)
+        for col in range(x,right):
+            screen.addch(y,col,ord("-"),attr)
+    for y in range(1,bottom):
+        screen.addch(y,left,ord("|"),attr)
+        screen.addch(y,right,ord("|"),attr)
+
+
 def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False):
     screen.keypad(True)
     command = None
@@ -168,6 +182,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         capacity = h-5-len(legend)
         for y in range(h-1):
             screen.addch(y,mid,curses.ACS_VLINE)
+        border_attr = (good if attempts[-1].correct else bad) if attempts else curses.A_NORMAL
+        evaluation_border(screen,rx,rw,h,border_attr)
         for i,(lines,x,width) in enumerate(((left,rx,rw),(right,ax,aw))):
             wrapped = wrap_lines(lines,width)
             styles = {}
@@ -188,7 +204,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 attr = curses.A_BOLD if line in ("PREVIOUS QUESTION","RUNNING SCORE","EXAM COMPLETE","CORRECT","INCORRECT") or line.startswith("QUESTION ") else curses.A_NORMAL
                 if i == 0 and line in ("CORRECT","INCORRECT"):
                     attr |= good if line == "CORRECT" else bad
-                screen.addnstr(y,x,line,width,attr | styles.get(y+offsets[i],0))
+                screen.addnstr(y+(1 if i == 0 else 0),x,line,width,attr | styles.get(y+offsets[i],0))
             if i == 1:
                 visible = min(capacity,len(wrapped)-offsets[i])
                 if len(wrapped)>capacity:
