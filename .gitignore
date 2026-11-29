@@ -23,3 +23,6 @@ dist/
 /shuffle-audit.json
 /shuffle-committed.json
 /shuffle-validation.csv
+
+# Locally generated signed checksums
+/CHECKSUM

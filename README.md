@@ -4,24 +4,17 @@ A terminal-based amateur radio examination and adaptive mastery practice applica
 
 ## Installation (Linux)
 
-Requires Python 3.13 or newer, pipx, a terminal with curses support, and internet access for official pool downloads. Figure viewing additionally requires a desktop image viewer and xdg-open.
+Requires Python 3.13 or newer, pipx and a terminal with curses support.
 
-Install the latest stable release and run interactive setup:
+For publisher-authenticated installation, follow the [signed distribution verification guide](docs/verification.md).
+
+Alternatively, install the latest stable release using the online installer:
 
 ```sh
 curl --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercontent.com/fbicknel/ham-lme/main/install.sh | sh
 ```
 
-The installer requires curl, pipx, sha256sum and Python 3.13 or newer. It verifies the wheel checksum and installs without sudo. To select a specific interpreter, set `PYTHON` on the `sh` side of the pipeline. See [installer documentation](docs/installer.md) for details and the inspect-before-execution alternative.
-
-Alternatively, install a specific stable release from GitHub:
-
-```sh
-pipx install --python python3.13 'git+https://github.com/fbicknel/ham-lme.git@v1.0.0'
-pipx ensurepath
-```
-
-Open a new terminal if needed. If Python is managed by pyenv, use the absolute path returned by `pyenv which python` while Python 3.13 is selected instead of `python3.13`. Alternatively, from a local checkout, run `pipx install --python python3.13 .`.
+See [installation and upgrades](docs/installer.md) for prerequisites, alternative installation methods and limitations.
 
 ## First run
 
@@ -37,19 +30,11 @@ Answer with A–D followed by C, R, E or G for confidence. Use `q` for the quit 
 
 Initialization creates the database and a commented configuration template if absent. Existing configuration is never overwritten. See [data locations](docs/data-locations.md) and [configuration](docs/configuration.md).
 
-## Upgrading
-
-Close active examinations and back up your SQLite database before upgrading.
-
-Run the same one-command installer again to install the latest stable release. For release-wheel installations, use the installer rather than `pipx upgrade`, which may refer to the original wheel location. The installer runs setup without replacing existing configuration.
-
-For an installation from a local checkout, update the checkout and reinstall from it instead. Existing data and configuration remain outside the installed package. For a nondefault database, specify its path with `--db PATH` before `init` and other commands.
-
-For a tag-pinned installation, install the desired newer tag explicitly with `pipx install --force --python python3.13 'git+https://github.com/fbicknel/ham-lme.git@NEW_TAG'`, replacing `NEW_TAG` with the release tag.
-
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development installation, testing and building distributions.
+
+For release maintainers, see [building and signing distributions](docs/signed-distributions.md).
 
 ## Further reading
 

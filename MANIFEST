@@ -1,0 +1,11 @@
+# Release verification
+MANIFEST
+SIGNING-KEY.asc
+
+# Distribution files
+install.sh
+vfychksum
+README.md
+docs/verification.md
+dist/ham_lme-1.1.0-py3-none-any.whl
+dist/ham_lme-1.1.0.tar.gz

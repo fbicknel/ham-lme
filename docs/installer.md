@@ -11,3 +11,25 @@ curl --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercontent
 Alternatively download and inspect the script before executing it. Use `sh install.sh --no-setup` to install without application initialization. The installer delegates all examination configuration to the application setup command and reads interactive input from the controlling terminal. Existing learner data is not removed. Checksums from the same release detect corruption, not independent publisher authentication.
 
 The current release must contain the wheel and SHA256SUMS assets. The installer fails before installation if these are absent.
+
+## Alternative installation and upgrades
+
+Alternatively, install a specific stable release from GitHub:
+
+```sh
+pipx install --python python3.13 'git+https://github.com/fbicknel/ham-lme.git@v1.0.1'
+pipx ensurepath
+```
+
+Open a new terminal if needed. If Python is managed by pyenv, use the absolute path returned by `pyenv which python` while Python 3.13 is selected instead of `python3.13`. Alternatively, from a local checkout, run `pipx install --python python3.13 .`.
+
+## Upgrading
+
+Close active examinations and back up your SQLite database before upgrading.
+
+Run the same one-command installer again to install the latest stable release. For release-wheel installations, use the installer rather than `pipx upgrade`, which may refer to the original wheel location. The installer runs setup without replacing existing configuration.
+
+For an installation from a local checkout, update the checkout and reinstall from it instead. Existing data and configuration remain outside the installed package. For a nondefault database, specify its path with `--db PATH` before `init` and other commands.
+
+For a tag-pinned installation, install the desired newer tag explicitly with `pipx install --force --python python3.13 'git+https://github.com/fbicknel/ham-lme.git@NEW_TAG'`, replacing `NEW_TAG` with the release tag.
+
