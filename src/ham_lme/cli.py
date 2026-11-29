@@ -1,5 +1,6 @@
 """Command-line entry point for local examinations."""
 import argparse
+from importlib.metadata import version
 import sqlite3
 from . import pool_cli
 from pathlib import Path
@@ -12,11 +13,12 @@ from .tui import run
 from .plan import load_plan
 from .mastery import Policy
 from .export import export_session
-from .config import load_config
+from .config import load_config, initialize_config, config_path
 from .paths import database_path
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="ham-lme")
+    parser.add_argument("--version", action="version", version="%(prog)s " + version("ham-lme"))
     parser.add_argument("--db", type=Path, default=database_path(), help="Database file (default: %(default)s)")
     commands = parser.add_subparsers(dest="command",required=True)
     commands.add_parser("init")
@@ -56,6 +58,8 @@ def main(argv=None):
             if args.command == "init":
                 print("Applied migrations:",migrate(args.db))
                 print("Database:", args.db)
+                initialize_config()
+                print("Configuration:", config_path())
             else:
                 seed(args.db)
                 print("Synthetic questions seeded:",args.db)
