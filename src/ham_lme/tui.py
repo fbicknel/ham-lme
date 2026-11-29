@@ -104,16 +104,23 @@ def run(path, sid, *, instant=False, active_right=False, show_active_mastery=Fal
 
 def evaluation_border(screen, x, width, height, attr):
     """Frame the evaluation pane without occupying the status row."""
+    import locale
     left, right = x-1, x+width
     bottom = height-2
-    for y in (0, bottom):
-        screen.addch(y,left,ord("+"),attr)
-        screen.addch(y,right,ord("+"),attr)
+    glyphs = "┏┓┗┛━┃" if attr else "┌┐└┘─│"
+    try:
+        glyphs.encode(getattr(screen, "encoding", None) or locale.getpreferredencoding(False))
+    except (UnicodeError, LookupError):
+        glyphs = "++++-|"
+    tl, tr, bl, br, horizontal, vertical = map(ord, glyphs)
+    for y, a, b in ((0, tl, tr), (bottom, bl, br)):
+        screen.addch(y,left,a,attr)
+        screen.addch(y,right,b,attr)
         for col in range(x,right):
-            screen.addch(y,col,ord("-"),attr)
+            screen.addch(y,col,horizontal,attr)
     for y in range(1,bottom):
-        screen.addch(y,left,ord("|"),attr)
-        screen.addch(y,right,ord("|"),attr)
+        screen.addch(y,left,vertical,attr)
+        screen.addch(y,right,vertical,attr)
 
 
 def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False):
