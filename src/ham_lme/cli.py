@@ -22,6 +22,8 @@ def main(argv=None):
     parser.add_argument("--db", type=Path, default=database_path(), help="Database file (default: %(default)s)")
     commands = parser.add_subparsers(dest="command",required=True)
     commands.add_parser("init")
+    setup = commands.add_parser("setup", help="Initialize and acquire missing official pools")
+    setup.add_argument("--classes", help="Comma-separated T,G,E; prompts if omitted")
     commands.add_parser("sessions", help="List retained examinations")
     pool_cli.configure(commands.add_parser("pool"))
     commands.add_parser("seed-demo")
@@ -53,6 +55,10 @@ def main(argv=None):
         command.add_argument("--show-active-mastery", action="store_true", help="Show individual mastery before answering")
     args = parser.parse_args(argv)
     try:
+        if args.command == "setup":
+            from .setup import setup_installation
+            setup_installation(args.db, args.classes)
+            return
         if args.command in ("init","seed-demo"):
             args.db.parent.mkdir(parents=True,exist_ok=True)
             if args.command == "init":
