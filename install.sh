@@ -18,7 +18,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-curl -fsSL "https://api.github.com/repos/$repo/releases/latest" -o "$tmp/release.json"
+curl --proto '=https' --proto-redir '=https' -fsSL "https://api.github.com/repos/$repo/releases/latest" -o "$tmp/release.json"
 "$python" - "$tmp/release.json" "$repo" > "$tmp/assets" <<'PY'
 import json, sys, re
 from urllib.parse import urlsplit
@@ -41,8 +41,8 @@ PY
 wheel_url=$(sed -n '1p' "$tmp/assets")
 sum_url=$(sed -n '2p' "$tmp/assets")
 wheel=${wheel_url##*/}
-curl -fsSL "$wheel_url" -o "$tmp/$wheel"
-curl -fsSL "$sum_url" -o "$tmp/SHA256SUMS"
+curl --proto '=https' --proto-redir '=https' -fsSL "$wheel_url" -o "$tmp/$wheel"
+curl --proto '=https' --proto-redir '=https' -fsSL "$sum_url" -o "$tmp/SHA256SUMS"
 "$python" - "$tmp" "$wheel" <<'PY'
 import hashlib, pathlib, re, sys
 root, name = pathlib.Path(sys.argv[1]), sys.argv[2]
