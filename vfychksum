@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+export LC_ALL=C
+umask 077
+
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") -k FINGERPRINT [OPTIONS]
+
+  -k FINGERPRINT  Trusted signing key fingerprint (required)
+  -p FILE         Public key file (default: SIGNING-KEY.asc)
+  -c FILE         Signed checksum file (default: CHECKSUM)
+  -h              Show this help
+
+Distribution paths are relative to the directory
+containing the signed checksum file.
+
+Exit status:
+  0  All verification checks passed
+  1  Verification failed
+EOF
+}
+
+die() {
+    printf '\nVERIFICATION FAILED: %s\n' "$*" >&2
+    exit 1
+}
+
+fingerprint=""
+pubkey=SIGNING-KEY.asc
+checksum=CHECKSUM
+
+while getopts ":k:p:c:h" opt; do
+    case "$opt" in
+        k) fingerprint="$OPTARG" ;;
+        p) pubkey="$OPTARG" ;;
+        c) checksum="$OPTARG" ;;
+        h) usage; exit 0 ;;
+        *) usage >&2; exit 1 ;;
+    esac
+done
+
+shift "$((OPTIND - 1))"
+(( $# == 0 )) || die "Unexpected arguments"
+
+fingerprint="${fingerprint^^}"
+
+[[ "$fingerprint" =~ ^[0-9A-F]{40}$ ]] ||
+    die "A trusted 40-character fingerprint is required"
+
+for cmd in gpg sha256sum realpath mktemp awk; do
+    command -v "$cmd" >/dev/null ||
+        die "Required command unavailable: $cmd"
+done
+
+[[ -f "$pubkey" && -r "$pubkey" ]] ||
+    die "Cannot read public key: $pubkey"
+
+[[ -f "$checksum" && -r "$checksum" ]] ||
+    die "Cannot read checksum file: $checksum"
+
+pubkey=$(realpath -- "$pubkey")
+checksum=$(realpath -- "$checksum")
+base=$(dirname -- "$checksum")
+
+work=$(mktemp -d)
+
+trap 'rm -rf -- "$work"' EXIT
+
+mkdir -m 700 "$work/gnupg"
+
+gpg_args=(
+    --no-options
+    --homedir "$work/gnupg"
+    --batch
+    --no-tty
+    --no-auto-key-retrieve
+)
+
+printf '[1/4] Checking public key identity...\n'
+
+gpg "${gpg_args[@]}" --import "$pubkey" ||
+    die "Public key import failed"
+
+actual=$(
+    gpg "${gpg_args[@]}" \
+        --with-colons --fingerprint --list-keys |
+    awk -F: '
+        $1 == "pub" { primary=1; next }
+        $1 == "fpr" && primary {
+            print $10
+            primary=0
+        }
+    '
+)
+
+[[ "$actual" == "$fingerprint" ]] ||
+    die "Public key fingerprint mismatch or unexpected keys"
+
+printf '      Fingerprint: %s\n' "$actual"
+
+printf '[2/4] Verifying OpenPGP signature...\n'
+
+gpg "${gpg_args[@]}" \
+    --status-fd 3 \
+    --output "$work/plain" \
+    --decrypt "$checksum" \
+    3>"$work/status" ||
+    die "Signature verification failed"
+
+# Require a valid signature from the pinned primary key.
+# A legitimate signing subkey is also permitted.
+
+awk -v expected="$fingerprint" '
+    $2 == "VALIDSIG" {
+        if ($3 == expected || $12 == expected)
+            valid++
+        else
+            bad=1
+    }
+
+    $2 ~ /^(BADSIG|ERRSIG|EXPSIG|EXPKEYSIG|REVKEYSIG|NO_PUBKEY|NODATA|FAILURE|ERROR|KEYEXPIRED|SIGEXPIRED|KEYREVOKED)$/ {
+        bad=1
+    }
+
+    END {
+        exit !(valid == 1 && !bad)
+    }
+' "$work/status" ||
+    die "Signature is invalid, expired, revoked or untrusted"
+
+printf '[3/4] Validating authenticated checksum entries...\n'
+
+cd -- "$base"
+
+declare -A seen
+count=0
+
+pattern='^SHA256 \((.+)\) = ([[:xdigit:]]{64})$'
+
+while IFS= read -r line || [[ -n "$line" ]]; do
+
+    [[ "$line" =~ ^[[:space:]]*$ ]] && continue
+    [[ "$line" =~ ^# ]] && continue
+
+    [[ "$line" =~ $pattern ]] ||
+        die "Malformed checksum entry: $line"
+
+    file="${BASH_REMATCH[1]}"
+    digest="${BASH_REMATCH[2],,}"
+
+    # Reject ambiguous or unsafe filenames.
+    [[ "$file" != /* ]] ||
+        die "Absolute path rejected: $file"
+
+    [[ "$file" != *\\* ]] ||
+        die "Backslash in filename: $file"
+
+    [[ ! "$file" =~ [[:cntrl:]] ]] ||
+        die "Control character in filename"
+
+    [[ "/$file/" != *"/../"* ]] ||
+        die "Parent directory traversal: $file"
+
+    [[ -f "$file" && -r "$file" ]] ||
+        die "Missing or unreadable file: $file"
+
+    resolved=$(realpath -- "$file")
+
+    [[ "$resolved" == "${base%/}/"* ]] ||
+        die "File outside distribution directory: $file"
+
+    [[ "$resolved" != "$checksum" ]] ||
+        die "Self-referencing checksum entry"
+
+    [[ -z "${seen[$resolved]+x}" ]] ||
+        die "Duplicate file entry: $file"
+
+    seen["$resolved"]=1
+
+    printf '%s  %s\n' "$digest" "$file" \
+        >> "$work/digests"
+
+    count=$((count + 1))
+
+done < "$work/plain"
+
+(( count > 0 )) ||
+    die "No authenticated checksum entries found"
+
+printf '[4/4] Verifying file integrity...\n'
+
+sha256sum --check --strict "$work/digests" ||
+    die "One or more files failed integrity verification"
+
+printf '\nVERIFICATION SUCCESSFUL\n'
+printf 'Signing key:    %s\n' "$fingerprint"
+printf 'Files verified: %d\n' "$count"
+printf 'All listed files match the authenticated checksums.\n'
