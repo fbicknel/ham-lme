@@ -1,0 +1,10 @@
+# ham-lme user configuration
+# Copy to ~/.config/ham-lme/config.yaml (or $XDG_CONFIG_HOME/ham-lme/config.yaml).
+# All commented values are defaults. Uncomment a setting and its parent to override.
+# mastery:
+  # Intervening presentations between reinforcement levels; positive integers.
+  # backoff: [1, 2, 4, 8]
+  # Maximum cycles per question per examination; positive integer or null (unlimited).
+  # max_cycles: 2
+  # Reserved percentage of initial population for outstanding questions; integer 0-100.
+  # outstanding_percent: 30

@@ -1,1 +1,42 @@
 # ham-lme
+
+A terminal-based amateur radio examination and adaptive mastery practice application.
+
+## Installation (Linux)
+
+Requires Python 3.13 or newer, pipx, a terminal with curses support, and internet access for official pool downloads. Figure viewing additionally requires a desktop image viewer and xdg-open.
+
+For an authorized GitHub user with access to this private repository, install using an authenticated SSH connection:
+
+```sh
+pipx install --python python3.13 'git+ssh://git@github.com/fbicknel/ham-lme.git'
+pipx ensurepath
+```
+
+Open a new terminal if needed. If Python is managed by pyenv, use the absolute path returned by `pyenv which python` while Python 3.13 is selected instead of `python3.13`. Alternatively, from an authorized local checkout, run `pipx install --python python3.13 .`.
+
+## First run
+
+```sh
+ham-lme --version
+ham-lme init
+ham-lme pool pull --classes T,G,E --commit
+ham-lme exam --adaptive --questions 10 --instant
+```
+
+Answer with A–D followed by C, R, E or G for confidence. Use `q` for the quit menu. Run `ham-lme --help` for commands.
+
+Initialization creates the database and a commented configuration template if absent. Existing configuration is never overwritten. See [data locations](docs/data-locations.md) and [configuration](docs/configuration.md).
+
+## Upgrading
+
+Close active examinations and back up your SQLite database before upgrading.
+
+```sh
+pipx upgrade ham-lme
+ham-lme init
+```
+
+For an installation from a local checkout, update the checkout and reinstall from it instead. Existing data and configuration remain outside the installed package. For a nondefault database, specify its path with `--db PATH` before `init` and other commands.
+
+The repository is currently private; installation from GitHub requires authorized access. No public distribution is implied.

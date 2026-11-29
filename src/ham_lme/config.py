@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import os
+from importlib.resources import files
 import yaml
 from .mastery import Policy
 
@@ -40,3 +41,16 @@ def load_config(path=None):
     if cycles is not None and (type(cycles) is not int or cycles < 1):
         raise ValueError("max_cycles must be positive or null")
     return Config(percent, Policy(tuple(backoff), cycles))
+
+
+def initialize_config(path=None):
+    """Install commented defaults only when no configuration exists."""
+    path = Path(path) if path is not None else config_path()
+    template = files("ham_lme").joinpath("config.example.yaml").read_text(encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write(template)
+    except FileExistsError:
+        return False
+    return True
