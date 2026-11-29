@@ -29,6 +29,12 @@ def score_lines(stats):
         lines.append(f"{label}: {s['correct']}/{s['total']} correct; {s['mastered']} qualifying correct")
     return lines
 
+def mastery_score_lines(report):
+    lines = [f"Overall: {report['mastered']}/{report['population']} mastered"]
+    for label, group in report.get("classes", {}).items():
+        lines.append(f"{label}: {group['mastered']}/{group['population']} mastered")
+    return lines
+
 def mastery_lines(report):
     if report is None:
         return []
@@ -237,7 +243,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         left += evaluation_lines(attempts[-1]) if attempts else [f"Session {sid}", "No answers yet."]
         if report is not None and attempts:
             left += feedback_lines(question_feedback(path,sid,status["answered"]-1,answered=True),answered=True)
-        left += ["", "RUNNING SCORE", *score_lines(stats)]
+        left += ["", "RUNNING SCORE", *(mastery_score_lines(report) if report is not None else score_lines(stats))]
         if report is not None:
             left += ["", *mastery_lines(report)]
         if help_started is not None:
@@ -246,7 +252,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 left[1:1] = [f"Class {current[1].license_class} | Question {status['answered']+1} | {current[1].official_id}"]
         right = [f"QUESTION {status['answered']+1}" if report is not None else f"QUESTION {status['answered']+1} OF {status['total']}", ""]
         if report is not None:
-            right += [f"Initial population: {report['population']}", f"Mastered: {report['mastered']}/{report['population']}", ""]
+            right += [f"Initial population: {report['population']}", f"Mastered: {report['mastered']}/{report['population']}", f"Minimum questions remaining: {report.get('minimum_remaining', 0)}", ""]
         if status.get("name"):
             right[1:1] = [status["name"]]
         if current:

@@ -192,6 +192,31 @@ def _mastery_report(db, sid):
     answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
     qualifying = db.execute("SELECT count(*) FROM attempt WHERE session_id=? AND correct=1 AND confidence IN ('C','R')", (sid,)).fetchone()[0]
     policy = mastery_store.session_policy(db, sid)
+    classes = {c: {"population": 0, "mastered": 0} for c in "TGE"}
+    for r in initial:
+        group = classes[_decode(r["snapshot"]).license_class]
+        group["population"] += 1
+        group["mastered"] += int(state(r) == Status.MASTERED)
+    # Lower bound: mandatory presentations and each independent spacing chain.
+    # Chains may overlap; summing their spacing would overcount.
+    seen = {r[0] for r in db.execute("""SELECT q.question_id FROM exam_question q
+        JOIN attempt a ON a.session_id=q.session_id AND a.position=q.position
+        WHERE q.session_id=?""", (sid,))}
+    mandatory = longest = 0
+    for r in initial + external:
+        st = mastery_store.current_state(db, sid, r["question_id"])
+        if st.status == Status.DEFERRED:
+            continue
+        if st.status == Status.REINFORCING:
+            count = len(policy.backoff) - st.level
+            mandatory += count
+            wait = max(0, (st.due or answered + 1) - answered - 1)
+            longest = max(longest, wait + count + sum(policy.backoff[st.level+1:]))
+        elif r["initial"] and r["question_id"] not in seen:
+            mandatory += 1
+    remaining = max(mandatory, longest)
+    if config["outcome"]:
+        remaining = 0
     outstanding = []
     for r in initial + external:
         status = state(r)
@@ -208,6 +233,7 @@ def _mastery_report(db, sid):
     revocations = db.execute("""SELECT count(*) FROM mastery_event
         WHERE session_id=? AND prior_status='mastered' AND status!='mastered'""", (sid,)).fetchone()[0]
     return {"outstanding": outstanding, "revocations": revocations,
+            "classes": classes, "minimum_remaining": remaining,
             "population": len(initial), "presentations": answered,
             "qualifying": qualifying, "outcome": config["outcome"],
             "mastered_at_entry": sum(r["entry_status"] == "mastered" for r in initial) if baseline_known else None,
