@@ -93,3 +93,29 @@ def test_help_preserves_partial_answer(monkeypatch):
     monkeypatch.setattr(tui, "submit", lambda *a: submitted.append(a[3]))
     tui._run(Screen(), None, 1, instant=True)
     assert submitted == ["AC"]
+
+
+def test_pause_screen_ignores_keys_and_restores_timeout(monkeypatch):
+    from ham_lme import tui
+    import curses
+    times = iter([0,0,1,6,7,8])
+    monkeypatch.setattr(tui.time, "monotonic", lambda: next(times))
+    monkeypatch.setattr(curses, "curs_set", lambda n: 1)
+    monkeypatch.setattr(tui.random, "randint", lambda a,b: a)
+    class Screen:
+        def __init__(self):
+            self.keys = iter([ord("q"),ord("A"),-1,27])
+            self.timeouts = []
+            self.frames = []
+        def timeout(self,n): self.timeouts.append(n)
+        def getmaxyx(self): return (24,80)
+        def erase(self): self.frames.append([])
+        def addnstr(self,y,x,line,n): self.frames[-1].append((y,x,line))
+        def refresh(self): pass
+        def getch(self): return next(self.keys)
+    screen = Screen()
+    assert tui.pause_screen(screen) == 8
+    assert screen.timeouts == [100,-1]
+    assert len(screen.frames) == 2
+    assert screen.frames[0] != screen.frames[1]
+    assert all([line for y,x,line in frame] == ["ham-lme","Press Esc to resume"] for frame in screen.frames)
