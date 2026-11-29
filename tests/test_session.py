@@ -29,7 +29,7 @@ def test_completion(exam):
     for i,q in enumerate(questions):
         submit(path,sid,i,correct_input(q),1)
     assert next_question(path,sid) is None
-    assert session_status(path,sid) == {"id":sid,"total":3,"answered":3,"completed":True}
+    assert session_status(path,sid) == {"id":sid,"total":3,"answered":3,"completed":True,"name":None,"archived":False}
     with pytest.raises(ValueError):
         submit(path,sid,2,"AC",1)
 
@@ -72,6 +72,6 @@ def test_upgrade(tmp_path):
         db.executescript(MIGRATIONS[0]+"PRAGMA user_version=1;")
         db.execute("INSERT INTO topic(name) VALUES ('preserved')")
         db.commit()
-    assert migrate(path) == [2, 3, 4, 5, 6, 7, 8, 9, 10]
+    assert migrate(path) == list(range(2,len(MIGRATIONS)+1))
     with closing(connect(path)) as db:
         assert db.execute("SELECT name FROM topic").fetchone()[0] == "preserved"
