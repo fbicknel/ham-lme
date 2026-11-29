@@ -9,15 +9,15 @@ Requires Python 3.13 or newer, pipx, a terminal with curses support, and interne
 Install the latest stable release and run interactive setup:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/fbicknel/ham-lme/main/install.sh | sh
+curl --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercontent.com/fbicknel/ham-lme/main/install.sh | sh
 ```
 
 The installer requires curl, pipx, sha256sum and Python 3.13 or newer. It verifies the wheel checksum and installs without sudo. To select a specific interpreter, set `PYTHON` on the `sh` side of the pipeline. See [installer documentation](docs/installer.md) for details and the inspect-before-execution alternative.
 
-Alternatively, install a specific evaluation release from GitHub:
+Alternatively, install a specific stable release from GitHub:
 
 ```sh
-pipx install --python python3.13 'git+https://github.com/fbicknel/ham-lme.git@v0.2.0'
+pipx install --python python3.13 'git+https://github.com/fbicknel/ham-lme.git@v1.0.0'
 pipx ensurepath
 ```
 
