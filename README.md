@@ -6,7 +6,15 @@ A terminal-based amateur radio examination and adaptive mastery practice applica
 
 Requires Python 3.13 or newer, pipx, a terminal with curses support, and internet access for official pool downloads. Figure viewing additionally requires a desktop image viewer and xdg-open.
 
-Install the public evaluation release from GitHub:
+Install the latest stable release and run interactive setup:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/fbicknel/ham-lme/main/install.sh | sh
+```
+
+The installer requires curl, pipx, sha256sum and Python 3.13 or newer. It verifies the wheel checksum and installs without sudo. To select a specific interpreter, set `PYTHON` on the `sh` side of the pipeline. See [installer documentation](docs/installer.md) for details and the inspect-before-execution alternative.
+
+Alternatively, install a specific evaluation release from GitHub:
 
 ```sh
 pipx install --python python3.13 'git+https://github.com/fbicknel/ham-lme.git@v0.2.0'
@@ -16,6 +24,8 @@ pipx ensurepath
 Open a new terminal if needed. If Python is managed by pyenv, use the absolute path returned by `pyenv which python` while Python 3.13 is selected instead of `python3.13`. Alternatively, from a local checkout, run `pipx install --python python3.13 .`.
 
 ## First run
+
+If you used the one-command installer, setup has already run; you can proceed directly to the examination command. For manual installations:
 
 ```sh
 ham-lme --version
@@ -31,10 +41,7 @@ Initialization creates the database and a commented configuration template if ab
 
 Close active examinations and back up your SQLite database before upgrading.
 
-```sh
-pipx upgrade ham-lme
-ham-lme init
-```
+Run the same one-command installer again to install the latest stable release. For release-wheel installations, use the installer rather than `pipx upgrade`, which may refer to the original wheel location. The installer runs setup without replacing existing configuration.
 
 For an installation from a local checkout, update the checkout and reinstall from it instead. Existing data and configuration remain outside the installed package. For a nondefault database, specify its path with `--db PATH` before `init` and other commands.
 
