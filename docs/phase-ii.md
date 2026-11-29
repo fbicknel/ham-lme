@@ -1,6 +1,6 @@
-# Phase II roadmap
+# Development roadmap
 
-Status: Phase I complete; v1.0.0 is the published, acceptance-tested baseline. Phase IIa is next. Later features remain proposed, not release commitments.
+Phase I is complete: v1.0.0 is published and acceptance-tested. Phase IIa is the next implementation phase. Later phases are planned scope, not release commitments.
 
 ## Scope control
 
@@ -55,44 +55,27 @@ Display lifetime question history as correct responses over total presentations,
 
 Example: `History: 5/6 correct (83%)`.
 
-### Proposed implementation sequence
+### Session naming and management
 
-1. Help and About, with shared overlay state handling.
+Provide named sessions and interactive management of retained examinations. Finalize operations and acceptance criteria before implementation.
+
+### II-05: Interactive examination selector and study profiles
+
+Provide interactive startup selection of pools and study options without requiring CLI arguments. Support focused mode and named, persistent configurations so learners can resume familiar study arrangements. Retain CLI access for automation and users who prefer it.
+
+Use a common selector for pools, saved profiles and existing sessions, including resume, review and outstanding-question review. Preserve CLI access.
+
+### Implementation sequence
+
+1. Help and About.
 2. Examination pause and response timing.
 3. Active-question mastery visibility toggle.
-4. Session naming and management (design and acceptance criteria to be finalized).
-5. Figure window ownership, exit cleanup and manual dismissal; optional automatic dismissal follows.
-6. CLI output and question history.
-
-Each increment should be independently tested and reviewed. The sequence is proposed; dependencies discovered during implementation may change it.
+4. Session naming and management.
+5. Interactive examination selector.
+6. Figure window management.
+7. CLI output and question history.
 
 ## Phase IIb: Learning and mastery enhancements
-
-### II-06: Visual mastery indicator and configurable levels
-
-Show a compact visual indicator in the quiz interface, preferably a circular segmented device progressing from empty through red and yellow to green at full mastery. Whether to display it before answering, after answering, or both remains open. Include a readable numeric or textual equivalent for terminal and accessibility constraints.
-
-Derive the number of segments from the pool's configured reinforcement/back-off sequence (e.g., 1, 2, 4, 8). Do not hard-code four levels. Initially all questions in a pool share the same sequence; per-question customization is a possible later extension. Simple topics may need three levels, complex topics five or six; sixteen is a suggested practical upper bound, not a finalized validation rule.
-
-Preserve the agreed learning semantics: a correct, confident first attempt earns immediate mastery. An initial failed examination establishes the starting point of the reinforcement cycle, not the first earned mastery level. Subsequent reinforcement advances mastery according to the applicable rules. Confirm exact transition rules against Phase I before implementation.
-
-The visual indicator must convey the full meaning of textual mastery feedback, including progression, cycle budget, transitions, revocation, deferral, spacing and answer history. Preserve text presentation as a CLI option. Individual active-question feedback remains opt-in to avoid influencing confidence assessment.
-
-### Historical difficulty selection
-
-Use retained answer history to favor historically difficult questions both in initial population selection and mastered spacing filler selection.
-
-Keep historical difficulty separate from mastery and time-based decay. Weighting, recency and randomness remain open design decisions.
-
-## Phase II backlog: Scheduling to be determined
-
-### II-01: Generalized examination support
-
-Expand beyond amateur radio to other examination and practice pools (e.g., CISSP). YAML configuration should identify question sources and appropriate import adapters. Source-specific parsing may be necessary; avoid assuming a universal format. Distinguish official examination pools from third-party practice questions and respect source licensing and access restrictions.
-
-### II-02: Question pool editor
-
-Provide a utility to create, read, update and delete questions and assemble custom pools when no suitable import source exists. Consider stable question identifiers, validation, answer choices, correct answers and optional explanations or figures. Define how edits affect existing learning history before implementation.
 
 ### II-03: Mastery retention and decay
 
@@ -106,46 +89,60 @@ Allow learners to focus on one or more complete pools (e.g., Technician before G
 
 Provide a demonstration using five questions that illustrates reinforcement back-off, the disappearance of mastered questions, completion, and simulated elapsed time (day, week, month, etc.) causing questions to become eligible again. Simulation should not corrupt real learning history or depend on changing the system clock.
 
-### II-05: Interactive pool selector and study profiles
+### Historical difficulty selection
 
-Provide interactive startup selection of pools and study options without requiring CLI arguments. Support focused mode and named, persistent configurations so learners can resume familiar study arrangements. Retain CLI access for automation and users who prefer it.
+Use retained answer history to favor historically difficult questions both in initial population selection and mastered spacing filler selection.
 
-## Future consideration: multiple learners
+Keep historical difficulty separate from mastery and time-based decay. Weighting, recency and randomness remain open design decisions.
 
-Keep multiple learner profiles in scope for Phase II or III, particularly for teachers. Separate shared question content from learner-specific progress, mastery and study history. Do not introduce multi-user infrastructure solely for this possibility without an agreed design.
+### II-06: Visual mastery indicator and configurable levels
 
-## Phase III: Accessible colors
+Show a compact visual indicator in the quiz interface, preferably a circular segmented device progressing from empty through red and yellow to green at full mastery. Whether to display it before answering, after answering, or both remains open. Include a readable numeric or textual equivalent for terminal and accessibility constraints.
+
+Derive the number of segments from the pool's configured reinforcement/back-off sequence (e.g., 1, 2, 4, 8). Do not hard-code four levels. Initially all questions in a pool share the same sequence; per-question customization is a possible later extension. Simple topics may need three levels, complex topics five or six; sixteen is a suggested practical upper bound, not a finalized validation rule.
+
+Preserve the agreed learning semantics: a correct, confident first attempt earns immediate mastery. An initial failed examination establishes the starting point of the reinforcement cycle, not the first earned mastery level. Subsequent reinforcement advances mastery according to the applicable rules. Confirm exact transition rules against Phase I before implementation.
+
+The visual indicator must convey the full meaning of textual mastery feedback, including progression, cycle budget, transitions, revocation, deferral, spacing and answer history. Preserve text presentation as a CLI option. Individual active-question feedback remains opt-in to avoid influencing confidence assessment.
+
+### II-02: Combined question pool and instructional material editor
+
+Provide a utility to create, read, update and delete questions and assemble custom pools when no suitable import source exists. Consider stable question identifiers, validation, answer choices, correct answers and optional explanations or figures. Define how edits affect existing learning history before implementation.
+
+Implement the instructional content foundation, including AI-assisted generation, concept grouping, package exchange, local review and pre/post-answer access, as specified in [instructional material design](instructional-material.md). Preserve official question integrity. Extend the editor to generalized formats in Phase III.
+
+### Response latency investigation
+
+Investigate validity and complexity effects before considering latency as a mastery criterion.
+
+## Phase III: Generalization into Test Foundry
+
+### II-01: Generalized examination support
+
+Expand beyond amateur radio to other examination and practice pools (e.g., CISSP). YAML configuration should identify question sources and appropriate import adapters. Source-specific parsing may be necessary; avoid assuming a universal format. Distinguish official examination pools from third-party practice questions and respect source licensing and access restrictions.
+
+### Generalized editor and adapters
+
+Extend the Phase IIb editor and exchange model to arbitrary supported examination formats.
+
+### Multiple learners
+
+Separate shared question content from learner-specific progress, mastery and study history, including teacher use cases.
+
+### Topic-based study guidance
+
+Use question-topic associations and retained learning history to identify concepts needing study.
+
+### Accessible colors
 
 Allow configurable semantic colors for evaluation borders, answer letters and mastery indicators, accepting named colors and quoted hexadecimal RGB values (`#BB00CC`).
 
 Respect terminal capabilities, approximate unsupported colors, support monochrome and retain non-color correctness cues.
 
-## Future enhancement: Instructional material interaction
+### Rebranding and migration
 
-### Instructional access
+Transition to Test Foundry when generalized functionality is ready; preserve existing learner data and consider CLI compatibility.
 
-When instructional content becomes available, provide access to material explaining the concepts underlying a question, both before and after answering it.
+## Phase IV: Collaborative instructional content ecosystem
 
-Proposed keyboard assignments:
-
-- Ctrl-R: Read instructional material for the active question.
-- Ctrl-T: Read instructional material for the most recently evaluated question.
-- Esc: Dismiss instructional material and restore the previous display.
-
-Present instructional material in the evaluation pane, subject to further interface design.
-
-### Confidence and mastery implications
-
-Preserve ordinary CREG confidence entry. Do not introduce an additional confidence code for instruction-assisted responses.
-
-Record pre-answer and post-answer instructional access independently against the relevant question presentation.
-
-Pre-answer instructional access irrevocably makes that presentation nonqualifying for mastery, with the same mastery consequences as a G response, regardless of the confidence actually reported.
-
-Post-answer instructional access must not alter the recorded answer, confidence or mastery transition.
-
-Preserve both forms of instructional access in the learner's history to support future analysis of instructional effectiveness and subsequent independent performance.
-
-### Outstanding design decisions
-
-Resolve exact keyboard assignments, content provenance, storage schema, instructional presentation and implementation scheduling before development.
+Develop distributed review work packages, volunteer review and correction workflows, public review website, contributor governance, publication and distribution, and error reporting and withdrawal. See [instructional material design](instructional-material.md). Small-scale human review may begin in IIb without public infrastructure.
