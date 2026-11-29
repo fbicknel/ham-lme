@@ -9,7 +9,7 @@ Requires Python 3.13 or newer, pipx, a terminal with curses support, and interne
 Install the public evaluation release from GitHub:
 
 ```sh
-pipx install --python python3.13 'git+https://github.com/fbicknel/ham-lme.git@v0.1.0'
+pipx install --python python3.13 'git+https://github.com/fbicknel/ham-lme.git@v0.2.0'
 pipx ensurepath
 ```
 
@@ -19,8 +19,7 @@ Open a new terminal if needed. If Python is managed by pyenv, use the absolute p
 
 ```sh
 ham-lme --version
-ham-lme init
-ham-lme pool pull --classes T,G,E --commit
+ham-lme setup
 ham-lme exam --adaptive --questions 10 --instant
 ```
 
@@ -48,3 +47,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development installation, testing and
 ## Further reading
 
 See the [user guide](docs/user-guide.md) for study modes, controls, mastery, session management and troubleshooting.
+
+## License
+
+[MIT](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for official question pool and dependency information.
