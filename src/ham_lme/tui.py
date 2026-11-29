@@ -1,5 +1,6 @@
 """Two-pane terminal examination interface."""
 import curses
+from importlib.metadata import version
 import re
 import textwrap
 import time
@@ -95,6 +96,21 @@ def prompt_row(height, visible_lines):
 
 CREG = "C Certain | R Reasoned | E Elimination | G Guess"
 
+def help_lines():
+    return ["HELP / ABOUT", "", f"ham-lme {version('ham-lme')}",
+            "MIT License", "https://github.com/fbicknel/ham-lme", "",
+            "A-D: answer; then confidence:", CREG,
+            "Enter: submit (unless instant mode)",
+            "Backspace: edit answer", "Esc: clear entry",
+            "Up/Down: scroll active question",
+            "PgUp/PgDn: scroll evaluation or Help",
+            "F2/F3: active/previous figure",
+            "Q: quit menu; Y retain, D discard",
+            "Ctrl-Q, ZZ, ZQ, :q!: retain and exit",
+            ":w: export; :wq: export and exit",
+            ":quit!: discard and exit", "",
+            "Esc: close Help"]
+
 def instant_complete(entry):
     return re.fullmatch(r"[A-D]-?[CREG]", entry, re.I) is not None
 
@@ -143,6 +159,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
     entry = ""
     error = ""
     offsets = [0,0]
+    help_started = None
+    help_offset = 0
     started = time.monotonic()
     current = next_question(path,sid)
     export_message = None
@@ -167,6 +185,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         left += ["", "RUNNING SCORE", *score_lines(stats)]
         if report is not None:
             left += ["", *mastery_lines(report)]
+        if help_started is not None:
+            left = help_lines()
         right = [f"QUESTION {status['answered']+1}" if report is not None else f"QUESTION {status['answered']+1} OF {status['total']}", ""]
         if report is not None:
             right += [f"Initial population: {report['population']}", f"Mastered: {report['mastered']}/{report['population']}", ""]
@@ -188,11 +208,11 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         legend = wrap_lines([CREG], aw) if current else []
         capacity = h-5-len(legend)
         border_attr = (good if attempts[-1].correct else bad) if attempts else curses.A_NORMAL
-        evaluation_border(screen,rx,rw,h,border_attr)
+        evaluation_border(screen,rx,rw,h,curses.A_NORMAL if help_started is not None else border_attr)
         for i,(lines,x,width) in enumerate(((left,rx+1,rw-2),(right,ax,aw))):
             wrapped = wrap_lines(lines,width)
             styles = {}
-            if i == 0 and attempts:
+            if i == 0 and attempts and help_started is None:
                 a = attempts[-1]
                 correct = next(letter for letter,choice in zip("ABCD",a.question.choices)
                                if choice[0] == a.question.correct_choice)
@@ -204,12 +224,17 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                         for k in range(len(parts)):
                             styles[index+k] = style
                     index += len(parts)
-            offsets[i] = max(0,min(offsets[i],max(0,len(wrapped)-(capacity))))
-            for y,line in enumerate(wrapped[offsets[i]:offsets[i]+capacity]):
-                attr = curses.A_BOLD if line in ("PREVIOUS QUESTION","RUNNING SCORE","EXAM COMPLETE","CORRECT","INCORRECT") or line.startswith("QUESTION ") else curses.A_NORMAL
+            is_help = i == 0 and help_started is not None
+            offset = max(0,min(help_offset if is_help else offsets[i],max(0,len(wrapped)-capacity)))
+            if is_help:
+                help_offset = offset
+            else:
+                offsets[i] = offset
+            for y,line in enumerate(wrapped[offset:offset+capacity]):
+                attr = curses.A_BOLD if line in ("HELP / ABOUT","PREVIOUS QUESTION","RUNNING SCORE","EXAM COMPLETE","CORRECT","INCORRECT") or line.startswith("QUESTION ") else curses.A_NORMAL
                 if i == 0 and line in ("CORRECT","INCORRECT"):
                     attr |= good if line == "CORRECT" else bad
-                screen.addnstr(y+(2 if i == 0 else 0),x,line,width,attr | styles.get(y+offsets[i],0))
+                screen.addnstr(y+(2 if i == 0 else 0),x,line,width,attr | styles.get(y+offset,0))
             if i == 1:
                 visible = min(capacity,len(wrapped)-offsets[i])
                 if len(wrapped)>capacity:
@@ -225,10 +250,17 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         screen.addnstr(py,ax,prompt,aw)
         for i,line in enumerate(legend):
             screen.addnstr(py+1+i,ax,line,aw,curses.A_DIM)
-        screen.addnstr(h-1,0,f"Session {sid} | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Q: quit | : commands",w-1)
+        screen.addnstr(h-1,0,"Help: PgUp/PgDn scroll | Esc close" if help_started is not None else f"Session {sid} | h: Help | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Q: quit",w-1)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
         key = screen.getch()
+        if help_started is not None:
+            if key == 27:
+                started += time.monotonic() - help_started
+                help_started = None
+            elif key in (curses.KEY_PPAGE, curses.KEY_NPAGE):
+                help_offset += max(1,capacity) * (-1 if key == curses.KEY_PPAGE else 1)
+            continue
         if confirm:
             if key in (ord("y"),ord("Y")):
                 return
@@ -271,6 +303,10 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             z_pending = False
             if key in (ord("Z"),ord("Q")):
                 return
+            continue
+        if key == ord("h"):
+            help_started = time.monotonic()
+            help_offset = 0
             continue
         if key == ord("Z"):
             z_pending = True

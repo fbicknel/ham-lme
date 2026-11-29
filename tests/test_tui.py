@@ -55,3 +55,41 @@ def test_old_schema_message(tmp_path, capsys):
     with pytest.raises(SystemExit):
         main(["--db",str(path),"resume"])
     assert "Database upgrade required" in capsys.readouterr().err
+
+
+def test_help_content(monkeypatch):
+    from ham_lme import tui
+    monkeypatch.setattr(tui, "version", lambda name: "1.0.0")
+    lines = tui.help_lines()
+    assert "ham-lme 1.0.0" in lines
+    assert "MIT License" in lines
+    assert tui.CREG in lines
+    assert "Esc: close Help" in lines
+
+
+def test_help_preserves_partial_answer(monkeypatch):
+    from ham_lme import tui
+    from types import SimpleNamespace
+    import curses
+    q = SimpleNamespace(wording="Question", choices=[(c,c) for c in "ABCD"], figure=None)
+    keys = iter([ord("A"), ord("h"), ord("D"), 10, curses.KEY_NPAGE, 27, ord("C"), 17])
+    submitted = []
+    class Screen:
+        def keypad(self, *a): pass
+        def erase(self): pass
+        def getmaxyx(self): return (24, 100)
+        def addstr(self, *a): pass
+        def addnstr(self, *a): pass
+        def move(self, *a): pass
+        def refresh(self): pass
+        def getch(self): return next(keys)
+    monkeypatch.setattr(curses, "has_colors", lambda: False)
+    monkeypatch.setattr(tui, "version", lambda name: "1.0.0")
+    monkeypatch.setattr(tui, "next_question", lambda *a: (0,q))
+    monkeypatch.setattr(tui, "session_status", lambda *a: {"answered":0,"total":1})
+    monkeypatch.setattr(tui, "load_attempts", lambda *a: [])
+    monkeypatch.setattr(tui, "session_statistics", lambda *a: {"overall":{"correct":0,"total":0,"mastered":0},"classes":{}})
+    monkeypatch.setattr(tui, "mastery_report", lambda *a: None)
+    monkeypatch.setattr(tui, "submit", lambda *a: submitted.append(a[3]))
+    tui._run(Screen(), None, 1, instant=True)
+    assert submitted == ["AC"]
