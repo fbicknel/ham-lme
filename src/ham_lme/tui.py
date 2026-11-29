@@ -2,6 +2,7 @@
 import curses
 from importlib.metadata import version
 import re
+import random
 import textwrap
 import time
 from tempfile import TemporaryDirectory
@@ -102,6 +103,7 @@ def help_lines():
             "A-D: answer; then confidence:", CREG,
             "Enter: submit (unless instant mode)",
             "Backspace: edit answer", "Esc: clear entry",
+            "Space: pause; Esc resumes",
             "Up/Down: scroll active question",
             "PgUp/PgDn: scroll evaluation or Help",
             "F2/F3: active/previous figure",
@@ -110,6 +112,52 @@ def help_lines():
             ":w: export; :wq: export and exit",
             ":quit!: discard and exit", "",
             "Esc: close Help"]
+
+def pause_screen(screen):
+    """Conceal examination content until Esc; return excluded duration."""
+    began = time.monotonic()
+    deadline = began
+    position = None
+    dimensions = None
+    cursor = None
+    try:
+        try:
+            cursor = curses.curs_set(0)
+        except curses.error:
+            pass
+        screen.timeout(100)
+        while True:
+            now = time.monotonic()
+            h, w = screen.getmaxyx()
+            lines = ["ham-lme", "Press Esc to resume"]
+            width = max(0, w-1)
+            if now >= deadline or dimensions != (h,w):
+                choices = (max(0,h-2), max(0,width-max(map(len,lines))))
+                previous = position
+                position = (random.randint(0,choices[0]), random.randint(0,choices[1]))
+                if position == previous:
+                    if choices[1]:
+                        position = (position[0], (position[1]+1) % (choices[1]+1))
+                    elif choices[0]:
+                        position = ((position[0]+1) % (choices[0]+1), position[1])
+                dimensions = (h,w)
+                deadline = now + 5
+                screen.erase()
+                y,x = position
+                for i,line in enumerate(lines):
+                    if y+i < h and width > x:
+                        screen.addnstr(y+i,x,line,width-x)
+                screen.refresh()
+            if screen.getch() == 27:
+                return time.monotonic() - began
+    finally:
+        screen.timeout(-1)
+        if cursor is not None:
+            try:
+                curses.curs_set(cursor)
+            except curses.error:
+                pass
+
 
 def instant_complete(entry):
     return re.fullmatch(r"[A-D]-?[CREG]", entry, re.I) is not None
@@ -250,7 +298,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         screen.addnstr(py,ax,prompt,aw)
         for i,line in enumerate(legend):
             screen.addnstr(py+1+i,ax,line,aw,curses.A_DIM)
-        screen.addnstr(h-1,0,"Help: PgUp/PgDn scroll | Esc close" if help_started is not None else f"Session {sid} | h: Help | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Q: quit",w-1)
+        screen.addnstr(h-1,0,"Help: PgUp/PgDn scroll | Esc close" if help_started is not None else f"Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Q: quit",w-1)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
         key = screen.getch()
@@ -303,6 +351,9 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             z_pending = False
             if key in (ord("Z"),ord("Q")):
                 return
+            continue
+        if key == ord(" ") and current:
+            started += pause_screen(screen)
             continue
         if key == ord("h"):
             help_started = time.monotonic()
