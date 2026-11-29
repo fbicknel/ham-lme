@@ -64,6 +64,7 @@ def test_help_content(monkeypatch):
     assert "ham-lme 1.0.0" in lines
     assert "MIT License" in lines
     assert tui.CREG in lines
+    assert all(heading in lines for heading in tui.HELP_HEADINGS)
     assert "Esc: close Help" in lines
 
 
@@ -71,7 +72,7 @@ def test_help_preserves_partial_answer(monkeypatch):
     from ham_lme import tui
     from types import SimpleNamespace
     import curses
-    q = SimpleNamespace(wording="Question", choices=[(c,c) for c in "ABCD"], figure=None)
+    q = SimpleNamespace(wording="Question", license_class="T", official_id="T1A01", choices=[(c,c) for c in "ABCD"], figure=None)
     keys = iter([ord("A"), ord("h"), ord("D"), 10, curses.KEY_NPAGE, 27, ord("C"), 17])
     submitted = []
     class Screen:
@@ -125,7 +126,7 @@ def test_mastery_toggle_preserves_entry_and_initial_preference(monkeypatch):
     from ham_lme import tui
     from types import SimpleNamespace
     import curses
-    q = SimpleNamespace(wording="Question", choices=[(c,c) for c in "ABCD"], figure=None)
+    q = SimpleNamespace(wording="Question", license_class="T", official_id="T1A01", choices=[(c,c) for c in "ABCD"], figure=None)
     for initial in (False, True):
         keys = iter([ord("A"), ord("m"), ord("m"), ord("C"), 17])
         submitted, frames = [], []
