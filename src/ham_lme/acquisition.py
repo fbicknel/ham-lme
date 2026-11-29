@@ -9,7 +9,7 @@ import re
 from tempfile import NamedTemporaryFile
 from urllib.error import HTTPError
 from urllib.parse import urljoin, urlsplit, unquote, quote, urlunsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,16 @@ def official_url(url):
     if p.scheme != "https" or p.hostname not in ("ncvec.org", "www.ncvec.org") or p.username or p.password:
         raise ValueError(f"Unexpected source URL: {url}")
     return url
+
+
+class OfficialRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        official_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def urlopen(request, *, timeout):
+    return build_opener(OfficialRedirectHandler()).open(request, timeout=timeout)
 
 
 def normalize_url(url):

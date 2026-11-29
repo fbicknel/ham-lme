@@ -23,3 +23,5 @@ NCVEC explicitly releases these question pools into the public domain:
 Separate rights for every accompanying figure have not been independently verified. Official pools and figures are acquired from NCVEC, not bundled in the application distribution.
 
 PyYAML, the runtime dependency, is separately installed and licensed under MIT: https://pypi.org/project/PyYAML/ . Its own distribution contains its applicable notices.
+
+The XML parsing dependency defusedxml is separately installed under the Python Software Foundation License, version 2. See https://pypi.org/project/defusedxml/ and its distribution notices.
