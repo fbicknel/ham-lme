@@ -189,6 +189,12 @@ MIGRATIONS = (
     """
     ALTER TABLE exam_session ADD COLUMN source_session_id INTEGER REFERENCES exam_session(id) ON DELETE SET NULL;
     """,
+    """
+    ALTER TABLE exam_session ADD COLUMN name TEXT;
+    ALTER TABLE exam_session ADD COLUMN name_key TEXT;
+    ALTER TABLE exam_session ADD COLUMN archived_at TEXT;
+    CREATE UNIQUE INDEX session_name_key ON exam_session(name_key);
+    """,
 )
 
 def connect(path):
