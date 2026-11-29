@@ -1,0 +1,144 @@
+"""Reusable terminal selection controls, independent of examination content."""
+from dataclasses import dataclass
+import curses
+
+
+@dataclass(frozen=True)
+class Item:
+    key: str
+    label: str
+    detail: str = ""
+
+
+class Selection:
+    def __init__(self, items, *, multiple=False, selected=()):
+        self.items = tuple(items)
+        keys = {item.key for item in self.items}
+        if len(keys) != len(self.items):
+            raise ValueError("Duplicate selection keys")
+        self.multiple = multiple
+        self.selected = set(selected) & keys
+        self.query = ""
+        self.index = 0
+        self.offset = 0
+
+    @property
+    def visible(self):
+        query = self.query.casefold()
+        return tuple(i for i in self.items
+                     if query in f"{i.key} {i.label} {i.detail}".casefold())
+
+    @property
+    def current(self):
+        return self.visible[self.index] if self.visible else None
+
+    def search(self, query):
+        key = self.current.key if self.current else None
+        self.query = query
+        self.index = next((n for n, i in enumerate(self.visible) if i.key == key), 0)
+        self.offset = 0
+
+    def move(self, delta):
+        self.index = max(0, min(self.index + delta, len(self.visible) - 1))
+
+    def toggle(self):
+        if self.multiple and self.current:
+            key = self.current.key
+            if key in self.selected:
+                self.selected.remove(key)
+            else:
+                self.selected.add(key)
+
+    def select_all(self):
+        if self.multiple:
+            self.selected.update(i.key for i in self.visible)
+
+    def clear_visible(self):
+        if self.multiple:
+            self.selected.difference_update(i.key for i in self.visible)
+
+    def window(self, height):
+        height = max(1, height)
+        self.offset = max(0, min(self.offset, max(0, len(self.visible) - height)))
+        if self.index < self.offset:
+            self.offset = self.index
+        elif self.index >= self.offset + height:
+            self.offset = self.index - height + 1
+        return self.visible[self.offset:self.offset + height]
+
+    def result(self):
+        if self.multiple:
+            return tuple(i.key for i in self.items if i.key in self.selected)
+        return self.current.key if self.current else None
+
+
+def choose(screen, title, items, *, multiple=False, selected=()):
+    """Return a key or tuple of keys; None means cancelled."""
+    state = Selection(items, multiple=multiple, selected=selected)
+    searching = False
+    original_query = ""
+    screen.keypad(True)
+    while True:
+        height, width = screen.getmaxyx()
+        screen.erase()
+
+        def line(y, value, attr=0):
+            if 0 <= y < height and width > 1:
+                screen.addnstr(y, 0, value, width - 1, attr)
+
+        line(0, title, curses.A_BOLD)
+        line(1, "Search: " + state.query + ("_" if searching else ""))
+        page = max(1, height - 5)
+        if height >= 6:
+            for n, item in enumerate(state.window(page)):
+                active = state.offset + n == state.index
+                prefix = ("[x] " if item.key in state.selected else "[ ] ") if multiple else ""
+                line(n + 2, ("> " if active else "  ") + prefix + item.label +
+                     ("  " + item.detail if item.detail else ""),
+                     curses.A_REVERSE if active else 0)
+            if not state.visible:
+                line(2, "No matching items")
+        line(height - 3, f"{len(state.visible)}/{len(state.items)} items" +
+             (f" | {len(state.selected)} selected" if multiple else ""))
+        line(height - 2, "Type to filter | Enter: finish search | Esc: undo search" if searching
+             else "j/k or arrows | / search | Enter accept | Esc back")
+        if multiple and not searching:
+            line(height - 1, "Space toggle | a select visible | A clear visible")
+        screen.refresh()
+        key = screen.get_wch()
+        if key == curses.KEY_RESIZE:
+            continue
+        if searching:
+            if key in ("\n", "\r", curses.KEY_ENTER):
+                searching = False
+            elif key == "\x1b":
+                state.search(original_query)
+                searching = False
+            elif key in ("\b", "\x7f", curses.KEY_BACKSPACE):
+                state.search(state.query[:-1])
+            elif isinstance(key, str) and key.isprintable():
+                state.search(state.query + key)
+            continue
+        if key == "\x1b":
+            return None
+        if key in ("\n", "\r", curses.KEY_ENTER):
+            result = state.result()
+            if result is not None:
+                return result
+        elif key == "/":
+            original_query = state.query
+            searching = True
+        elif key in ("j", curses.KEY_DOWN):
+            state.move(1)
+        elif key in ("k", curses.KEY_UP):
+            state.move(-1)
+        elif key == curses.KEY_NPAGE:
+            state.move(page)
+        elif key == curses.KEY_PPAGE:
+            state.move(-page)
+        elif key == " ":
+            state.toggle()
+        elif key == "a":
+            state.select_all()
+        elif key == "A":
+            state.clear_visible()
