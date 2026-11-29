@@ -4,12 +4,13 @@ from hashlib import sha256
 from pathlib import Path
 import json
 from .database import connect
+from .paths import cache_dir
 from .shuffle_audit import audit
 from .pool_sync import pull
 from .pool_stage import review, commit, discard, baseline
 
 def configure(parser):
-    parser.add_argument("--cache", type=Path, default=Path("data/pool-cache"))
+    parser.add_argument("--cache", type=Path, default=cache_dir(), help="Download cache (default: %(default)s)")
     parser.add_argument("--candidate", type=Path)
     commands = parser.add_subparsers(dest="pool_command", required=True)
     fetch = commands.add_parser("pull")
