@@ -20,7 +20,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="ham-lme")
     parser.add_argument("--version", action="version", version="%(prog)s " + package_version("ham-lme"))
     parser.add_argument("--db", type=Path, default=database_path(), help="Database file (default: %(default)s)")
-    commands = parser.add_subparsers(dest="command",required=True)
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("menu", help="Interactive examination selector")
     commands.add_parser("init")
     setup = commands.add_parser("setup", help="Initialize and acquire missing official pools")
     setup.add_argument("--classes", help="Comma-separated T,G,E; prompts if omitted")
@@ -91,6 +92,10 @@ def main(argv=None):
                 raise ValueError(f"Database upgrade required; run ham-lme --db {args.db} init")
             if version > len(MIGRATIONS):
                 raise ValueError("Database schema is newer than this application")
+            if args.command in (None, "menu"):
+                from .menu import launch
+                launch(args.db)
+                return
             if args.command == "pool":
                 pool_cli.execute(args)
                 return
