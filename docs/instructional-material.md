@@ -1,0 +1,51 @@
+# Instructional material design
+
+Status: agreed direction; detailed contracts and review policies remain open. Phase IIb establishes local capabilities; Phase III generalizes them; Phase IV establishes public collaboration.
+
+## Phase IIb: Content foundation
+
+Separate generation from consumption. Learners can use imported content offline without an AI account or API key. Export complete questions, correct answers, distractors, figures and source revision identifiers. Preprocess using existing classifications, keywords/formulas, semantic similarity and AI classification to group related concepts. Allow many-to-many question/material associations and human correction of grouping. Generate shared concept lessons rather than duplicate explanations for each question. Use provider-neutral exchange contracts before considering Python, REST or MCP interfaces.
+
+Maintain independently revisioned instructional articles, stable identifiers, question associations, source fingerprints, provenance, licensing, references and review status. Preserve official questions unchanged when adding instruction. Combine question pool editing and instructional editing, including validation, figures and association management. Define effects of edits on learning history before implementation.
+
+### Exchange packages
+
+Define versioned database-independent ZIP packages: Question Pool Package (QPP) for questions and figures; Instructional Material Package (IMP) for articles, associations, provenance and review status. Markdown articles and YAML manifests are proposed, not fixed. Include source revisions and fingerprints; validate references, schema, archive paths, sizes and integrity before transactional import. Export must exclude private learner history. Support local review and correction. Phase IV adds Review Work Packages (RWP) combining questions and materials for distributed offline review and return of findings or proposed changes.
+
+### Instructional access
+
+When instructional content becomes available, provide access to material explaining the concepts underlying a question, both before and after answering it.
+
+Proposed keyboard assignments:
+
+- Ctrl-R: Read instructional material for the active question.
+- Ctrl-T: Read instructional material for the most recently evaluated question.
+- Esc: Dismiss instructional material and restore the previous display.
+
+Present instructional material in the evaluation pane, subject to further interface design.
+
+### Confidence and mastery implications
+
+Preserve ordinary CREG confidence entry. Do not introduce an additional confidence code for instruction-assisted responses.
+
+Record pre-answer and post-answer instructional access independently against the relevant question presentation.
+
+Pre-answer instructional access irrevocably makes that presentation nonqualifying for mastery, with the same mastery consequences as a G response, regardless of the confidence actually reported.
+
+Post-answer instructional access must not alter the recorded answer, confidence or mastery transition.
+
+Preserve both forms of instructional access in the learner's history to support future analysis of instructional effectiveness and subsequent independent performance.
+
+### Outstanding design decisions
+
+Resolve exact keyboard assignments, content provenance, storage schema, instructional presentation and implementation scheduling before development.
+
+## Review and quality assurance
+
+AI output is fallible. Automated validation and independent AI checks can assist but never substitute for human approval. Review technical accuracy, calculations, coverage of associated questions, pedagogy, currency, references and redistribution rights. Track draft, validated, reviewed, approved, disputed and superseded states; approval applies to a specific revision. Substantive edits require renewed review. Retain attribution, dates, history and references. Local reviewers should see articles alongside associated questions, distractors, answers and figures. Recruit small pilot groups from clubs, VEs, instructors and technical specialists during IIb if feasible.
+
+## Phase IV: Distributed collaboration
+
+Provide user-friendly offline review packages and a browser-based volunteer website using compatible exchange specifications. Separate flagging from correction: volunteers may flag without fixing, adopt flagged work, propose corrections, independently review and approve. Corrections return to review; published material may be flagged again and must not bypass approval. Preserve reports and resolution history. Support technical errors, incomplete coverage, incorrect associations, ambiguity, outdated information, missing citations, copyright concerns and figure errors. Consider separate content repositories and GitHub-based collaboration.
+
+Define contributor, reviewer, corrector, approver, moderator and administrator permissions; avoid sole self-approval of substantive changes. Address authentication, abuse prevention, audit trails, rollback, contributor agreements, licensing, moderation, dispute resolution, secure imports, publication and withdrawal. Keep private learner data separate from public content. Determine reviewer qualifications, approval thresholds, treatment of unreviewed/disputed material and hosting/governance before public launch.
