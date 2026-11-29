@@ -97,22 +97,27 @@ def prompt_row(height, visible_lines):
 
 CREG = "C Certain | R Reasoned | E Elimination | G Guess"
 
+HELP_HEADINGS = ("HELP / ABOUT", "ANSWERING", "CONFIDENCE", "DISPLAY AND NAVIGATION", "SESSION COMMANDS")
+
 def help_lines():
+    def key(label, description):
+        return f"{label:<14} {description}"
     return ["HELP / ABOUT", "", f"ham-lme {version('ham-lme')}",
             "MIT License", "https://github.com/fbicknel/ham-lme", "",
-            "A-D: answer; then confidence:", CREG,
-            "Enter: submit (unless instant mode)",
-            "Backspace: edit answer", "Esc: clear entry",
-            "Space: pause; Esc resumes",
-            "m: toggle active-question mastery (adaptive exams)",
-            "Up/Down: scroll active question",
-            "PgUp/PgDn: scroll evaluation or Help",
-            "F2/F3: active/previous figure",
-            "Q: quit menu; Y retain, D discard",
-            "Ctrl-Q, ZZ, ZQ, :q!: retain and exit",
-            ":w: export; :wq: export and exit",
-            ":quit!: discard and exit", "",
-            "Esc: close Help"]
+            "ANSWERING", key("A-D", "Select answer"),
+            key("Enter", "Submit (unless instant mode)"),
+            key("Backspace", "Edit answer"), key("Esc", "Clear entry"), "",
+            "CONFIDENCE", CREG, "",
+            "DISPLAY AND NAVIGATION", key("Space", "Pause; Esc resumes"),
+            key("m", "Toggle active mastery (adaptive exams)"),
+            key("Up/Down", "Scroll active question"),
+            key("PgUp/PgDn", "Scroll evaluation or Help"),
+            key("F2/F3", "Active/previous figure"), "",
+            "SESSION COMMANDS", key("Q", "Quit menu; Y retain, D discard"),
+            key("Ctrl-Q, ZZ, ZQ", "Retain and exit"),
+            key(":q!", "Retain and exit"), key(":w", "Export"),
+            key(":wq", "Export and exit"), key(":quit!", "Discard and exit"),
+            "", "Esc: close Help"]
 
 def pause_screen(screen):
     """Conceal examination content until Esc; return excluded duration."""
@@ -236,11 +241,14 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             left += ["", *mastery_lines(report)]
         if help_started is not None:
             left = help_lines()
+            if current and show_active_mastery:
+                left[1:1] = [f"Class {current[1].license_class} | Question {status['answered']+1} | {current[1].official_id}"]
         right = [f"QUESTION {status['answered']+1}" if report is not None else f"QUESTION {status['answered']+1} OF {status['total']}", ""]
         if report is not None:
             right += [f"Initial population: {report['population']}", f"Mastered: {report['mastered']}/{report['population']}", ""]
         if current:
             if report is not None and show_active_mastery:
+                right += [f"Class {current[1].license_class} | {current[1].official_id}"]
                 right += feedback_lines(question_feedback(path,sid,current[0])) + [""]
             right += question_lines(current[1])
         else:
@@ -280,7 +288,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             else:
                 offsets[i] = offset
             for y,line in enumerate(wrapped[offset:offset+capacity]):
-                attr = curses.A_BOLD if line in ("HELP / ABOUT","PREVIOUS QUESTION","RUNNING SCORE","EXAM COMPLETE","CORRECT","INCORRECT") or line.startswith("QUESTION ") else curses.A_NORMAL
+                attr = curses.A_BOLD if line in HELP_HEADINGS or line in ("HELP / ABOUT","PREVIOUS QUESTION","RUNNING SCORE","EXAM COMPLETE","CORRECT","INCORRECT") or line.startswith("QUESTION ") else curses.A_NORMAL
                 if i == 0 and line in ("CORRECT","INCORRECT"):
                     attr |= good if line == "CORRECT" else bad
                 screen.addnstr(y+(2 if i == 0 else 0),x,line,width,attr | styles.get(y+offset,0))
