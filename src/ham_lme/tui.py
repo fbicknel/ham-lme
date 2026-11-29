@@ -247,6 +247,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         right = [f"QUESTION {status['answered']+1}" if report is not None else f"QUESTION {status['answered']+1} OF {status['total']}", ""]
         if report is not None:
             right += [f"Initial population: {report['population']}", f"Mastered: {report['mastered']}/{report['population']}", ""]
+        if status.get("name"):
+            right[1:1] = [status["name"]]
         if current:
             if report is not None and show_active_mastery:
                 right += [f"Class {current[1].license_class} | {current[1].official_id}"]
@@ -259,6 +261,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 except (OSError, ValueError) as exc:
                     export_message = f"Export failed: {exc}; use export command to retry."
             right = ["EXAM COMPLETE", "", *score_lines(stats), "", *mastery_lines(report), "", "Diagnostic export:", export_message]
+            if status.get("name"):
+                right.insert(1,status["name"])
             if report is not None:
                 right.insert(2, f"Total presentations: {report['presentations']}")
         ax,aw = (mid+3,w-mid-5) if active_right else (2,mid-4)

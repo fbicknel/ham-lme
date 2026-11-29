@@ -8,7 +8,7 @@ from .database import migrate, connect, MIGRATIONS
 from contextlib import closing
 from .synthetic import seed
 from .engine import select_questions
-from .session import create_session, latest_unfinished, list_sessions, review_session
+from .session import create_session, latest_unfinished, list_sessions, review_session, resolve_session, rename_session, archive_session, discard_session, session_status
 from .tui import run
 from .plan import load_plan
 from .mastery import Policy
@@ -24,10 +24,22 @@ def main(argv=None):
     commands.add_parser("init")
     setup = commands.add_parser("setup", help="Initialize and acquire missing official pools")
     setup.add_argument("--classes", help="Comma-separated T,G,E; prompts if omitted")
-    commands.add_parser("sessions", help="List retained examinations")
+    sessions = commands.add_parser("sessions", help="List retained examinations")
+    sessions.add_argument("--all", action="store_true", help="Include archived sessions")
+    rename = commands.add_parser("rename", help="Rename a session")
+    rename.add_argument("session")
+    names = rename.add_mutually_exclusive_group(required=True)
+    names.add_argument("--name")
+    names.add_argument("--clear", action="store_true")
+    for action in ("archive", "restore", "discard"):
+        command = commands.add_parser(action)
+        command.add_argument("session")
+        if action == "discard":
+            command.add_argument("--yes", action="store_true", required=True)
     pool_cli.configure(commands.add_parser("pool"))
     commands.add_parser("seed-demo")
     exam = commands.add_parser("exam")
+    exam.add_argument("--name")
     exam.add_argument("--questions",type=int,default=10)
     exam.add_argument("--classes",default="T,G,E")
     exam.add_argument("--synthetic",action="store_true")
@@ -40,14 +52,15 @@ def main(argv=None):
     exam.add_argument("--instant",action="store_true",help="Submit complete CREG answers without Enter")
     exam.add_argument("--active-right","--active_right",action="store_true")
     export = commands.add_parser("export")
-    export.add_argument("session",type=int)
+    export.add_argument("session")
     export.add_argument("--output",type=Path)
     resume = commands.add_parser("resume")
-    resume.add_argument("session",type=int,nargs="?")
+    resume.add_argument("session",nargs="?")
     resume.add_argument("--active-right","--active_right",action="store_true")
     resume.add_argument("--instant",action="store_true")
     review = commands.add_parser("review", help="Review a completed examination")
-    review.add_argument("session", type=int, nargs="?")
+    review.add_argument("session", nargs="?")
+    review.add_argument("--name")
     review.add_argument("--outstanding", action="store_true", help="Review only currently unmastered source questions")
     review.add_argument("--instant", action="store_true")
     review.add_argument("--active-right","--active_right",action="store_true")
@@ -81,19 +94,31 @@ def main(argv=None):
             if args.command == "pool":
                 pool_cli.execute(args)
                 return
+            if args.command in ("rename","archive","restore","discard"):
+                sid = resolve_session(args.db,args.session)
+                if args.command == "rename":
+                    rename_session(args.db,sid,args.name)
+                elif args.command == "discard":
+                    discard_session(args.db,sid)
+                else:
+                    archive_session(args.db,sid,args.command == "archive")
+                print(f"Session {sid}: {args.command} complete")
+                return
             if args.command == "sessions":
-                rows = list_sessions(args.db)
+                rows = list_sessions(args.db,include_archived=args.all)
                 if not rows:
                     print("No retained examinations.")
                     return
-                print(f"{'ID':>5}  {'Started (local)':19}  {'Status':10}  {'Population':>10}  {'Answered':>8}  Mastery  Source")
+                print(f"{'ID':>5}  {'Started (local)':19}  {'Status':10}  {'Population':>10}  {'Answered':>8}  Mastery  Source  Name")
                 for row in rows:
                     status = "Completed" if row["completed"] else "Unfinished"
+                    if row["archived"]:
+                        status = "Archived"
                     mastery = "-" if row["mastered"] is None else f"{row['mastered']}/{row['population']}"
-                    print(f"{row['id']:>5}  {row['created']:19}  {status:10}  {row['population']:>10}  {row['answered']:>8}  {mastery:7}  {row['source_session_id'] or '-'}")
+                    print(f"{row['id']:>5}  {row['created']:19}  {status:10}  {row['population']:>10}  {row['answered']:>8}  {mastery:7}  {row['source_session_id'] or '-'}  {row['name'] or '-'}")
                 return
             if args.command == "export":
-                print(export_session(args.db,args.session,args.output))
+                print(export_session(args.db,resolve_session(args.db,args.session),args.output))
                 return
             if args.command == "exam":
                 plan = load_plan(args.plan) if args.plan else None
@@ -119,13 +144,15 @@ def main(argv=None):
                         plan.classes if plan else args.classes.upper().split(","),
                         synthetic=args.synthetic,shuffle_questions=False,shuffle_answers=False)
                     sid = create_session(args.db,questions,adaptive=True,mastery_policy=policy,
-                        wider=wider,shuffle_answers=plan.randomize_answers if plan else True)
+                        wider=wider,shuffle_answers=plan.randomize_answers if plan else True,name=args.name)
                 else:
-                    sid = create_session(args.db,questions)
+                    sid = create_session(args.db,questions,name=args.name)
             elif args.command == "review":
-                sid = review_session(args.db, args.session, outstanding=args.outstanding)
+                sid = review_session(args.db, resolve_session(args.db,args.session) if args.session is not None else None, outstanding=args.outstanding,name=args.name)
             else:
-                sid = args.session if args.session is not None else latest_unfinished(args.db)
+                sid = resolve_session(args.db,args.session) if args.session is not None else latest_unfinished(args.db)
+                if session_status(args.db,sid)["archived"]:
+                    raise ValueError("Restore archived session before resuming")
             options = {}
             if args.instant:
                 options['instant'] = True

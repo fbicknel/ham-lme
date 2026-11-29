@@ -4,6 +4,7 @@ from dataclasses import asdict
 import json
 import math
 import random
+import unicodedata
 from .database import connect
 from . import mastery_store, scheduler
 from .engine import Question, Attempt, evaluate, statistics
@@ -14,12 +15,13 @@ def _decode(snapshot):
     return Question(**data)
 
 def create_session(path, questions, *, mastery_policy=None, adaptive=False,
-                   wider=(), shuffle_answers=True):
+                   wider=(), shuffle_answers=True, name=None):
     questions = list(questions)
     if not questions:
         raise ValueError("An exam requires questions")
     with closing(connect(path)) as db, db:
-        sid = db.execute("INSERT INTO exam_session DEFAULT VALUES").lastrowid
+        label, key = _name(name)
+        sid = db.execute("INSERT INTO exam_session(name,name_key) VALUES (?,?)", (label,key)).lastrowid
         if mastery_policy is not None:
             mastery_store.configure(db, sid, mastery_policy)
         if adaptive:
@@ -32,6 +34,37 @@ def create_session(path, questions, *, mastery_policy=None, adaptive=False,
         db.executemany("INSERT INTO exam_question VALUES (?,?,?,?)",
             [(sid, i, q.id, json.dumps(asdict(q))) for i,q in enumerate(questions)])
         return sid
+
+def _name(name):
+    if name is None:
+        return None, None
+    label = name.strip()
+    key = unicodedata.normalize("NFKC", label).casefold()
+    if not label or key.isdecimal() or any(not c.isprintable() for c in label):
+        raise ValueError("Session name must be nonempty, printable and not purely numeric")
+    return label, key
+
+def resolve_session(path, reference):
+    with closing(connect(path)) as db:
+        if isinstance(reference, int) or str(reference).strip().isdecimal():
+            return _require(db, int(reference))["id"]
+        _, key = _name(reference)
+        row = db.execute("SELECT id FROM exam_session WHERE name_key=?", (key,)).fetchone()
+        if row is None:
+            raise ValueError("Unknown session")
+        return row[0]
+
+def rename_session(path, sid, name):
+    label, key = _name(name)
+    with closing(connect(path)) as db, db:
+        _require(db,sid)
+        db.execute("UPDATE exam_session SET name=?,name_key=? WHERE id=?", (label,key,sid))
+
+def archive_session(path, sid, archived=True):
+    with closing(connect(path)) as db, db:
+        _require(db,sid)
+        db.execute("UPDATE exam_session SET archived_at=" +
+                   ("CURRENT_TIMESTAMP" if archived else "NULL") + " WHERE id=?", (sid,))
 
 def _require(db, sid):
     row = db.execute("SELECT * FROM exam_session WHERE id=?", (sid,)).fetchone()
@@ -95,12 +128,12 @@ def session_status(path, sid):
         total = db.execute("SELECT count(*) FROM exam_question WHERE session_id=?", (sid,)).fetchone()[0]
         answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
         return {"id": sid, "total": total, "answered": answered,
-                "completed": row["completed_at"] is not None}
+                "completed": row["completed_at"] is not None, "name": row["name"], "archived": row["archived_at"] is not None}
 
 
 def latest_unfinished(path):
     with closing(connect(path)) as db:
-        row = db.execute("SELECT id FROM exam_session WHERE completed_at IS NULL ORDER BY id DESC LIMIT 1").fetchone()
+        row = db.execute("SELECT id FROM exam_session WHERE completed_at IS NULL AND archived_at IS NULL ORDER BY id DESC LIMIT 1").fetchone()
         if row is None:
             raise ValueError("No unfinished examination")
         return row[0]
@@ -219,20 +252,20 @@ def question_feedback(path, sid, position, *, answered=False):
                 "presentations": history[0], "incorrect": history[1]}
 
 
-def list_sessions(path):
+def list_sessions(path, *, include_archived=False):
     """List retained sessions without changing their state."""
     with closing(connect(path)) as db:
         db.execute("BEGIN")
         result = []
-        for row in db.execute("""SELECT id, created_at, completed_at, source_session_id,
+        for row in db.execute("""SELECT id, created_at, completed_at, source_session_id, name, archived_at,
                 datetime(created_at,'localtime') AS local_created,
                 datetime(completed_at,'localtime') AS local_completed
-                FROM exam_session ORDER BY id DESC""").fetchall():
+                FROM exam_session WHERE (? OR archived_at IS NULL) ORDER BY id DESC""", (include_archived,)).fetchall():
             sid = row["id"]
             report = _mastery_report(db, sid)
             population = db.execute("SELECT count(DISTINCT question_id) FROM exam_question WHERE session_id=?", (sid,)).fetchone()[0]
             answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
-            result.append({"id": sid, "source_session_id": row["source_session_id"], "created": row["local_created"],
+            result.append({"id": sid, "name": row["name"], "archived": row["archived_at"] is not None, "source_session_id": row["source_session_id"], "created": row["local_created"],
                 "completed": row["local_completed"],
                 "population": report["population"] if report is not None else population,
                 "answered": answered,
@@ -241,13 +274,13 @@ def list_sessions(path):
         return result
 
 
-def review_session(path, source=None, *, outstanding=False):
+def review_session(path, source=None, *, outstanding=False, name=None):
     """Create a new adaptive session from a completed source's snapshots."""
     from .mastery import Policy
     with closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if source is None:
-            row = db.execute("SELECT id FROM exam_session WHERE completed_at IS NOT NULL ORDER BY completed_at DESC,id DESC LIMIT 1").fetchone()
+            row = db.execute("SELECT id FROM exam_session WHERE completed_at IS NOT NULL AND archived_at IS NULL ORDER BY completed_at DESC,id DESC LIMIT 1").fetchone()
             if row is None:
                 raise ValueError("No completed examination")
             source = row[0]
@@ -281,7 +314,8 @@ def review_session(path, source=None, *, outstanding=False):
             if not questions:
                 raise ValueError("No outstanding questions in source examination")
         random.shuffle(questions)
-        sid = db.execute("INSERT INTO exam_session(source_session_id) VALUES (?)", (source,)).lastrowid
+        label,key = _name(name)
+        sid = db.execute("INSERT INTO exam_session(source_session_id,name,name_key) VALUES (?,?,?)", (source,label,key)).lastrowid
         mastery_store.configure(db, sid, mastery_store.session_policy(db, source) or Policy())
         scheduler.configure(db, sid, questions, wider, True)
         scheduler.schedule(db, sid)
