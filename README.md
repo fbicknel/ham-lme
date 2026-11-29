@@ -40,3 +40,7 @@ ham-lme init
 For an installation from a local checkout, update the checkout and reinstall from it instead. Existing data and configuration remain outside the installed package. For a nondefault database, specify its path with `--db PATH` before `init` and other commands.
 
 The repository is currently private; installation from GitHub requires authorized access. No public distribution is implied.
+
+## Further reading
+
+See the [user guide](docs/user-guide.md) for study modes, controls, mastery, session management and troubleshooting.
