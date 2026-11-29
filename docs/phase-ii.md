@@ -61,3 +61,7 @@ Default applicable reporting and administrative commands to human-readable outpu
 ## Phase III: Accessible colors
 
 Allow configurable semantic colors for evaluation borders, answer letters and mastery indicators, accepting named colors and quoted hexadecimal RGB values (`#BB00CC`). Respect terminal capabilities, approximate unsupported colors, support monochrome, and retain non-color correctness cues.
+
+## Phase IIa: In-app help and About
+
+Provide a contextual help screen accessible from the examination interface, with `h` proposed as the help key. Include an About section showing the application name, installed package version, license and project URL. Document available keys and confidence codes. Esc returns to the examination without losing partial input or scroll positions. Exclude time spent in help from response latency. Resolve key handling in command-entry and paused states before implementation. Keep this feature out of the Phase I release.
