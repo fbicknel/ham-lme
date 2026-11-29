@@ -56,11 +56,11 @@ The active question is on the left by default. The evaluation pane shows the pre
 | PgUp / PgDn | Scroll evaluation pane |
 | F2 / F3 | Open active / previous question figure |
 | Esc | Clear entry or cancel command |
-| Q | Quit menu: Y retain, D discard, Esc cancel |
+| Q | Quit menu: Y retain session, D discard session, Esc cancel |
 | :w | Export diagnostic JSON |
 | :wq | Export and quit, retaining session |
 | :q! | Quit and retain without confirmation |
-| :quit! | Discard session without confirmation |
+| :quit! | Discard current session without confirmation |
 | ZZ / ZQ / Ctrl-Q | Quit and retain |
 
 Colon commands require Enter. On completion Q exits. Use --active-right to reverse panes, or --show-active-mastery to show individual mastery before answering. Both options are available on exam, resume and review. Figures use an external viewer; see [figure viewer](figure-viewer.md). The minimum terminal size is 64 columns by 12 rows; a larger terminal is recommended.
@@ -68,7 +68,7 @@ Colon commands require Enter. On completion Q exits. Use --active-right to rever
 ## Sessions and review
 
 ```sh
-ham-lme sessions
+ham-lme list
 ham-lme resume
 ham-lme resume 12
 ham-lme review
@@ -106,3 +106,7 @@ Use your actual database path if overridden. Back up configuration separately. S
 - Unexpected answer ordering: some questions are protected from shuffling; see [shuffle audit](shuffle-audit.md).
 
 Use ham-lme --help and ham-lme SUBCOMMAND --help for current command options.
+
+### Examination management and session rollback
+
+An examination is persistent; a session is one interactive sitting. Answers are committed individually. Discard restores the entry checkpoint when resuming, or removes a newly created examination on its first sitting. Unexpected termination retains committed answers. Use `ham-lme list` to list examinations and `ham-lme delete ID --yes` for permanent deletion. Do not run concurrent interactive writers against the same database.

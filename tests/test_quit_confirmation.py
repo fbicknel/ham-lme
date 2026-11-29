@@ -14,6 +14,7 @@ from ham_lme import tui
     ("QN", "discarded", True),
     ("q\x1bqy", None, False),
     (":q\nn", "discarded", True),
+    (":quit!\n", "discarded", True),
 ])
 def test_quit_confirmation(monkeypatch, keys, expected, discarded):
     inputs = iter(map(ord, keys))
@@ -38,4 +39,4 @@ def test_quit_confirmation(monkeypatch, keys, expected, discarded):
     calls = []
     monkeypatch.setattr(tui, "discard_session", lambda *args: calls.append(args))
     assert tui._run(screen, "test.db", 8) == expected
-    assert calls == ([("test.db", 8)] if discarded else [])
+    assert calls == []  # UI returns intent; wrapper owns persistence.
