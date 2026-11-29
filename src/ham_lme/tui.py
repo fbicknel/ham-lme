@@ -215,6 +215,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
     offsets = [0,0]
     help_started = None
     help_offset = 0
+    help_flash_until = None
     started = time.monotonic()
     current = next_question(path,sid)
     export_message = None
@@ -307,16 +308,39 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         screen.addnstr(py,ax,prompt,aw)
         for i,line in enumerate(legend):
             screen.addnstr(py+1+i,ax,line,aw,curses.A_DIM)
-        screen.addnstr(h-1,0,"Help: PgUp/PgDn scroll | Esc close" if help_started is not None else f"Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Q: quit",w-1)
+        if help_started is not None:
+            hint = "Help: PgUp/PgDn scroll | Esc close"
+            screen.addnstr(h-1,0,hint,w-1)
+            if help_flash_until is not None:
+                prefix = "Help: PgUp/PgDn scroll | "
+                screen.addnstr(h-1,len(prefix),"Esc close",w-1-len(prefix),curses.A_REVERSE | curses.A_BOLD)
+        else:
+            screen.addnstr(h-1,0,f"Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Q: quit",w-1)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
-        key = screen.getch()
+        if help_flash_until is not None:
+            remaining = help_flash_until - time.monotonic()
+            if remaining <= 0:
+                help_flash_until = None
+                continue
+            screen.timeout(max(1,int(remaining*1000)))
+            try:
+                key = screen.getch()
+            finally:
+                screen.timeout(-1)
+        else:
+            key = screen.getch()
         if help_started is not None:
             if key == 27:
                 started += time.monotonic() - help_started
                 help_started = None
+                help_flash_until = None
             elif key in (curses.KEY_PPAGE, curses.KEY_NPAGE):
                 help_offset += max(1,capacity) * (-1 if key == curses.KEY_PPAGE else 1)
+            elif key not in (-1, curses.KEY_RESIZE):
+                help_flash_until = time.monotonic() + 0.6
+            elif key == -1:
+                help_flash_until = None
             continue
         if confirm:
             if key in (ord("y"),ord("Y")):

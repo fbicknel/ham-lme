@@ -75,12 +75,16 @@ def test_help_preserves_partial_answer(monkeypatch):
     q = SimpleNamespace(wording="Question", license_class="T", official_id="T1A01", choices=[(c,c) for c in "ABCD"], figure=None)
     keys = iter([ord("A"), ord("h"), ord("D"), 10, curses.KEY_NPAGE, 27, ord("C"), 17])
     submitted = []
+    flashes = []
     class Screen:
         def keypad(self, *a): pass
         def erase(self): pass
         def getmaxyx(self): return (24, 100)
         def addstr(self, *a): pass
-        def addnstr(self, *a): pass
+        def addnstr(self, *a):
+            if a[2] == "Esc close" and len(a) == 5:
+                flashes.append(a[4])
+        def timeout(self, *a): pass
         def move(self, *a): pass
         def refresh(self): pass
         def getch(self): return next(keys)
@@ -94,6 +98,7 @@ def test_help_preserves_partial_answer(monkeypatch):
     monkeypatch.setattr(tui, "submit", lambda *a: submitted.append(a[3]))
     tui._run(Screen(), None, 1, instant=True)
     assert submitted == ["AC"]
+    assert flashes and all(a & curses.A_REVERSE for a in flashes)
 
 
 def test_pause_screen_ignores_keys_and_restores_timeout(monkeypatch):
