@@ -53,3 +53,11 @@ Space pauses the examination and response timer immediately. Conceal both panes 
 ## Phase IIb: historical difficulty selection
 
 Use retained answer history to favor historically difficult questions both in initial population selection and mastered spacing filler selection. Keep difficulty separate from mastery and time-based decay. Weighting, recency and randomness remain open design decisions.
+
+## Phase IIa: CLI output and question history
+
+Default applicable reporting and administrative commands to human-readable output; offer `--json` with existing structured output preserved, valid JSON on stdout and diagnostics on stderr. Display lifetime question history as correct/total and rounded correctness percentage, independently of mastery.
+
+## Phase III: Accessible colors
+
+Allow configurable semantic colors for evaluation borders, answer letters and mastery indicators, accepting named colors and quoted hexadecimal RGB values (`#BB00CC`). Respect terminal capabilities, approximate unsupported colors, support monochrome, and retain non-color correctness cues.
