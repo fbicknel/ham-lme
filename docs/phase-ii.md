@@ -61,3 +61,13 @@ Default applicable reporting and administrative commands to human-readable outpu
 ## Phase III: Accessible colors
 
 Allow configurable semantic colors for evaluation borders, answer letters and mastery indicators, accepting named colors and quoted hexadecimal RGB values (`#BB00CC`). Respect terminal capabilities, approximate unsupported colors, support monochrome, and retain non-color correctness cues.
+
+## Phase IIa: Interaction refinements
+
+Help (`h`) temporarily replaces the evaluation pane, respecting active-pane orientation; Esc restores its contents and scroll position. Space retains the previously specified full-screen pause behavior. Provide a temporary toggle for active-question mastery visibility without changing persistent configuration; key assignment remains open. Momentary press/release activation is deferred to capable terminal protocols, with configurable toggle fallback; Ctrl-M is not reserved.
+
+Figure management must close application-owned figure windows on examination exit, including exit from the completion screen. Provide manual dismissal (proposed Ctrl-F). Retain windows during examinations by default; configurable automatic dismissal when the associated question leaves the evaluation pane is desirable but secondary to reliable exit cleanup. Application-controlled viewer ownership may be necessary.
+
+## Future instructional material interaction
+
+When instructional content becomes available, allow access both before answering the active question (Ctrl-R proposed) and after answering the most recently evaluated question (Ctrl-T proposed). Preserve ordinary CREG confidence entry. Record pre-answer and post-answer instructional access independently against the relevant presentation. Pre-answer access irrevocably makes that presentation nonqualifying for mastery, with the same mastery consequences as G regardless of reported confidence. Post-answer access must not alter the recorded answer, confidence or mastery transition. Esc restores the previous display. Proposed presentation is an overlay in the evaluation pane; exact key assignments, content provenance, storage schema and scheduling remain to be resolved before implementation.
