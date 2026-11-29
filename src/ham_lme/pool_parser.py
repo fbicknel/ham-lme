@@ -6,7 +6,10 @@ from pathlib import Path
 from zipfile import ZipFile
 import json
 import re
-import xml.etree.ElementTree as ET
+from defusedxml import ElementTree as ET
+
+MAX_DOCX_EXPANDED = 128 * 1024 * 1024
+MAX_DOCX_MEMBERS = 4096
 
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 HEADER = re.compile(r'([TGE]\d[A-Z]\d{2})\s+\(([A-D])\)\s*(.*)')
@@ -46,7 +49,12 @@ def paragraph_text(p):
 def parse_docx(path):
     path = Path(path)
     with ZipFile(path) as z:
-        root = ET.fromstring(z.read('word/document.xml'))
+        members = z.infolist()
+        if len(members) > MAX_DOCX_MEMBERS or sum(m.file_size for m in members) > MAX_DOCX_EXPANDED:
+            raise ValueError('Oversized DOCX archive')
+        if len({m.filename for m in members}) != len(members):
+            raise ValueError('Duplicate DOCX archive member')
+        root = ET.fromstring(z.read('word/document.xml'), forbid_dtd=True, forbid_entities=True, forbid_external=True)
         paragraphs = [paragraph_text(p) for p in root.iter(W+'p')]
         images = {n: z.read(n) for n in z.namelist() if n.startswith('word/media/') and not n.endswith('/')}
     starts = [i for i,p in enumerate(paragraphs) if re.fullmatch(r'FCC Element [234] Question Pool', p)]
