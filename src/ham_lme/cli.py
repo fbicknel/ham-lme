@@ -24,17 +24,17 @@ def main(argv=None):
     commands.add_parser("init")
     setup = commands.add_parser("setup", help="Initialize and acquire missing official pools")
     setup.add_argument("--classes", help="Comma-separated T,G,E; prompts if omitted")
-    sessions = commands.add_parser("sessions", help="List retained examinations")
-    sessions.add_argument("--all", action="store_true", help="Include archived sessions")
-    rename = commands.add_parser("rename", help="Rename a session")
+    sessions = commands.add_parser("list", aliases=["sessions"], help="List retained examinations")
+    sessions.add_argument("--all", action="store_true", help="Include archived examinations")
+    rename = commands.add_parser("rename", help="Rename an examination")
     rename.add_argument("session")
     names = rename.add_mutually_exclusive_group(required=True)
     names.add_argument("--name")
     names.add_argument("--clear", action="store_true")
-    for action in ("archive", "restore", "discard"):
+    for action in ("archive", "restore", "delete"):
         command = commands.add_parser(action)
         command.add_argument("session")
-        if action == "discard":
+        if action == "delete":
             command.add_argument("--yes", action="store_true", required=True)
     pool_cli.configure(commands.add_parser("pool"))
     commands.add_parser("seed-demo")
@@ -94,17 +94,17 @@ def main(argv=None):
             if args.command == "pool":
                 pool_cli.execute(args)
                 return
-            if args.command in ("rename","archive","restore","discard"):
+            if args.command in ("rename","archive","restore","delete"):
                 sid = resolve_session(args.db,args.session)
                 if args.command == "rename":
                     rename_session(args.db,sid,args.name)
-                elif args.command == "discard":
+                elif args.command == "delete":
                     discard_session(args.db,sid)
                 else:
                     archive_session(args.db,sid,args.command == "archive")
-                print(f"Session {sid}: {args.command} complete")
+                print(f"Examination {sid}: {args.command} complete")
                 return
-            if args.command == "sessions":
+            if args.command in ("list", "sessions"):
                 rows = list_sessions(args.db,include_archived=args.all)
                 if not rows:
                     print("No retained examinations.")
@@ -152,8 +152,10 @@ def main(argv=None):
             else:
                 sid = resolve_session(args.db,args.session) if args.session is not None else latest_unfinished(args.db)
                 if session_status(args.db,sid)["archived"]:
-                    raise ValueError("Restore archived session before resuming")
+                    raise ValueError("Restore archived examination before resuming")
             options = {}
+            if args.command in ('exam', 'review'):
+                options['new_examination'] = True
             if args.instant:
                 options['instant'] = True
             if args.active_right:
@@ -161,9 +163,9 @@ def main(argv=None):
             if args.show_active_mastery:
                 options['show_active_mastery'] = True
             if run(args.db,sid,**options) == 'discarded':
-                print(f'Session {sid} discarded')
+                print(f'Session discarded (examination {sid})')
                 return
-            print(f"Session {sid}; resume with: ham-lme --db {args.db} resume {sid}")
+            print(f"Examination {sid}; resume with: ham-lme --db {args.db} resume {sid}")
     except (ValueError, OSError, sqlite3.Error) as exc:
         parser.error(str(exc))
 

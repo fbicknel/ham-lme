@@ -138,6 +138,35 @@ def latest_unfinished(path):
             raise ValueError("No unfinished examination")
         return row[0]
 
+def session_checkpoint(path, sid):
+    """Capture the retained boundary, including the already scheduled question."""
+    with closing(connect(path)) as db:
+        row = _require(db, sid)
+        answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
+        total = db.execute("SELECT count(*) FROM exam_question WHERE session_id=?", (sid,)).fetchone()[0]
+        adaptive = db.execute("SELECT outcome,final_report FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
+        return (answered, total, row["completed_at"], tuple(adaptive) if adaptive else None)
+
+
+def rollback_session(path, sid, checkpoint):
+    """Undo only this sitting's committed answers and appended presentations."""
+    answered, total, completed, adaptive = checkpoint
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        _require(db, sid)
+        ids = [r[0] for r in db.execute("""SELECT DISTINCT q.question_id FROM exam_question q
+            JOIN attempt a ON a.session_id=q.session_id AND a.position=q.position
+            WHERE q.session_id=? AND q.position>=?""", (sid, answered))]
+        db.execute("DELETE FROM mastery_event WHERE session_id=? AND position>=?", (sid, answered))
+        db.execute("DELETE FROM attempt WHERE session_id=? AND position>=?", (sid, answered))
+        db.execute("DELETE FROM exam_question WHERE session_id=? AND position>=?", (sid, total))
+        db.execute("UPDATE exam_session SET completed_at=? WHERE id=?", (completed, sid))
+        if adaptive is not None:
+            db.execute("UPDATE adaptive_exam SET outcome=?,final_report=? WHERE session_id=?", (*adaptive, sid))
+        for qid in ids:
+            mastery_store.rebuild(db, qid, reconcile=True)
+
+
 def discard_session(path, sid):
     with closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")

@@ -8,7 +8,7 @@ import time
 from tempfile import TemporaryDirectory
 from .figure_viewer import show_figures
 from .export import export_session
-from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, mastery_report, question_feedback
+from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback
 
 def question_lines(q):
     return [q.wording, ""] + [line for letter,choice in zip("ABCD",q.choices) for line in (f"{letter}. {choice[1]}", "")] + (
@@ -119,10 +119,10 @@ def help_lines():
             key("Up/Down", "Scroll active question"),
             key("PgUp/PgDn", "Scroll evaluation or Help"),
             key("F2/F3", "Active/previous figure"), "",
-            "SESSION COMMANDS", key("Q", "Quit menu; Y retain, D discard"),
+            "SESSION COMMANDS", key("Q", "Quit menu; Y retain session, D discard session"),
             key("Ctrl-Q, ZZ, ZQ", "Retain and exit"),
             key(":q!", "Retain and exit"), key(":w", "Export"),
-            key(":wq", "Export and exit"), key(":quit!", "Discard and exit"),
+            key(":wq", "Export and exit"), key(":quit!", "Discard session and exit"),
             "", "Esc: close Help"]
 
 def pause_screen(screen):
@@ -174,9 +174,16 @@ def pause_screen(screen):
 def instant_complete(entry):
     return re.fullmatch(r"[A-D]-?[CREG]", entry, re.I) is not None
 
-def run(path, sid, *, instant=False, active_right=False, show_active_mastery=False):
+def run(path, sid, *, instant=False, active_right=False, show_active_mastery=False, new_examination=False):
+    checkpoint = session_checkpoint(path, sid)
     with TemporaryDirectory(prefix='ham-lme-figures-') as directory:
-        return curses.wrapper(_run,path,sid,instant,active_right,directory,show_active_mastery)
+        result = curses.wrapper(_run,path,sid,instant,active_right,directory,show_active_mastery)
+    if result == 'discarded':
+        if new_examination:
+            discard_session(path, sid)
+        else:
+            rollback_session(path, sid, checkpoint)
+    return result
 
 def evaluation_border(screen, x, width, height, attr):
     """Frame the evaluation pane without occupying the status row."""
@@ -314,7 +321,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         if command is not None:
             prompt = ":"+command
         if confirm:
-            prompt = "Quit: Y=retain, D=discard, Esc=cancel"
+            prompt = "Quit: Y=retain session, D=discard session, Esc=cancel"
         screen.addnstr(py,ax,prompt,aw)
         for i,line in enumerate(legend):
             screen.addnstr(py+1+i,ax,line,aw,curses.A_DIM)
@@ -356,7 +363,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             if key in (ord("y"),ord("Y")):
                 return
             if key in (ord("d"),ord("D"),ord("n"),ord("N")):
-                discard_session(path,sid)
+
                 return "discarded"
             if key == 27:
                 confirm = False
@@ -381,7 +388,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                         return
                     confirm = True
                 elif action == "quit!":
-                    discard_session(path,sid)
+
                     return "discarded"
                 else:
                     error = "Unknown command"
