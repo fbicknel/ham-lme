@@ -21,7 +21,7 @@ def test_evaluation_border(x, width, attr):
 
 @pytest.mark.parametrize("encoding,attr,expected", [
     ("UTF-8", 0, "┌┐└┘─│"),
-    ("UTF-8", 123, "┏┓┗┛━┃"),
+    ("UTF-8", 123, "██████"),
     ("ascii", 123, "++++-|"),
 ])
 def test_border_glyphs(encoding, attr, expected):

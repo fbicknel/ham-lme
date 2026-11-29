@@ -107,7 +107,7 @@ def evaluation_border(screen, x, width, height, attr):
     import locale
     left, right = x-1, x+width
     bottom = height-2
-    glyphs = "┏┓┗┛━┃" if attr else "┌┐└┘─│"
+    glyphs = "██████" if attr else "┌┐└┘─│"
     try:
         glyphs.encode(getattr(screen, "encoding", None) or locale.getpreferredencoding(False))
     except (UnicodeError, LookupError):
@@ -187,11 +187,9 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         rx,rw = (2,mid-4) if active_right else (mid+3,w-mid-5)
         legend = wrap_lines([CREG], aw) if current else []
         capacity = h-5-len(legend)
-        for y in range(h-1):
-            screen.addch(y,mid,curses.ACS_VLINE)
         border_attr = (good if attempts[-1].correct else bad) if attempts else curses.A_NORMAL
         evaluation_border(screen,rx,rw,h,border_attr)
-        for i,(lines,x,width) in enumerate(((left,rx,rw),(right,ax,aw))):
+        for i,(lines,x,width) in enumerate(((left,rx+1,rw-2),(right,ax,aw))):
             wrapped = wrap_lines(lines,width)
             styles = {}
             if i == 0 and attempts:
@@ -211,7 +209,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 attr = curses.A_BOLD if line in ("PREVIOUS QUESTION","RUNNING SCORE","EXAM COMPLETE","CORRECT","INCORRECT") or line.startswith("QUESTION ") else curses.A_NORMAL
                 if i == 0 and line in ("CORRECT","INCORRECT"):
                     attr |= good if line == "CORRECT" else bad
-                screen.addnstr(y+(1 if i == 0 else 0),x,line,width,attr | styles.get(y+offsets[i],0))
+                screen.addnstr(y+(2 if i == 0 else 0),x,line,width,attr | styles.get(y+offsets[i],0))
             if i == 1:
                 visible = min(capacity,len(wrapped)-offsets[i])
                 if len(wrapped)>capacity:
