@@ -21,23 +21,28 @@ def test_entrypoints(tmp_path, monkeypatch):
 
 
 def test_new_exam_cancel(monkeypatch):
-    monkeypatch.setattr(menu, "prompt", lambda *a: None)
+    monkeypatch.setattr(menu, "edit_form", lambda *a: None)
+    monkeypatch.setattr(menu, "create_session", lambda *a, **k: pytest.fail("Unexpected write"))
     assert menu.new_exam(None, None) is None
 
 
 def test_new_exam_options(monkeypatch):
-    answers = iter(["adaptive", ("T", "G"), ("instant",), "start"])
-    prompts = iter(["Practice", "10"])
-    monkeypatch.setattr(menu, "choose", lambda *a, **k: next(answers))
-    monkeypatch.setattr(menu, "prompt", lambda *a, **k: next(prompts))
-    calls = []
-    monkeypatch.setattr(menu, "select_questions", lambda *a, **k: calls.append((a,k)) or ["q"])
-    monkeypatch.setattr(menu, "create_session", lambda *a, **k: 42)
-    from ham_lme.config import Config
-    monkeypatch.setattr(menu, "load_config", Config)
-    assert menu.new_exam(None, "db") == (42, {"new_examination": True, "instant": True})
-    assert calls[0][0] == ("db", 10, ("T", "G"))
-    assert calls[1][0] == ("db", None, ("T", "G"))
+    for action in ("start", "save"):
+        values = dict(name="Practice", mode="adaptive", count="10",
+                      pool_T=True, pool_G=True, pool_E=False, instant=True,
+                      active_right=False, show_active_mastery=False)
+        monkeypatch.setattr(menu, "edit_form", lambda *a: (action, values))
+        calls = []
+        created = []
+        monkeypatch.setattr(menu, "select_questions", lambda *a, **k: calls.append((a,k)) or ["q"])
+        monkeypatch.setattr(menu, "create_session", lambda *a, **k: created.append(k) or 42)
+        from ham_lme.config import Config
+        monkeypatch.setattr(menu, "load_config", Config)
+        options = dict(instant=True, active_right=False, show_active_mastery=False)
+        assert menu.new_exam(None, "db") == ((42, dict(new_examination=True, **options)) if action == "start" else None)
+        assert calls[0][0] == ("db", 10, ("T", "G"))
+        assert calls[1][0] == ("db", None, ("T", "G"))
+        assert created[0]["presentation_options"] == options
 
 
 def test_launch_returns_to_menu(monkeypatch):
