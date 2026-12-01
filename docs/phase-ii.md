@@ -117,6 +117,11 @@ Investigate validity and complexity effects before considering latency as a mast
 
 ## Phase III: Generalization into Test Foundry
 
+Preserve platform-neutral examination and figure management interfaces. Desktop
+rendering, terminal UI and installation are replaceable platform adapters.
+Evaluate Windows, macOS, mobile and web frontends separately; current Linux
+support does not imply certification on other platforms.
+
 ### II-01: Generalized examination support
 
 Expand beyond amateur radio to other examination and practice pools (e.g., CISSP). YAML configuration should identify question sources and appropriate import adapters. Source-specific parsing may be necessary; avoid assuming a universal format. Distinguish official examination pools from third-party practice questions and respect source licensing and access restrictions.

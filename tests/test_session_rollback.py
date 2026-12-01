@@ -7,6 +7,11 @@ from ham_lme.session import (create_session, next_question, submit, session_stat
     session_checkpoint, rollback_session, mastery_report, load_attempts)
 
 
+@pytest.fixture(autouse=True)
+def mock_graphical_preflight(monkeypatch):
+    monkeypatch.setattr(tui.DesktopViewer, "check_available", lambda self: None)
+
+
 def answer(path, sid, correct=True):
     pos, q = next_question(path, sid)
     letter = next(d for d, c in zip("ABCD", q.choices)
