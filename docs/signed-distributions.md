@@ -1,40 +1,59 @@
 # Building and signing distributions
 
-Manual publisher workflow on GNU/Linux. Use a clean release checkout and an authenticated signing key with its secret key available locally. Never commit the secret key or generated CHECKSUM.
+Use GNU Make, Bash, GNU coreutils, GnuPG, Git and Python 3.13 or newer on GNU/Linux.
+Activate the development virtual environment and install the development extras.
+The private signing subkey must be available locally; never commit it or CHECKSUM.
 
-Before releasing, set the package version in pyproject.toml and update the two version-specific artifact paths in MANIFEST to match. The current manifest targets 1.1.0.
+## Local release
 
-Run the full regression suite, build clean artifacts, and check that the manifest names match the output:
+Set the version in pyproject.toml and update the two literal artifact paths in
+MANIFEST in a PR. The committed SIGNING-KEY.asc must contain the authenticated
+public certificate matching the intended primary fingerprint.
+
+From a clean, merged checkout:
 
 ```sh
-pytest -q
-rm -rf dist/ build/
-python -m build
+python -m pip install -e '.[dev]'
+make release
 ```
 
-From the repository root, with Bash:
+This checks the clean tree and public certificate, removes generated artifacts,
+runs tests and security checks, builds the wheel and sdist, signs and verifies
+CHECKSUM, and creates a detached-signed archive. It verifies the archive
+signature in an isolated keyring and verifies the extracted files before
+placing the bundle and signature in dist/. Failures stop the sequence.
+The default primary fingerprint is BF3D477CBF25853AC9AB77FFE3776DA97E689D63.
+Override with SIGNING_KEY=<full-primary-fingerprint> only when the committed
+certificate matches. PYTHON selects the interpreter (default python).
+GPG may prompt for the signing subkey passphrase.
 
-```bash
-version=1.1.0
-key=BF3D477CBF25853AC9AB77FFE3776DA97E689D63
-gpg --armor --export "$key" > SIGNING-KEY.asc
-bash ./mkchksum -k "$key" &&
-bash ./vfychksum -k "$key"
+```sh
+make help
+make test
+make audit
+make clean
+make build
+make checksum
+make verify
+make bundle
 ```
 
-Stop on failure. Confirm the exported public key is the intended key and review any changes before release. Package only the literal manifest entries and CHECKSUM:
+Individual targets are explicit steps, not automatic dependency chains.
+Run them in the order shown for a fresh build. make clean removes build/,
+dist/ and CHECKSUM, including previous local release bundles; preserve any
+needed artifacts elsewhere first. make bundle refuses to overwrite an existing
+bundle or signature. MANIFEST is intentionally literal, not glob-based.
+Do not modify a signed archive in place. Review audit findings; a nonzero
+audit exit blocks make release. Do not bypass a finding without review.
 
-```bash
-bundle="dist/ham-lme-${version}-distribution.tar.gz"
-{ grep -Ev '^[[:space:]]*(#|$)' MANIFEST; echo CHECKSUM; } |
-    tar -czf "$bundle" --verbatim-files-from -T -
-gpg --armor --local-user "$key" --detach-sign "$bundle"
-gpg --verify "$bundle.asc" "$bundle"
-tar -tzf "$bundle"
-```
+## Acceptance and publication
 
-Verify the expected signer and archive contents. Test extraction, internal verification and installation in an isolated environment using the [recipient guide](verification.md). Stop on any failure.
+Test installation in an isolated environment using the [recipient guide](verification.md).
+Confirm the expected signer, archive contents, version and application behavior.
+The Makefile does not perform this interactive acceptance or create a tag.
 
-After acceptance, sign and push the release tag at the tested commit. The release workflow creates a draft with independently built artifacts and unsigned SHA256SUMS. Upload the locally signed bundle and detached signature as additional assets, link to the recipient guide in release notes, and publish the draft. Do not imply that the signed manifest covers independently built CI artifacts.
-
-MANIFEST uses literal relative paths, not glob patterns. Only recipient-facing verification documentation is included; this maintainer guide stays in the repository. Do not modify a signed archive in place.
+After acceptance, sign and push the release tag at the tested commit.
+The release workflow creates a draft with independently built artifacts and
+unsigned SHA256SUMS. Upload the locally signed bundle and detached signature
+as additional assets, link to the recipient guide and publish the draft.
+Do not imply that the signed manifest covers independently built CI artifacts.
