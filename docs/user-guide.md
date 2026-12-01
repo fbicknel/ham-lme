@@ -116,3 +116,17 @@ Use ham-lme --help and ham-lme SUBCOMMAND --help for current command options.
 ### Examination management and session rollback
 
 An examination is persistent; a session is one interactive sitting. Answers are committed individually. Discard restores the entry checkpoint when resuming, or removes a newly created examination on its first sitting. Unexpected termination retains committed answers. Use `ham-lme list` to list examinations and `ham-lme delete ID --yes` for permanent deletion. Do not run concurrent interactive writers against the same database.
+
+## Reporting and question history
+
+Pool commands default to readable text. Append `--json` to any pool
+subcommand to retain its previous JSON format, for example
+`ham-lme pool status --json`. Examination lists support `ham-lme list --json`.
+Errors remain on stderr. Diagnostic export files retain their existing format.
+
+The previous question displays retained lifetime correctness history in both
+conventional and adaptive examinations. Active history is opt-in via
+`--show-active-mastery`. Counts refer to the exact stored question revision,
+include archived examinations, exclude discarded answers, and count correct
+answers regardless of confidence. Unanswered questions show 0/0 without a
+percentage. History is distinct from mastery.

@@ -259,25 +259,14 @@ def _mastery_report(db, sid):
         if status == Status.MASTERED:
             continue
         q = _decode(r["snapshot"])
-        history = db.execute("""SELECT count(*), coalesce(sum(a.correct=0),0)
-            FROM attempt a JOIN exam_question q
-            ON q.session_id=a.session_id AND q.position=a.position
-            WHERE a.session_id=? AND q.question_id=?""", (sid, r["question_id"])).fetchone()
-        outstanding.append({"official_id": q.official_id, "wording": q.wording,
-            "status": status.value, "external": not bool(r["initial"]),
-            "presentations": history[0], "incorrect": history[1]})
-    revocations = db.execute("""SELECT count(*) FROM mastery_event
-        WHERE session_id=? AND prior_status='mastered' AND status!='mastered'""", (sid,)).fetchone()[0]
-    return {"outstanding": outstanding, "revocations": revocations,
-            "classes": classes, "minimum_remaining": remaining,
-            "population": len(initial), "presentations": answered,
-            "qualifying": qualifying, "outcome": config["outcome"],
-            "mastered_at_entry": sum(r["entry_status"] == "mastered" for r in initial) if baseline_known else None,
-            "newly_mastered": sum(r["entry_status"] != "mastered" and state(r) == Status.MASTERED for r in initial) if baseline_known else None,
-            "regressed": sum(r["entry_status"] == "mastered" and state(r) != Status.MASTERED for r in initial) if baseline_known else None,
-            "external": {"population": len(external), **counts(external)},
-            "policy": {"backoff": list(policy.backoff), "max_cycles": policy.max_cycles},
-            **counts(initial)}
+        history = _question_history(db, qid)
+    return {"presentations": row[0], "incorrect": row[1]}
+
+
+def question_history(path, qid):
+    """Retained answered presentations for this exact question revision."""
+    with closing(connect(path)) as db:
+        return _question_history(db, qid)
 
 
 def question_feedback(path, sid, position, *, answered=False):
@@ -311,7 +300,7 @@ def question_feedback(path, sid, position, *, answered=False):
                 "levels": len(policy.backoff), "failed_cycles": state.failed_cycles,
                 "max_cycles": policy.max_cycles, "prior": prior,
                 "interval": state.due - position - 2 if answered and state.due is not None else None,
-                "presentations": history[0], "incorrect": history[1]}
+                **history}
 
 
 def list_sessions(path, *, include_archived=False):

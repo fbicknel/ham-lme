@@ -1,5 +1,6 @@
 """Command-line entry point for local examinations."""
 import argparse
+import json
 from importlib.metadata import version as package_version
 import sqlite3
 from . import pool_cli
@@ -26,6 +27,7 @@ def main(argv=None):
     setup = commands.add_parser("setup", help="Initialize and acquire missing official pools")
     setup.add_argument("--classes", help="Comma-separated T,G,E; prompts if omitted")
     sessions = commands.add_parser("list", aliases=["sessions"], help="List retained examinations")
+    sessions.add_argument("--json", action="store_true", help="Machine-readable JSON output")
     sessions.add_argument("--all", action="store_true", help="Include archived examinations")
     rename = commands.add_parser("rename", help="Rename an examination")
     rename.add_argument("session")
@@ -111,6 +113,9 @@ def main(argv=None):
                 return
             if args.command in ("list", "sessions"):
                 rows = list_sessions(args.db,include_archived=args.all)
+                if args.json:
+                    print(json.dumps(rows, indent=2))
+                    return
                 if not rows:
                     print("No retained examinations.")
                     return
