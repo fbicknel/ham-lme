@@ -51,6 +51,7 @@ def test_interactive_exit(sample_db, monkeypatch, new, discard):
     def sitting(*args):
         answer(sample_db, sid)
         return "discarded" if discard else None
+    monkeypatch.setattr(tui.DesktopViewer, "check_available", lambda self: None)
     monkeypatch.setattr(tui.curses, "wrapper", sitting)
     tui.run(sample_db, sid, new_examination=new)
     if new and discard:
