@@ -12,24 +12,61 @@ You need GnuPG, Bash, GNU coreutils, tar, Python 3.13 or newer and pipx.
 
 ### 1. Establish trust in the signing key
 
-The publisher's primary OpenPGP fingerprint is:
+The current publisher primary OpenPGP fingerprint (Ed25519) is:
 
 ```text
-4B83 2643 2606 E349 73DE  3A77 44C9 41EF C334 0481
+BF3D477CBF25853AC9AB77FFE3776DA97E689D63
 ```
 
-Confirm this fingerprint independently with the publisher, for example through
-an already authenticated signed message or a known telephone number. Do not
-establish trust solely from this README or a key supplied with the archive.
+For historical RSA-signed releases, including 1.0.1, use:
 
-If you already have the authenticated public key in your GPG keyring, use it.
-Otherwise obtain the publisher's public key separately, inspect it and import
-it only after confirming its full fingerprint:
+```text
+4B8326432606E34973DE3A7744C941EFC3340481
+```
+
+Select the expected identity for the release before verifying; do not select it
+merely because an archive or signature names it. Confirm the full primary
+fingerprint independently with the publisher, for example through an already
+authenticated signed message or a known telephone number.
+
+Obtain the [current public certificate](https://github.com/fbicknel/ham-lme/blob/main/docs/signing/public-key-ed25519.asc)
+(or the [historical RSA certificate](https://github.com/fbicknel/ham-lme/blob/main/docs/signing/public-key-rsa.asc)).
+Save the appropriate certificate as SIGNING-KEY.asc, inspect its fingerprint,
+and import it only after authenticating that fingerprint:
 
 ```sh
 gpg --show-keys --with-fingerprint SIGNING-KEY.asc
 gpg --import SIGNING-KEY.asc
 ```
+
+#### Transition from the previously trusted RSA identity
+
+Existing recipients who have independently authenticated the RSA key can
+authenticate the new identity using the publisher's dual-signed transition
+statement. Download the original files (use GitHub's Raw download):
+
+- [Transition statement](https://github.com/fbicknel/ham-lme/blob/main/docs/signing/key-transition.txt)
+- [RSA detached signature](https://github.com/fbicknel/ham-lme/blob/main/docs/signing/key-transition.rsa.asc)
+- [Ed25519 detached signature](https://github.com/fbicknel/ham-lme/blob/main/docs/signing/key-transition.ed25519.asc)
+
+Using the previously trusted RSA certificate, run:
+
+```sh
+gpg --verify key-transition.rsa.asc key-transition.txt
+```
+
+Require a good signature from the already authenticated RSA identity and
+confirm both full fingerprints in the signed statement. Inspect and import the
+new certificate as described above, then verify the second signature:
+
+```sh
+gpg --verify key-transition.ed25519.asc key-transition.txt
+```
+
+Require a good signature from the new primary identity or its valid signing
+subkey. The second signature alone does not establish trust in an unknown key.
+The RSA identity remains available for historical verification; it is not
+being revoked by this transition.
 
 ### 2. Verify the archive before extraction
 
@@ -55,18 +92,21 @@ Only after step 2 succeeds, extract into a new, private directory:
 mkdir -m 700 ham-lme-1.1.0 &&
 tar -xzf ham-lme-1.1.0-distribution.tar.gz -C ham-lme-1.1.0 &&
 cd ham-lme-1.1.0 &&
-bash ./vfychksum -k 4B8326432606E34973DE3A7744C941EFC3340481
+bash ./vfychksum -k BF3D477CBF25853AC9AB77FFE3776DA97E689D63
 ```
 
 The verifier uses an isolated temporary GPG keyring, checks the supplied public
 key against the pinned fingerprint, authenticates CHECKSUM and verifies the
 SHA-256 digest of every listed file. It does not change your normal GPG keyring.
 
-Expected final output:
+For an older RSA-signed release, substitute the historical primary fingerprint
+in the verifier command. The output must report the selected fingerprint.
+
+Expected final output for the current identity:
 
 ```text
 VERIFICATION SUCCESSFUL
-Signing key:    4B8326432606E34973DE3A7744C941EFC3340481
+Signing key:    BF3D477CBF25853AC9AB77FFE3776DA97E689D63
 Files verified: 8
 All listed files match the authenticated checksums.
 ```
