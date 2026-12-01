@@ -13,32 +13,64 @@ pytestmark = pytest.mark.skipif(not shutil.which("gpg"), reason="GPG unavailable
 def run(*args, cwd, env):
     return subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True)
 
-
-@pytest.fixture
-def signed(tmp_path):
+@pytest.fixture(params=["rsa-primary", "ed25519-primary", "ed25519-subkey"])
+def signed(tmp_path, request):
     home = tmp_path / "keys"
     home.mkdir(mode=0o700)
     env = dict(os.environ, GNUPGHOME=str(home), LC_ALL="C")
+
     def gpg(*args):
         result = run("gpg", "--batch", *args, cwd=tmp_path, env=env)
         assert result.returncode == 0, result.stderr
         return result.stdout
+
+    architecture = request.param
+    algorithm = "rsa4096" if architecture == "rsa-primary" else "ed25519"
+    usage = "cert" if architecture == "ed25519-subkey" else "sign"
+
     gpg("--pinentry-mode", "loopback", "--passphrase", "",
         "--quick-generate-key", "Test Release <test@example.invalid>",
-        "ed25519", "sign", "1d")
+        algorithm, usage, "1d")
+
     listing = gpg("--with-colons", "--fingerprint", "--list-keys")
     fingerprint = next(line.split(":")[9] for line in listing.splitlines()
                        if line.startswith("fpr:"))
-    (tmp_path / "SIGNING-KEY.asc").write_text(gpg("--armor", "--export", fingerprint))
+
+    if architecture == "ed25519-subkey":
+        gpg("--pinentry-mode", "loopback", "--passphrase", "",
+            "--quick-add-key", fingerprint, "ed25519", "sign", "1d")
+
+        subkeys = tmp_path / "secret-subkeys.asc"
+
+        subkeys.write_text(
+            gpg("--armor", "--export-secret-subkeys", fingerprint)
+        )
+        subkeys.chmod(0o600)
+
+        gpg("--yes", "--delete-secret-keys", fingerprint)
+        gpg("--import", str(subkeys))
+        subkeys.unlink()
+
+        listing = gpg("--list-secret-keys", fingerprint)
+        assert "sec#" in listing
+        assert "ssb" in listing
+
+    (tmp_path / "SIGNING-KEY.asc").write_text(
+        gpg("--armor", "--export", fingerprint)
+    )
     (tmp_path / "payload.txt").write_text("original\n")
-    (tmp_path / "MANIFEST").write_text("MANIFEST\nSIGNING-KEY.asc\npayload.txt\n")
+    (tmp_path / "MANIFEST").write_text(
+        "MANIFEST\nSIGNING-KEY.asc\npayload.txt\n"
+    )
+
     result = run("bash", str(ROOT / "mkchksum"), "-k", fingerprint,
                  cwd=tmp_path, env=env)
     assert result.returncode == 0, result.stderr
+
     yield tmp_path, env, fingerprint
+
     if shutil.which("gpgconf"):
         run("gpgconf", "--kill", "all", cwd=tmp_path, env=env)
-
 
 @pytest.mark.parametrize("change", ["none", "payload", "missing", "signature",
                                     "fingerprint", "manifest", "key"])

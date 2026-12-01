@@ -1,0 +1,21 @@
+OpenPGP Key Transition Statement
+November 30, 2026
+
+I, Frank Bicknell, am transitioning to a new OpenPGP
+identity.
+
+Existing RSA4096 primary key fingerprint:
+4B8326432606E34973DE3A7744C941EFC3340481
+
+New Ed25519 primary key fingerprint:
+BF3D477CBF25853AC9AB77FFE3776DA97E689D63
+
+Both keys are under my control. The new identity uses
+an offline certification key with separate signing,
+encryption, and authentication subkeys.
+
+The existing RSA key is not being revoked and remains
+valid for verification of previously signed releases.
+
+Frank Bicknell
+fbicknel@gmail.com

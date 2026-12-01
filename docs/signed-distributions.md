@@ -16,7 +16,7 @@ From the repository root, with Bash:
 
 ```bash
 version=1.1.0
-key=4B8326432606E34973DE3A7744C941EFC3340481
+key=BF3D477CBF25853AC9AB77FFE3776DA97E689D63
 gpg --armor --export "$key" > SIGNING-KEY.asc
 bash ./mkchksum -k "$key" &&
 bash ./vfychksum -k "$key"
