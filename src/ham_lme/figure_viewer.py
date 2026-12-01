@@ -1,9 +1,6 @@
 """Display the exact official figure associated with a question revision."""
 from contextlib import closing
 from hashlib import sha256
-from pathlib import Path
-from tempfile import TemporaryDirectory
-import subprocess
 from .database import connect
 from .pool_figures import canonical_figure
 
@@ -29,19 +26,24 @@ def image_suffix(data):
         return ".gif"
     raise ValueError("Unsupported figure image format")
 
-def show_figures(path, question, directory, viewer="xdg-open"):
-    """Keep extracted files alive for the duration of the examination."""
-    if not question.figure:
-        raise ValueError("No figure for this question")
-    refs = [r.strip() for r in question.figure.split(",")]
-    files = []
-    for ref in refs:
-        data = figure_bytes(path,question.id,ref)
-        target = Path(directory)/(sha256(data).hexdigest()+image_suffix(data))
-        target.write_bytes(data)
-        files.append(target)
-    for target in files:
-        subprocess.Popen([viewer,str(target)],stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                         start_new_session=True)
-    return len(files)
+class FigureManager:
+    """Platform-neutral figure lifecycle; backend owns rendering."""
+    def __init__(self, backend):
+        self.backend = backend
+
+    def show(self, path, question):
+        if not question.figure:
+            raise ValueError("No figure for this question")
+        images = [(ref.strip(), figure_bytes(path, question.id, ref.strip()))
+                  for ref in question.figure.split(",")]
+        for ref, data in images:
+            self.backend.show(sha256(data).hexdigest(), ref, data)
+
+    def close_all(self):
+        self.backend.close_all()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close_all()

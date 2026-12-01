@@ -5,8 +5,8 @@ import re
 import random
 import textwrap
 import time
-from tempfile import TemporaryDirectory
-from .figure_viewer import show_figures
+from .figure_viewer import FigureManager
+from .desktop_viewer import DesktopViewer
 from .export import export_session
 from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback
 
@@ -118,7 +118,8 @@ def help_lines():
             key("m", "Toggle active mastery (adaptive exams)"),
             key("Up/Down", "Scroll active question"),
             key("PgUp/PgDn", "Scroll evaluation or Help"),
-            key("F2/F3", "Active/previous figure"), "",
+            key("F2/F3", "Active/previous figure"),
+            key("Ctrl-F", "Dismiss all figures"), "",
             "SESSION COMMANDS", key("Q", "Quit menu; Y retain session, D discard session"),
             key("Ctrl-Q, ZZ, ZQ", "Retain and exit"),
             key(":q!", "Retain and exit"), key(":w", "Export"),
@@ -176,8 +177,10 @@ def instant_complete(entry):
 
 def run(path, sid, *, instant=False, active_right=False, show_active_mastery=False, new_examination=False):
     checkpoint = session_checkpoint(path, sid)
-    with TemporaryDirectory(prefix='ham-lme-figures-') as directory:
-        result = curses.wrapper(_run,path,sid,instant,active_right,directory,show_active_mastery)
+    with DesktopViewer() as backend:
+        backend.check_available()
+        with FigureManager(backend) as figures:
+            result = curses.wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery)
     if result == 'discarded':
         if new_examination:
             discard_session(path, sid)
@@ -332,7 +335,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 prefix = "Help: PgUp/PgDn scroll | "
                 screen.addnstr(h-1,len(prefix),"Esc close",w-1-len(prefix),curses.A_REVERSE | curses.A_BOLD)
         else:
-            screen.addnstr(h-1,0,f"Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Q: quit",w-1)
+            screen.addnstr(h-1,0,f"Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Ctrl-F: close figures | Q: quit",w-1)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
         if help_flash_until is not None:
@@ -429,12 +432,19 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         if key == 27:
             entry,error = "",""
             continue
+        if key == 6:
+            if directory is not None:
+                directory.close_all()
+            error = "Figure windows dismissed"
+            continue
         if key in (curses.KEY_F2,curses.KEY_F3):
             q = (current[1] if current else None) if key == curses.KEY_F2 else (attempts[-1].question if attempts else None)
             try:
                 if q is None:
                     raise ValueError("No question in this pane")
-                show_figures(path,q,directory)
+                if directory is None:
+                    raise ValueError("Figure viewer unavailable")
+                directory.show(path,q)
                 error = "Figure viewer launched"
             except (ValueError,OSError) as exc:
                 error = str(exc)
