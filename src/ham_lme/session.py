@@ -280,6 +280,20 @@ def _mastery_report(db, sid):
             **counts(initial)}
 
 
+def _question_history(db, qid):
+    row = db.execute("""SELECT count(*), coalesce(sum(a.correct=0),0)
+        FROM attempt a JOIN exam_question q
+        ON q.session_id=a.session_id AND q.position=a.position
+        WHERE q.question_id=?""", (qid,)).fetchone()
+    return {"presentations": row[0], "incorrect": row[1]}
+
+
+def question_history(path, qid):
+    """Retained answered presentations for this exact question revision."""
+    with closing(connect(path)) as db:
+        return _question_history(db, qid)
+
+
 def question_feedback(path, sid, position, *, answered=False):
     """Return per-presentation mastery and retained lifetime answer counts."""
     with closing(connect(path)) as db:
@@ -291,10 +305,7 @@ def question_feedback(path, sid, position, *, answered=False):
         if row is None:
             return None
         qid = row["question_id"]
-        history = db.execute("""SELECT count(*), coalesce(sum(a.correct=0),0)
-            FROM attempt a JOIN exam_question q
-            ON q.session_id=a.session_id AND q.position=a.position
-            WHERE q.question_id=?""", (qid,)).fetchone()
+        history = _question_history(db, qid)
         prior = None
         if answered:
             event = db.execute("SELECT * FROM mastery_event WHERE session_id=? AND position=?",
@@ -311,7 +322,7 @@ def question_feedback(path, sid, position, *, answered=False):
                 "levels": len(policy.backoff), "failed_cycles": state.failed_cycles,
                 "max_cycles": policy.max_cycles, "prior": prior,
                 "interval": state.due - position - 2 if answered and state.due is not None else None,
-                "presentations": history[0], "incorrect": history[1]}
+                **history}
 
 
 def list_sessions(path, *, include_archived=False):

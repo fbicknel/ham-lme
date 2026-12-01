@@ -8,7 +8,7 @@ import time
 from .figure_viewer import FigureManager
 from .desktop_viewer import DesktopViewer
 from .export import export_session
-from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback
+from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback, question_history
 
 def question_lines(q):
     return [q.wording, ""] + [line for letter,choice in zip("ABCD",q.choices) for line in (f"{letter}. {choice[1]}", "")] + (
@@ -83,10 +83,14 @@ def feedback_lines(info, *, answered=False):
         lines[0] += f" | Cycle {cycle}/{limit}" if limit is not None else f" | Cycle {cycle} (unlimited)"
     if answered and info["interval"] is not None:
         lines.append(f"Next reinforcement: after {info['interval']} intervening {'question' if info['interval'] == 1 else 'questions'} (minimum)")
-    total, wrong = info["presentations"], info["incorrect"]
-    rate = f" ({wrong/total:.0%})" if total else ""
-    lines.append(f"History: {total} {'presentation' if total == 1 else 'presentations'} | {wrong} incorrect{rate}")
+    lines.append(history_line(info))
     return lines
+
+
+def history_line(info):
+    total = info["presentations"]
+    correct = total - info["incorrect"]
+    return f"History: {correct}/{total} correct ({correct/total:.0%})" if total else "History: 0/0 correct (unanswered)"
 
 
 def wrap_lines(lines, width):
@@ -253,6 +257,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         left += evaluation_lines(attempts[-1]) if attempts else [f"Session {sid}", "No answers yet."]
         if report is not None and attempts:
             left += feedback_lines(question_feedback(path,sid,status["answered"]-1,answered=True),answered=True)
+        elif attempts:
+            left.append(history_line(question_history(path, attempts[-1].question.id)))
         left += ["", "RUNNING SCORE", *(mastery_score_lines(report) if report is not None else score_lines(stats))]
         if report is not None:
             left += ["", *mastery_lines(report)]
@@ -269,6 +275,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             if report is not None and show_active_mastery:
                 right += [f"Class {current[1].license_class} | {current[1].official_id}"]
                 right += feedback_lines(question_feedback(path,sid,current[0])) + [""]
+            elif show_active_mastery:
+                right += [history_line(question_history(path, current[1].id)), ""]
             right += question_lines(current[1])
         else:
             if export_message is None:

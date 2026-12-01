@@ -23,6 +23,8 @@ def configure(parser):
     shuffle.add_argument("--commit", action="store_true")
     for name in ("review","commit","discard","status","history","validate"):
         commands.add_parser(name)
+    for subcommand in commands.choices.values():
+        subcommand.add_argument("--json", action="store_true", help="Machine-readable JSON output")
 
 def execute(args):
     candidate = args.candidate or args.db.with_suffix(args.db.suffix + ".candidate.json")
@@ -62,4 +64,32 @@ def execute(args):
                 result = {"installed": rows}
                 if command == "status":
                     result.update(pending=candidate.exists(), baseline=baseline(db))
-    print(json.dumps(result, indent=2))
+    if getattr(args, "json", False):
+        print(json.dumps(result, indent=2))
+    else:
+        print("\n".join(report_lines(result)))
+
+
+def report_lines(result, indent=0):
+    """Render every report field without JSON syntax or loss of detail."""
+    prefix = " " * indent
+    lines = []
+    for key, value in result.items():
+        label = key.replace("_", " ").capitalize()
+        if isinstance(value, dict):
+            lines.append(f"{prefix}{label}:")
+            lines.extend(report_lines(value, indent + 2))
+        elif isinstance(value, list):
+            if not value:
+                lines.append(f"{prefix}{label}: (none)")
+            elif all(isinstance(item, dict) for item in value):
+                lines.append(f"{prefix}{label}:")
+                for index, item in enumerate(value, 1):
+                    lines.append(f"{prefix}  [{index}]")
+                    lines.extend(report_lines(item, indent + 4))
+            else:
+                lines.append(f"{prefix}{label}: " + ", ".join(map(str, value)))
+        else:
+            display = ("yes" if value else "no") if isinstance(value, bool) else value
+            lines.append(f"{prefix}{label}: {display if display is not None else '-'}")
+    return lines
