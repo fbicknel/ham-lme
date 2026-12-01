@@ -7,6 +7,11 @@ from ham_lme.session import (create_session, next_question, submit, session_stat
     session_checkpoint, rollback_session, mastery_report, load_attempts)
 
 
+@pytest.fixture(autouse=True)
+def mock_graphical_preflight(monkeypatch):
+    monkeypatch.setattr(tui.DesktopViewer, "check_available", lambda self: None)
+
+
 def answer(path, sid, correct=True):
     pos, q = next_question(path, sid)
     letter = next(d for d, c in zip("ABCD", q.choices)
@@ -51,7 +56,6 @@ def test_interactive_exit(sample_db, monkeypatch, new, discard):
     def sitting(*args):
         answer(sample_db, sid)
         return "discarded" if discard else None
-    monkeypatch.setattr(tui.DesktopViewer, "check_available", lambda self: None)
     monkeypatch.setattr(tui.curses, "wrapper", sitting)
     tui.run(sample_db, sid, new_examination=new)
     if new and discard:
