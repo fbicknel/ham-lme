@@ -42,7 +42,7 @@ def test_feedback_singular():
                 failed_cycles=0, max_cycles=2, interval=1, presentations=1, incorrect=1)
     lines = feedback_lines(info, answered=True)
     assert "1 intervening question (minimum)" in lines[1]
-    assert "1 presentation |" in lines[2]
+    assert lines[2] == "History: 0/1 correct (0%)"
 
 
 def test_old_schema_message(tmp_path, capsys):
