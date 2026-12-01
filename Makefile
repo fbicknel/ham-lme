@@ -1,0 +1,45 @@
+# Local GNU/Linux release workflow. Never publishes or tags.
+.DEFAULT_GOAL := help
+SHELL := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
+.NOTPARALLEL:
+PYTHON ?= python
+SIGNING_KEY ?= BF3D477CBF25853AC9AB77FFE3776DA97E689D63
+export SIGNING_KEY
+
+.PHONY: help test audit clean build checksum verify bundle release
+help:
+	@printf '%s\n' 'test      Run regression tests' 'audit     Run dependency and source security checks' 'clean     Remove generated release artifacts' 'build     Build wheel and sdist' 'checksum  Sign manifest checksums' 'verify    Verify signed checksums' 'bundle    Verify, archive and sign distribution' 'release   Clean, test, audit, build, sign and verify locally' 'Overrides: PYTHON, SIGNING_KEY'
+
+test:
+	$(PYTHON) -m pytest -q
+
+audit:
+	$(PYTHON) -m pip_audit --skip-editable
+	$(PYTHON) -m bandit -r src --exit-zero
+
+clean:
+	rm -rf -- build dist
+	rm -f -- CHECKSUM
+
+build:
+	$(PYTHON) scripts/release_local.py manifest
+	$(PYTHON) -m build
+
+checksum:
+	$(PYTHON) scripts/release_local.py checksum
+
+verify:
+	$(PYTHON) scripts/release_local.py verify
+
+bundle:
+	$(PYTHON) scripts/release_local.py bundle
+
+release:
+	$(PYTHON) scripts/release_local.py preflight
+	$(MAKE) clean
+	$(MAKE) test
+	$(MAKE) audit
+	$(MAKE) build
+	$(MAKE) checksum
+	$(MAKE) bundle
