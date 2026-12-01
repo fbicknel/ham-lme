@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phase I is complete: v1.0.0 is published and acceptance-tested. Phase IIa is the next implementation phase. Later phases are planned scope, not release commitments.
+Phase I is complete: v1.0.0 is published and acceptance-tested. Phase IIa implementation and functional acceptance are complete; v1.1.0 release preparation is underway. Later phases are planned scope, not release commitments.
 
 ## Scope control
 

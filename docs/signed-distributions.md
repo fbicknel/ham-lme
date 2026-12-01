@@ -2,7 +2,7 @@
 
 Manual publisher workflow on GNU/Linux. Use a clean release checkout and an authenticated signing key with its secret key available locally. Never commit the secret key or generated CHECKSUM.
 
-Before releasing, set the package version in pyproject.toml and update the two version-specific artifact paths in MANIFEST to match. The current manifest anticipates 1.1.0; this is not a release or version bump.
+Before releasing, set the package version in pyproject.toml and update the two version-specific artifact paths in MANIFEST to match. The current manifest targets 1.1.0.
 
 Run the full regression suite, build clean artifacts, and check that the manifest names match the output:
 

@@ -12,6 +12,16 @@ Alternatively download and inspect the script before executing it. Use `sh insta
 
 The current release must contain the wheel and SHA256SUMS assets. The installer fails before installation if these are absent.
 
+## Graphical prerequisites
+
+Interactive examinations require Tkinter, Pillow and a graphical desktop.
+Pillow is installed automatically. Install Tk support for the actual Python
+interpreter used by pipx (custom Python builds may need to be rebuilt with
+Tcl/Tk development libraries). Administrative commands remain headless.
+
+After installation, check the viewer using the installed environment's Python,
+or start an examination to invoke the graphical prerequisite check.
+
 ## Alternative installation and upgrades
 
 Alternatively, install a specific stable release from GitHub:

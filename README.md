@@ -4,7 +4,7 @@ A terminal-based amateur radio examination and adaptive mastery practice applica
 
 ## Installation (Linux)
 
-Requires Python 3.13 or newer, pipx and a terminal with curses support.
+Requires Python 3.13 or newer, pipx and a terminal with curses support. Interactive examinations also require Tkinter and a graphical desktop; Pillow is installed automatically.
 
 For publisher-authenticated installation, follow the [signed distribution verification guide](docs/verification.md).
 

@@ -1,7 +1,7 @@
 # Signed distribution verification
 
 The signed bundle provides an authenticated alternative to the online installer.
-The examples below use the planned release 1.1.0. Substitute the actual release version throughout. Obtain both files from the
+The examples below use release 1.1.0. Substitute the actual release version throughout. Obtain both files from the
 [release page](https://github.com/fbicknel/ham-lme/releases)
 or directly from the publisher:
 
