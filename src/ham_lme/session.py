@@ -15,13 +15,14 @@ def _decode(snapshot):
     return Question(**data)
 
 def create_session(path, questions, *, mastery_policy=None, adaptive=False,
-                   wider=(), shuffle_answers=True, name=None):
+                   wider=(), shuffle_answers=True, name=None, presentation_options=None):
     questions = list(questions)
     if not questions:
         raise ValueError("An exam requires questions")
     with closing(connect(path)) as db, db:
         label, key = _name(name)
-        sid = db.execute("INSERT INTO exam_session(name,name_key) VALUES (?,?)", (label,key)).lastrowid
+        sid = db.execute("INSERT INTO exam_session(name,name_key,presentation_options) VALUES (?,?,?)",
+                         (label,key,json.dumps(presentation_options) if presentation_options is not None else None)).lastrowid
         if mastery_policy is not None:
             mastery_store.configure(db, sid, mastery_policy)
         if adaptive:
@@ -34,6 +35,12 @@ def create_session(path, questions, *, mastery_policy=None, adaptive=False,
         db.executemany("INSERT INTO exam_question VALUES (?,?,?,?)",
             [(sid, i, q.id, json.dumps(asdict(q))) for i,q in enumerate(questions)])
         return sid
+
+def presentation_options(path, sid):
+    with closing(connect(path)) as db:
+        raw = _require(db, sid)["presentation_options"]
+        return json.loads(raw) if raw is not None else {"instant": True}
+
 
 def _name(name):
     if name is None:

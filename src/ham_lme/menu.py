@@ -2,8 +2,9 @@
 import curses
 import sqlite3
 from .selector import Item, choose
+from .form import Field, edit_form
 from .session import (list_sessions, create_session, review_session,
-                      rename_session, archive_session, discard_session)
+                      rename_session, archive_session, discard_session, presentation_options)
 from .engine import select_questions
 from .config import load_config
 from .tui import run
@@ -42,52 +43,49 @@ def prompt(screen, title, default=""):
 
 
 def new_exam(screen, path):
-    name = prompt(screen, "Examination name (optional)")
-    if name is None:
+    fields = [Field("name", "Name (optional)", ""),
+              Field("mode", "Mode", "adaptive", ("adaptive", "conventional")),
+              Field("count", "Number of questions", "10")]
+    fields += [Field("pool_"+p.key, p.label, True) for p in POOLS]
+    fields += [Field("instant", "Instant answers", True),
+               Field("active_right", "Active question on right", False),
+               Field("show_active_mastery", "Show active mastery", False)]
+
+    def validate(values):
+        count = values["count"]
+        if not count.isdecimal() or int(count) < 1:
+            return "Question count must be positive"
+        if not any(values["pool_"+p.key] for p in POOLS):
+            return "Select at least one question pool"
         return None
-    mode = choose(screen, "Examination mode",
-                  [Item("adaptive", "Adaptive"), Item("conventional", "Conventional")])
-    if mode is None:
+
+    result = edit_form(screen, "New examination", fields, validate)
+    if result is None:
         return None
-    count = prompt(screen, "Number of questions", "10")
-    if count is None:
-        return None
-    if not count.isdecimal() or int(count) < 1:
-        raise ValueError("Question count must be positive")
-    pools = choose(screen, "Question pools", POOLS, multiple=True,
-                   selected=[i.key for i in POOLS])
-    if pools is None:
-        return None
-    if not pools:
-        raise ValueError("Select at least one question pool")
-    options = choose(screen, "Examination options",
-                     [Item("instant", "Instant answers"),
-                      Item("active_right", "Active question on right"),
-                      Item("show_active_mastery", "Show active mastery")],
-                     multiple=True, selected=["instant"])
-    if options is None:
-        return None
-    if choose(screen, "Start examination?", [Item("start", "Start"), Item("cancel", "Cancel")]) != "start":
-        return None
+    action, values = result
+    name, mode, count = (values[k] for k in ("name", "mode", "count"))
+    pools = tuple(p.key for p in POOLS if values["pool_"+p.key])
+    options = {k: values[k] for k in ("instant", "active_right", "show_active_mastery")}
     adaptive = mode == "adaptive"
     config = load_config() if adaptive else None
     questions = select_questions(path, int(count), pools,
                                  outstanding_percent=config.outstanding_percent if config else 0)
-    kwargs = {"name": name.strip() or None}
+    kwargs = {"name": name.strip() or None, "presentation_options": options}
     if adaptive:
         kwargs.update(adaptive=True, mastery_policy=config.policy,
                       wider=select_questions(path, None, pools, shuffle_questions=False,
                                              shuffle_answers=False))
     sid = create_session(path, questions, **kwargs)
-    return sid, dict(new_examination=True, **{key: True for key in options})
+    return None if action == "save" else (sid, dict(new_examination=True, **options))
 
 
 def select_action(screen, path):
     while True:
         action = choose(screen, "ham-lme | Examination Selector",
-                        [Item("new", "New examination"), Item("resume", "Resume examination"),
-                         Item("review", "Review examination"),
-                         Item("manage", "Manage examinations"), Item("quit", "Quit")])
+                        [Item("new", "New examination", "Create and start or save"),
+                         Item("resume", "Resume examination", "Continue unfinished examination"),
+                         Item("review", "Review examination", "Create from completed examination"),
+                         Item("manage", "Manage examinations", "Rename, archive, restore or delete"), Item("quit", "Quit")])
         if action in (None, "quit"):
             return None
         try:
@@ -107,7 +105,7 @@ def select_action(screen, path):
             if sid is None:
                 continue
             if action == "resume":
-                return int(sid), {"instant": True}
+                return int(sid), presentation_options(path, int(sid))
             mode = choose(screen, "Review population",
                           [Item("all", "Entire original population"),
                            Item("outstanding", "Outstanding questions only")])

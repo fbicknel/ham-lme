@@ -195,6 +195,9 @@ MIGRATIONS = (
     ALTER TABLE exam_session ADD COLUMN archived_at TEXT;
     CREATE UNIQUE INDEX session_name_key ON exam_session(name_key);
     """,
+    """
+    ALTER TABLE exam_session ADD COLUMN presentation_options TEXT;
+    """,
 )
 
 def connect(path):

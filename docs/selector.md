@@ -23,7 +23,7 @@ qualification-specific policy. No database migration is needed for 05a.
 
 ## 05b workflow
 
-Run `ham-lme` or `ham-lme menu` after initialization. New examination uses a sequence of prompts for name, mode, count, pools and options, then confirmation. Resume and review filter retained examinations by completion status; archived examinations are excluded. Review offers the entire population or outstanding questions. After an examination exits, the selector reopens. Management is deferred to 05c. Explicit CLI subcommands retain their defaults.
+Run `ham-lme` or `ham-lme menu` after initialization. New examination displays name, mode, count, pools and options together in one form. Tab/Shift-Tab or Up/Down moves focus; Enter advances to the next field. Space toggles checkboxes; Left/Right changes choices. Backspace edits text and Ctrl-U clears it. At the action row, Left/Right selects Start, Save or Cancel; Enter activates the selected action. Escape cancels. Start creates and enters an examination; Save creates it and returns to the menu; Cancel creates nothing. Invalid counts or empty pool selections keep the form open. Small terminals scroll to the focused field. Presentation options are retained for interactive Resume. Resume and review filter retained examinations by completion status; archived examinations are excluded. Review offers the entire population or outstanding questions. After an examination exits, the selector reopens. Management is available as described below. Explicit CLI subcommands retain their defaults.
 
 ## 05c management
 
