@@ -29,6 +29,11 @@ merely because an archive or signature names it. Confirm the full primary
 fingerprint independently with the publisher, for example through an already
 authenticated signed message or a known telephone number.
 
+Public certificates in this repository are provided for convenience. Neither
+the repository, its published fingerprints, nor a certificate bundled with a
+release is an independent trust anchor. Authenticate the primary fingerprint
+through an independent trusted channel or the authenticated transition below.
+
 Obtain the [current public certificate](https://github.com/fbicknel/ham-lme/blob/main/docs/signing/public-key-ed25519.asc)
 (or the [historical RSA certificate](https://github.com/fbicknel/ham-lme/blob/main/docs/signing/public-key-rsa.asc)).
 Save the appropriate certificate as SIGNING-KEY.asc, inspect its fingerprint,
@@ -38,6 +43,18 @@ and import it only after authenticating that fingerprint:
 gpg --show-keys --with-fingerprint SIGNING-KEY.asc
 gpg --import SIGNING-KEY.asc
 ```
+
+Alternatively, after independently authenticating the current fingerprint,
+retrieve the certificate from the public keyserver:
+
+```sh
+gpg --keyserver hkps://keys.openpgp.org --recv-keys BF3D477CBF25853AC9AB77FFE3776DA97E689D63
+gpg --fingerprint BF3D477CBF25853AC9AB77FFE3776DA97E689D63
+```
+
+Check the full fingerprint against your independently authenticated value.
+Keyserver publication and email verification are not proof of the publisher's
+identity. For historical releases, use the authenticated historical certificate.
 
 #### Transition from the previously trusted RSA identity
 
