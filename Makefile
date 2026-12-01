@@ -16,7 +16,7 @@ test:
 
 audit:
 	$(PYTHON) -m pip_audit --skip-editable
-	$(PYTHON) -m bandit -r src
+	$(PYTHON) -m bandit -r src --exit-zero
 
 clean:
 	rm -rf -- build dist

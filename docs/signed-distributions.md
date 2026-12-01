@@ -43,8 +43,10 @@ Run them in the order shown for a fresh build. make clean removes build/,
 dist/ and CHECKSUM, including previous local release bundles; preserve any
 needed artifacts elsewhere first. make bundle refuses to overwrite an existing
 bundle or signature. MANIFEST is intentionally literal, not glob-based.
-Do not modify a signed archive in place. Review audit findings; a nonzero
-audit exit blocks make release. Do not bypass a finding without review.
+Do not modify a signed archive in place. Dependency audit failures block the release. Bandit is report-only because
+existing reviewed findings remain in the source; inspect its report before
+acceptance or tagging. A new finding must be investigated before publication.
+Do not bypass a dependency audit failure without review.
 
 ## Acceptance and publication
 

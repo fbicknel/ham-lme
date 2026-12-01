@@ -92,3 +92,29 @@ def test_signed_distribution(signed, change):
     result = run("bash", str(ROOT / "vfychksum"), "-k", fingerprint,
                  cwd=path, env=env)
     assert (result.returncode == 0) == (change == "none"), result.stdout + result.stderr
+
+
+def test_local_release_bundle(signed):
+    path, env, fingerprint = signed
+    env["SIGNING_KEY"] = fingerprint
+    for name in ("pyproject.toml", "MANIFEST", "README.md", "install.sh",
+                 "vfychksum", "mkchksum", "docs/verification.md",
+                 "scripts/release_local.py"):
+        target = path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / name, target)
+    import sys
+    import tomllib
+    version = tomllib.loads((path / "pyproject.toml").read_text())["project"]["version"]
+    (path / "dist").mkdir()
+    for name in (f"ham_lme-{version}-py3-none-any.whl", f"ham_lme-{version}.tar.gz"):
+        (path / "dist" / name).write_bytes(b"test artifact")
+    for action in ("checksum", "bundle"):
+        result = run(sys.executable, "scripts/release_local.py", action, cwd=path, env=env)
+        assert result.returncode == 0, result.stdout + result.stderr
+    bundle = path / "dist" / f"ham-lme-{version}-distribution.tar.gz"
+    assert bundle.is_file()
+    assert Path(str(bundle) + ".asc").is_file()
+    result = run(sys.executable, "scripts/release_local.py", "bundle", cwd=path, env=env)
+    assert result.returncode != 0
+    assert "already exists" in result.stderr
