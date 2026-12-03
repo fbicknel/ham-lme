@@ -1,6 +1,6 @@
 # Installer
 
-The POSIX shell installer downloads the latest stable GitHub release wheel, checks its SHA-256 digest against the release checksum manifest, and installs with pipx as the current user. It requires curl, pipx, sha256sum and Python 3.13 or newer. Set PYTHON to select a different interpreter. Missing prerequisites are reported rather than installed automatically. No sudo is used.
+The POSIX shell installer requires curl and standard Linux shell utilities. For new installations it uses uv, installing uv from its official HTTPS installer if absent, and acquires managed Python 3.13 automatically. Existing ham-lme pipx environments are upgraded with pipx. Set PYTHON to select an explicit interpreter. No sudo is used. The interpreter must support Tkinter and curses; the installer checks imports before installing the application. The uv bootstrap and dependencies rely on their upstream HTTPS distribution channels, not the ham-lme signing key.
 
 Once a stable release with packaged assets is published, run:
 
@@ -16,7 +16,7 @@ The current release must contain the wheel and SHA256SUMS assets. The installer 
 
 Interactive examinations require Tkinter, Pillow and a graphical desktop.
 Pillow is installed automatically. Install Tk support for the actual Python
-interpreter used by pipx (custom Python builds may need to be rebuilt with
+interpreter used by uv or pipx (custom Python builds may need to be rebuilt with
 Tcl/Tk development libraries). Administrative commands remain headless.
 
 After installation, check the viewer using the installed environment's Python,
@@ -43,3 +43,7 @@ For an installation from a local checkout, update the checkout and reinstall fro
 
 For a tag-pinned installation, install the desired newer tag explicitly with `pipx install --force --python python3.13 'git+https://github.com/fbicknel/ham-lme.git@NEW_TAG'`, replacing `NEW_TAG` with the release tag.
 
+
+## Uninstallation
+
+Use `uv tool uninstall ham-lme` for uv installations or `pipx uninstall ham-lme` for pipx installations. Learner data and configuration remain on disk. uv and its managed Python are shared tools and are not removed automatically.

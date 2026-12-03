@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phase I is complete: v1.0.0 is published and acceptance-tested. Phase IIa implementation and functional acceptance are complete; v1.1.0 release preparation is underway. Later phases are planned scope, not release commitments.
+Phase I is complete: v1.0.0 is published and acceptance-tested. Phase IIa implementation and functional acceptance are complete; v1.1.0 is published. Later phases are planned scope, not release commitments.
 
 ## Scope control
 
@@ -76,6 +76,11 @@ Use a common selector for pools, saved profiles and existing sessions, including
 7. CLI output and question history.
 
 ## Phase IIb: Learning and mastery enhancements
+
+### Examination reporting and visual history
+
+Report conventional accuracy and adaptive initial population, total answered presentations, additional presentations, mastery efficiency (initial population / answered presentations for fully mastered examinations), entry versus new mastery, deferrals and timing. Avoid efficiency scores for incomplete examinations. Preserve History as global retained correctness for the exact question revision. Show chronological correctness using `|` for correct and `.` for incorrect, up to the most recent 20 responses subject to pane width, with `__` marking omitted earlier history. Numerical counts remain lifetime totals. Explain cycle failures, resets, levels and spacing in Help; retain Cycle and Reinforcing terminology and use Deferred instead of Cycle exhausted.
+
 
 ### II-03: Mastery retention and decay
 
