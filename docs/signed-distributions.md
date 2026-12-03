@@ -56,6 +56,11 @@ The Makefile does not perform this interactive acceptance or create a tag.
 
 After acceptance, sign and push the release tag at the tested commit.
 The release workflow creates a draft with independently built artifacts and
-unsigned SHA256SUMS. Upload the locally signed bundle and detached signature
-as additional assets, link to the recipient guide and publish the draft.
+unsigned SHA256SUMS. Wait for CI to finish, authenticate GitHub CLI (`gh auth login`), then run
+`make publish`. This requires an existing stable draft and a clean checkout
+at the signed, pushed tag. It uploads only missing signed assets, downloads
+and compares them, verifies the signature and replaces the draft description
+with the version-specific release notes and verification link. It refuses
+published releases and mismatched existing assets. Review the draft and
+publish manually; do not publish concurrently with this command.
 Do not imply that the signed manifest covers independently built CI artifacts.
