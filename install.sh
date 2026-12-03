@@ -3,21 +3,56 @@
 set -eu
 repo=fbicknel/ham-lme
 app=ham-lme
-python=${PYTHON:-python3}
+python=${PYTHON:-}
+backend=uv
 setup=yes
 case "${1:-}" in
     --no-setup) setup=no; shift ;;
 esac
 [ "$#" -eq 0 ] || { echo "Usage: install.sh [--no-setup]" >&2; exit 2; }
 [ "$(id -u)" -ne 0 ] || { echo "Run as a regular user, not root." >&2; exit 1; }
-for cmd in curl pipx sha256sum "$python"; do
+for cmd in curl; do
     command -v "$cmd" >/dev/null 2>&1 || { echo "Missing prerequisite: $cmd" >&2; exit 1; }
 done
-"$python" -c 'import sys; assert sys.version_info >= (3,13), "Python 3.13 or newer required"'
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# Prefer an existing pipx installation of this application, not merely pipx
+# being installed. Refuse ambiguous ownership instead of replacing a tool.
+if command -v pipx >/dev/null 2>&1; then
+    pipx_home=$(pipx environment --value PIPX_HOME)
+    if [ -d "$pipx_home/venvs/$app" ]; then
+        backend=pipx
+        if [ -z "$python" ]; then
+            python="$pipx_home/venvs/$app/bin/python"
+        fi
+    fi
+fi
+if [ "$backend" = uv ]; then
+    if ! command -v uv >/dev/null 2>&1; then
+        if [ -x "${XDG_BIN_HOME:-$HOME/.local/bin}/uv" ]; then
+            PATH="${XDG_BIN_HOME:-$HOME/.local/bin}:$PATH"
+            export PATH
+        else
+            echo "Installing uv for the current user..."
+            curl --proto '=https' --proto-redir '=https' -fsSL https://astral.sh/uv/install.sh -o "$tmp/uv-install.sh"
+            UV_INSTALL_DIR="${XDG_BIN_HOME:-$HOME/.local/bin}" UV_NO_MODIFY_PATH=1 sh "$tmp/uv-install.sh"
+            PATH="${XDG_BIN_HOME:-$HOME/.local/bin}:$PATH"
+            export PATH
+        fi
+    fi
+    if [ -z "$python" ]; then
+        echo "Acquiring Python 3.13..."
+        uv python install 3.13
+        python=$(uv python find --managed-python 3.13)
+    fi
+fi
+"$python" -c 'import sys; assert sys.version_info >= (3,13), "Python 3.13 or newer required"'
+"$python" -c 'import tkinter, curses' || {
+    echo "Python lacks Tkinter or curses. Install a compatible interpreter and rerun with PYTHON=/path/to/python." >&2
+    exit 1
+}
 curl --proto '=https' --proto-redir '=https' -fsSL "https://api.github.com/repos/$repo/releases/latest" -o "$tmp/release.json"
 "$python" - "$tmp/release.json" "$repo" > "$tmp/assets" <<'PY'
 import json, sys, re
@@ -52,9 +87,19 @@ if len(matches) != 1 or hashlib.sha256((root / name).read_bytes()).hexdigest() !
     raise SystemExit("Wheel checksum verification failed")
 print("Wheel checksum verified.")
 PY
-pipx install --force --python "$python" "$tmp/$wheel"
-pipx ensurepath
-bin_dir=$(pipx environment --value PIPX_BIN_DIR)
+if [ "$backend" = pipx ]; then
+    # Do not pass the environment's own interpreter to a force reinstall.
+    if [ -z "${PYTHON:-}" ]; then
+        python=$("$python" -c 'import sys; print(sys._base_executable)')
+    fi
+    pipx install --force --python "$python" "$tmp/$wheel"
+    pipx ensurepath
+    bin_dir=$(pipx environment --value PIPX_BIN_DIR)
+else
+    uv tool install --force --python "$python" "$tmp/$wheel"
+    uv tool update-shell
+    bin_dir=$(uv tool dir --bin)
+fi
 if [ "$setup" = yes ]; then
     if [ -r /dev/tty ] && ( : </dev/tty ) 2>/dev/null; then
         "$bin_dir/$app" setup </dev/tty
