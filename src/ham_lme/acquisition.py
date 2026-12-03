@@ -7,7 +7,12 @@ import json
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
+import errno
+import ssl
+import sys
+import time
+from http.client import IncompleteRead, RemoteDisconnected
 from urllib.parse import urljoin, urlsplit, unquote, quote, urlunsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
@@ -102,7 +107,34 @@ def atomic_write(path, data):
             temp.unlink(missing_ok=True)
 
 
+def transient(exc):
+    if isinstance(exc, HTTPError):
+        return exc.code in {408, 429, 500, 502, 503, 504}
+    reason = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(reason, ssl.SSLError):
+        return False
+    return isinstance(reason, (TimeoutError, ConnectionError, IncompleteRead,
+                               RemoteDisconnected)) or (
+        isinstance(reason, OSError) and reason.errno in {
+            errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ECONNRESET,
+            errno.ECONNREFUSED, errno.ETIMEDOUT, errno.EPIPE})
+
+
 def acquire(url, cache, *, force=False, opener=urlopen):
+    """Retry transient transport failures only; never retry invalid content."""
+    for attempt in range(1, 4):
+        try:
+            return _acquire_once(url, cache, force=force, opener=opener)
+        except (OSError, IncompleteRead, RemoteDisconnected) as exc:
+            if attempt == 3 or not transient(exc):
+                raise
+            delay = 2 ** (attempt - 1)
+            print(f"Download attempt {attempt}/3 failed: {exc}; retrying in {delay}s",
+                  file=sys.stderr, flush=True)
+            time.sleep(delay)
+
+
+def _acquire_once(url, cache, *, force=False, opener=urlopen):
     """Fetch a source; retain original bytes and per-URL HTTP provenance."""
     url = normalize_url(url)
     cache = Path(cache)

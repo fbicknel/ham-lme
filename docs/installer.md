@@ -47,3 +47,5 @@ For a tag-pinned installation, install the desired newer tag explicitly with `pi
 ## Uninstallation
 
 Use `uv tool uninstall ham-lme` for uv installations or `pipx uninstall ham-lme` for pipx installations. Learner data and configuration remain on disk. uv and its managed Python are shared tools and are not removed automatically.
+
+Pool acquisition reports discovery, download, validation and staging on stderr. Transient connection failures and selected temporary HTTP errors receive at most three attempts per request, with one- and two-second delays. Each request retains the existing 60-second socket timeout; this is not a total download deadline. Invalid content, certificate failures and permanent HTTP errors are not retried. Rerun setup after resolving a persistent network problem.
