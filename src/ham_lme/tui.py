@@ -5,6 +5,7 @@ import re
 import random
 import textwrap
 import time
+from .config import load_config
 from .figure_viewer import FigureManager
 from .desktop_viewer import DesktopViewer
 from .export import export_session
@@ -137,7 +138,7 @@ def help_lines():
             key("Enter", "Submit (unless instant mode)"),
             key("Backspace", "Edit answer"), key("Esc", "Clear entry"), "",
             "CONFIDENCE", CREG, "",
-            "DISPLAY AND NAVIGATION", key("Space", "Pause; Esc resumes"),
+            "DISPLAY AND NAVIGATION", key("Space", "Pause; Space or Esc resumes"),
             key("m", "Toggle active mastery (adaptive exams)"),
             key("Up/Down", "Scroll active question"),
             key("PgUp/PgDn", "Scroll evaluation or Help"),
@@ -165,7 +166,7 @@ def pause_screen(screen):
         while True:
             now = time.monotonic()
             h, w = screen.getmaxyx()
-            lines = ["ham-lme", "Press Esc to resume"]
+            lines = ["ham-lme", "Space or Esc to resume"]
             width = max(0, w-1)
             if now >= deadline or dimensions != (h,w):
                 choices = (max(0,h-2), max(0,width-max(map(len,lines))))
@@ -184,7 +185,7 @@ def pause_screen(screen):
                     if y+i < h and width > x:
                         screen.addnstr(y+i,x,line,width-x)
                 screen.refresh()
-            if screen.getch() == 27:
+            if screen.getch() in (27, ord(" ")):
                 return time.monotonic() - began
     finally:
         screen.timeout(-1)
@@ -203,7 +204,7 @@ def run(path, sid, *, instant=False, active_right=False, show_active_mastery=Fal
     with DesktopViewer() as backend:
         backend.check_available()
         with FigureManager(backend) as figures:
-            result = curses.wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery)
+            result = curses.wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery,load_config().idle_timeout_seconds)
     if result == 'discarded':
         if new_examination:
             discard_session(path, sid)
@@ -232,7 +233,7 @@ def evaluation_border(screen, x, width, height, attr):
         screen.addstr(y,right,vertical,attr)
 
 
-def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False):
+def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False,idle_timeout_seconds=0):
     screen.keypad(True)
     command = None
     confirm = False
@@ -258,6 +259,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
     help_offset = 0
     help_flash_until = None
     started = time.monotonic()
+    last_activity = started
+    timing_quality = "measured"
     current = next_question(path,sid)
     export_message = None
     while True:
@@ -369,31 +372,31 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             screen.addnstr(h-1,0,f"Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Ctrl-F: close figures | Q: quit",w-1)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
-        if help_flash_until is not None:
-            remaining = help_flash_until - time.monotonic()
-            if remaining <= 0:
-                help_flash_until = None
-                continue
-            screen.timeout(max(1,int(remaining*1000)))
+        now = time.monotonic()
+        idle_deadline = last_activity + idle_timeout_seconds if current and idle_timeout_seconds and help_started is None and not confirm and command is None and not z_pending else None
+        deadlines = [d for d in (help_flash_until, warning_until, idle_deadline) if d is not None]
+        if deadlines:
+            screen.timeout(max(1, int((min(deadlines) - now) * 1000)))
             try:
                 key = screen.getch()
             finally:
                 screen.timeout(-1)
-        elif warning_until is not None:
-            remaining = warning_until - time.monotonic()
-            if remaining <= 0:
-                warning, warning_until = "", None
-                continue
-            screen.timeout(max(1, int(remaining*1000)))
-            try:
-                key = screen.getch()
-            finally:
-                screen.timeout(-1)
-            if key == -1:
-                warning, warning_until = "", None
-                continue
         else:
             key = screen.getch()
+        now = time.monotonic()
+        if idle_deadline is not None and now >= idle_deadline:
+            timing_quality = "interrupted"
+            started += pause_screen(screen)
+            last_activity = time.monotonic()
+            continue
+        if warning_until is not None and now >= warning_until:
+            warning, warning_until = "", None
+        if help_flash_until is not None and now >= help_flash_until:
+            help_flash_until = None
+        if key == -1:
+            continue
+        if key != curses.KEY_RESIZE:
+            last_activity = now
         if help_started is not None:
             if key == 27:
                 started += time.monotonic() - help_started
@@ -451,6 +454,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             continue
         if key == ord(" ") and current:
             started += pause_screen(screen)
+            last_activity = time.monotonic()
             continue
         if key == ord("m"):
             if current and report is not None:
@@ -514,7 +518,10 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 continue
         if current and (key in (10,13,curses.KEY_ENTER) or (instant and instant_complete(entry))):
             try:
-                submit(path,sid,current[0],entry,time.monotonic()-started)
+                if timing_quality == "measured":
+                    submit(path,sid,current[0],entry,time.monotonic()-started)
+                else:
+                    submit(path,sid,current[0],entry,time.monotonic()-started,timing_quality=timing_quality)
             except ValueError as exc:
                 error = str(exc)
             else:
@@ -523,3 +530,5 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 warning, warning_until = "", None
                 offsets = [0,0]
                 started = time.monotonic()
+                last_activity = started
+                timing_quality = "measured"

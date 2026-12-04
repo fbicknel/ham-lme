@@ -16,7 +16,7 @@ def export_session(path,sid,destination=None):
         if session is None:
             raise ValueError("Unknown session")
         rows = db.execute("""SELECT q.position,q.snapshot,p.synthetic,a.displayed_choice,
-            a.original_choice,a.confidence,a.correct,a.elapsed_seconds,a.answered_at,
+            a.original_choice,a.confidence,a.correct,a.elapsed_seconds,a.timing_quality,a.answered_at,
             m.prior_status,m.prior_level,m.status AS mastery_status,m.level AS mastery_level,
             m.failed_cycles,m.due
             FROM exam_question q JOIN question original ON original.id=q.question_id
@@ -37,7 +37,7 @@ def export_session(path,sid,destination=None):
                                for d,c in zip("ABCD",item["choices"])]
             item["attempt"] = None if row["answered_at"] is None else {
                 k: bool(row[k]) if k=="correct" else row[k]
-                for k in ("displayed_choice","original_choice","confidence","correct","elapsed_seconds","answered_at")}
+                for k in ("displayed_choice","original_choice","confidence","correct","elapsed_seconds","answered_at","timing_quality")}
             item["mastery_transition"] = None if row["mastery_status"] is None else {
                 "prior_status": row["prior_status"], "prior_level": row["prior_level"],
                 "status": row["mastery_status"], "level": row["mastery_level"],

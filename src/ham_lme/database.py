@@ -198,6 +198,10 @@ MIGRATIONS = (
     """
     ALTER TABLE exam_session ADD COLUMN presentation_options TEXT;
     """,
+    """
+    ALTER TABLE attempt ADD COLUMN timing_quality TEXT NOT NULL DEFAULT 'unknown'
+        CHECK(timing_quality IN ('unknown','measured','interrupted'));
+    """,
 )
 
 def connect(path):

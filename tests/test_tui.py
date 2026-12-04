@@ -124,7 +124,7 @@ def test_pause_screen_ignores_keys_and_restores_timeout(monkeypatch):
     assert screen.timeouts == [100,-1]
     assert len(screen.frames) == 2
     assert screen.frames[0] != screen.frames[1]
-    assert all([line for y,x,line in frame] == ["ham-lme","Press Esc to resume"] for frame in screen.frames)
+    assert all([line for y,x,line in frame] == ["ham-lme","Space or Esc to resume"] for frame in screen.frames)
 
 
 def test_mastery_toggle_preserves_entry_and_initial_preference(monkeypatch):

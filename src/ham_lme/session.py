@@ -92,7 +92,9 @@ def next_question(path, sid):
         row = _next(db, sid)
         return (row["position"], _decode(row["snapshot"])) if row else None
 
-def submit(path, sid, position, value, elapsed_seconds):
+def submit(path, sid, position, value, elapsed_seconds, *, timing_quality="measured"):
+    if timing_quality not in ("unknown", "measured", "interrupted"):
+        raise ValueError("Invalid timing quality")
     if not math.isfinite(elapsed_seconds) or elapsed_seconds < 0:
         raise ValueError("Invalid elapsed time")
     with closing(connect(path)) as db, db:
@@ -105,10 +107,10 @@ def submit(path, sid, position, value, elapsed_seconds):
         policy = mastery_store.session_policy(db, sid)
         prior = mastery_store.current_state(db, sid, row["question_id"]) if policy else None
         db.execute("""INSERT INTO attempt
-            (session_id,position,displayed_choice,original_choice,confidence,correct,elapsed_seconds)
-            VALUES (?,?,?,?,?,?,?)""",
+            (session_id,position,displayed_choice,original_choice,confidence,correct,elapsed_seconds,timing_quality)
+            VALUES (?,?,?,?,?,?,?,?)""",
             (sid, position, result.displayed_choice, result.original_choice,
-             result.confidence, int(result.correct), elapsed_seconds))
+             result.confidence, int(result.correct), elapsed_seconds, timing_quality))
         mastery_store.record(db, sid, position, row['question_id'], result, policy, prior)
         if _next(db, sid) is None and not scheduler.schedule(db, sid):
             db.execute("UPDATE exam_session SET completed_at=CURRENT_TIMESTAMP WHERE id=?", (sid,))
