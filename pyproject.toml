@@ -29,4 +29,4 @@ where = ["src"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-ham_lme = ["config.example.yaml"]
+ham_lme = ["config.example.yaml", "uninstall.sh"]
