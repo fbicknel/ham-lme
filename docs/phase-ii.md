@@ -86,6 +86,18 @@ Report conventional accuracy and adaptive initial population, total answered pre
 
 Space or Esc resumes a paused examination. Configure `timing.idle_timeout_seconds` (default 120, zero disables). Automatic pause excludes paused time and marks the attempt interrupted; historical timings remain unknown. Diagnostic exports include timing quality. Timing does not affect mastery yet. System suspension and other interruption detection remain future work.
 
+### IIb-01b: Retention evidence
+
+Read retained attempts by exact question revision in insertion order using
+`retention.history`. Existing UTC answer timestamps, correctness, confidence,
+latency, timing quality and adaptive transition outcomes are sufficient for
+this foundation. Conventional attempts have no adaptive transition; a
+qualifying answer is not necessarily a mastery confirmation. No redundant
+timestamp projection or migration is introduced. Deletion and rollback
+automatically remove discarded evidence from subsequent reads. Adaptive
+transition outcomes reflect reconciled history, not immutable original events.
+The retention anchor and decay policy remain separate decisions.
+
 ### II-03: Mastery retention and decay
 
 Mastery is not permanent. Preserve the distinction between mastery acquisition and retention. Record sufficient per-learner, per-question timestamps and history to determine when reinforcement is due; verify the existing schema before adding fields.
