@@ -10,8 +10,27 @@ from .desktop_viewer import DesktopViewer
 from .export import export_session
 from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback, question_history
 
+def choice_labels(q):
+    return "ABCD"[:len(q.choices)]
+
+
+def answer_character(entry, char, labels):
+    """Accept only a valid next character; leave the entry intact on error."""
+    if not entry:
+        if char.upper() in labels:
+            return char.upper(), ""
+        return entry, "Invalid choice. Enter " + ", ".join(labels) + "."
+    if len(entry) == 1 and char == "-":
+        return entry + char, ""
+    if (len(entry) == 1 or (len(entry) == 2 and entry.endswith("-"))) and char.upper() in "CREG":
+        return entry + char.upper(), ""
+    if instant_complete(entry):
+        return entry, "Answer complete. Press Enter or edit."
+    return entry, "Invalid confidence. Enter C, R, E or G."
+
+
 def question_lines(q):
-    return [q.wording, ""] + [line for letter,choice in zip("ABCD",q.choices) for line in (f"{letter}. {choice[1]}", "")] + (
+    return [q.wording, ""] + [line for letter,choice in zip(choice_labels(q),q.choices) for line in (f"{letter}. {choice[1]}", "")] + (
         ["", f"Figure: {q.figure} (F2: view active; F3: review)"] if q.figure else [])
 
 def evaluation_lines(a):
@@ -232,6 +251,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             pass
     entry = ""
     error = ""
+    warning = ""
+    warning_until = None
     offsets = [0,0]
     help_started = None
     help_offset = 0
@@ -292,7 +313,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         ax,aw = (mid+3,w-mid-5) if active_right else (2,mid-4)
         rx,rw = (2,mid-4) if active_right else (mid+3,w-mid-5)
         legend = wrap_lines([CREG], aw) if current else []
-        capacity = h-5-len(legend)
+        capacity = h-6-len(legend)
         border_attr = (good if attempts[-1].correct else bad) if attempts else curses.A_NORMAL
         evaluation_border(screen,rx,rw,h,curses.A_NORMAL if help_started is not None else border_attr)
         for i,(lines,x,width) in enumerate(((left,rx+1,rw-2),(right,ax,aw))):
@@ -325,17 +346,19 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 visible = min(capacity,len(wrapped)-offsets[i])
                 if len(wrapped)>capacity:
                     screen.addnstr(capacity,x,f"Lines {offsets[i]+1}-{offsets[i]+visible}/{len(wrapped)}",width)
-        py = h-2-len(legend) if error or len(wrapped)>capacity else min(h-2-len(legend),visible+1)
+        py = h-3-len(legend) if error or warning or len(wrapped)>capacity else min(h-3-len(legend),visible+1)
         if error:
-            screen.addnstr(h-3-len(legend),ax,error,aw)
+            screen.addnstr(py-1,ax,error,aw)
         prompt = (("Answer: " if instant else "Answer (e.g. CC): ")+entry) if current else "Q: exit"
         if command is not None:
             prompt = ":"+command
         if confirm:
             prompt = "Quit: Y=retain session, D=discard session, Esc=cancel"
         screen.addnstr(py,ax,prompt,aw)
+        if warning:
+            screen.addnstr(py+1,ax,warning,aw,bad)
         for i,line in enumerate(legend):
-            screen.addnstr(py+1+i,ax,line,aw,curses.A_DIM)
+            screen.addnstr(py+2+i,ax,line,aw,curses.A_DIM)
         if help_started is not None:
             hint = "Help: PgUp/PgDn scroll | Esc close"
             screen.addnstr(h-1,0,hint,w-1)
@@ -356,6 +379,19 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 key = screen.getch()
             finally:
                 screen.timeout(-1)
+        elif warning_until is not None:
+            remaining = warning_until - time.monotonic()
+            if remaining <= 0:
+                warning, warning_until = "", None
+                continue
+            screen.timeout(max(1, int(remaining*1000)))
+            try:
+                key = screen.getch()
+            finally:
+                screen.timeout(-1)
+            if key == -1:
+                warning, warning_until = "", None
+                continue
         else:
             key = screen.getch()
         if help_started is not None:
@@ -439,6 +475,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             continue
         if key == 27:
             entry,error = "",""
+            warning, warning_until = "", None
             continue
         if key == 6:
             if directory is not None:
@@ -468,9 +505,13 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         elif key in (curses.KEY_BACKSPACE,127,8):
             entry = entry[:-1]
             error = ""
-        elif current and 32 <= key <= 126 and len(entry)<12:
-            entry += chr(key)
+            warning, warning_until = "", None
+        elif current and 32 <= key <= 126:
+            entry, warning = answer_character(entry, chr(key), choice_labels(current[1]))
+            warning_until = time.monotonic() + 3 if warning else None
             error = ""
+            if warning:
+                continue
         if current and (key in (10,13,curses.KEY_ENTER) or (instant and instant_complete(entry))):
             try:
                 submit(path,sid,current[0],entry,time.monotonic()-started)
@@ -479,5 +520,6 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             else:
                 current = next_question(path,sid)
                 entry,error = "",""
+                warning, warning_until = "", None
                 offsets = [0,0]
                 started = time.monotonic()
