@@ -9,6 +9,7 @@ from .database import migrate, connect, MIGRATIONS
 from contextlib import closing
 from .synthetic import seed
 from .engine import select_questions
+from datetime import datetime, timezone
 from .session import create_session, latest_unfinished, list_sessions, review_session, resolve_session, rename_session, archive_session, discard_session, session_status
 from .tui import run
 from .plan import load_plan
@@ -147,7 +148,8 @@ def main(argv=None):
                     shuffle_questions=plan.randomize_questions if plan else True,
                     shuffle_answers=plan.randomize_answers if plan else True,
                     include=plan.include if plan else (), quotas=plan.quotas if plan else None,
-                    outstanding_percent=config.outstanding_percent if config else 0)
+                    outstanding_percent=config.outstanding_percent if config else 0,
+                    retention_at=datetime.now(timezone.utc) if adaptive else None)
                 if adaptive:
                     policy = policy or config.policy
                     if args.until_mastered:
