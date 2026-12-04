@@ -84,5 +84,5 @@ def test_upgrade_v3(tmp_path, monkeypatch):
         assert [tuple(r) for r in db.execute("SELECT * FROM question_mastery ORDER BY question_id")] == [
             (ids[0], "mastered", 4), (ids[1], "reinforcing", 0), (ids[2], "reinforcing", 0)]
         db.execute("INSERT INTO exam_question VALUES (1,3,?,?)", (ids[0], "{}"))
-        db.execute("INSERT INTO attempt VALUES (1,3,'A','A','C',1,1,'2026-01-02')")
+        db.execute("INSERT INTO attempt(session_id,position,displayed_choice,original_choice,confidence,correct,elapsed_seconds,answered_at) VALUES (1,3,'A','A','C',1,1,'2026-01-02')")
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
