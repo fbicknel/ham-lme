@@ -44,6 +44,8 @@ def main(argv=None):
             command.add_argument("--yes", action="store_true", required=True)
     pool_cli.configure(commands.add_parser("pool"))
     commands.add_parser("seed-demo")
+    retention = commands.add_parser("retention", help="Show retained review deadlines")
+    retention.add_argument("--due", action="store_true", help="Show only due reviews")
     exam = commands.add_parser("exam")
     exam.add_argument("--name")
     exam.add_argument("--questions",type=int,default=10)
@@ -136,6 +138,28 @@ def main(argv=None):
                 return
             if args.command == "export":
                 print(export_session(args.db,resolve_session(args.db,args.session),args.output))
+                return
+            if args.command == "retention":
+                from .retention import history
+                from .retention_state import reconstruct
+                policy = load_config().retention
+                at = datetime.now(timezone.utc)
+                with closing(connect(args.db)) as db:
+                    rows = db.execute("""SELECT DISTINCT q.id, q.official_id
+                        FROM question q JOIN exam_question e ON e.question_id=q.id
+                        JOIN mastery_event m ON m.session_id=e.session_id AND m.position=e.position
+                        WHERE m.status='mastered'""").fetchall()
+                    states = [(r, reconstruct(history(db, r["id"]), policy)) for r in rows]
+                print("Question  Revision ID  Interval (days)  Retention  Due (UTC)  Status")
+                for row, state in sorted(
+                        ((r, s) for r, s in states if s is not None),
+                        key=lambda pair: pair[1].due_at):
+                    due = state.due(at)
+                    if args.due and not due:
+                        continue
+                    print(f"{row['official_id']}  {row['id']}  {state.interval_days:.2f}  "
+                          f"{state.estimated_retention(at, policy):.1%}  "
+                          f"{state.due_at.isoformat()}  {'due' if due else 'scheduled'}")
                 return
             if args.command == "exam":
                 plan = load_plan(args.plan) if args.plan else None
