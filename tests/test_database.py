@@ -79,10 +79,10 @@ def test_upgrade_v3(tmp_path, monkeypatch):
     assert migrate(path) == list(range(4,len(MIGRATIONS)+1))
     assert migrate(path) == []
     with closing(connect(path)) as db, db:
-        assert [tuple(r) for r in db.execute("SELECT * FROM attempt ORDER BY session_id,position")] == before
+        assert [tuple(r) for r in db.execute("SELECT * FROM attempt ORDER BY session_id,position")] == [(*row, "unknown") for row in before]
         assert [tuple(r) for r in db.execute("SELECT * FROM exam_question ORDER BY session_id,position")] == snapshots
         assert [tuple(r) for r in db.execute("SELECT * FROM question_mastery ORDER BY question_id")] == [
             (ids[0], "mastered", 4), (ids[1], "reinforcing", 0), (ids[2], "reinforcing", 0)]
         db.execute("INSERT INTO exam_question VALUES (1,3,?,?)", (ids[0], "{}"))
-        db.execute("INSERT INTO attempt VALUES (1,3,'A','A','C',1,1,'2026-01-02')")
+        db.execute("INSERT INTO attempt(session_id,position,displayed_choice,original_choice,confidence,correct,elapsed_seconds,answered_at) VALUES (1,3,'A','A','C',1,1,'2026-01-02')")
         assert not db.execute("PRAGMA foreign_key_check").fetchall()

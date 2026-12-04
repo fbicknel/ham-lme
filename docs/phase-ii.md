@@ -82,6 +82,10 @@ Use a common selector for pools, saved profiles and existing sessions, including
 Report conventional accuracy and adaptive initial population, total answered presentations, additional presentations, mastery efficiency (initial population / answered presentations for fully mastered examinations), entry versus new mastery, deferrals and timing. Avoid efficiency scores for incomplete examinations. Preserve History as global retained correctness for the exact question revision. Show chronological correctness using `|` for correct and `.` for incorrect, up to the most recent 20 responses subject to pane width, with `__` marking omitted earlier history. Numerical counts remain lifetime totals. Explain cycle failures, resets, levels and spacing in Help; retain Cycle and Reinforcing terminology and use Deferred instead of Cycle exhausted.
 
 
+### IIb-01a: Timing integrity
+
+Space or Esc resumes a paused examination. Configure `timing.idle_timeout_seconds` (default 120, zero disables). Automatic pause excludes paused time and marks the attempt interrupted; historical timings remain unknown. Diagnostic exports include timing quality. Timing does not affect mastery yet. System suspension and other interruption detection remain future work.
+
 ### II-03: Mastery retention and decay
 
 Mastery is not permanent. Preserve the distinction between mastery acquisition and retention. Record sufficient per-learner, per-question timestamps and history to determine when reinforcement is due; verify the existing schema before adding fields.
@@ -130,6 +134,10 @@ support does not imply certification on other platforms.
 ### II-01: Generalized examination support
 
 Expand beyond amateur radio to other examination and practice pools (e.g., CISSP). YAML configuration should identify question sources and appropriate import adapters. Source-specific parsing may be necessary; avoid assuming a universal format. Distinguish official examination pools from third-party practice questions and respect source licensing and access restrictions.
+
+### Input namespaces
+
+Question-defined answer labels may collide with printable commands (m, h, q). Separate answer input from command dispatch, preserve shortcuts only when unambiguous, and support numeric and free-text responses. Exact key assignments remain open.
 
 ### Generalized editor and adapters
 
