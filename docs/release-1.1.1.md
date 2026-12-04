@@ -4,6 +4,7 @@ Maintenance release: installation and distribution improvements.
 
 - The online installer bootstraps uv and managed Python 3.13 for new installations.
 - Existing ham-lme pipx installations retain their installation backend.
+- The installed application includes ham-lme-uninstall, with optional confirmed data removal.
 - The installer checks Tkinter and curses before installing the application.
 - Official pool acquisition reports discovery, download, validation and staging.
 - Transient network failures receive up to three attempts per request.

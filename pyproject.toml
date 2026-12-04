@@ -13,6 +13,7 @@ dependencies = ["PyYAML>=6", "defusedxml>=0.7.1", "Pillow>=11"]
 
 [project.scripts]
 ham-lme = "ham_lme.cli:main"
+ham-lme-uninstall = "ham_lme.uninstall:main"
 
 [project.optional-dependencies]
 dev = [
@@ -29,4 +30,4 @@ where = ["src"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-ham_lme = ["config.example.yaml"]
+ham_lme = ["config.example.yaml", "uninstall.sh"]
