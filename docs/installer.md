@@ -12,6 +12,18 @@ Alternatively download and inspect the script before executing it. Use `sh insta
 
 The current release must contain the wheel and SHA256SUMS assets. The installer fails before installation if these are absent.
 
+## System prerequisites and PATH
+
+On Ubuntu 24.04 Desktop, curl may be absent. Install it first with
+`sudo apt install curl`. On other distributions use the native package
+manager if curl is missing. This is a system prerequisite, not a privileged
+ham-lme installation.
+
+The installer prints the actual executable directory and a POSIX shell PATH
+command. A child installer cannot update its parent shell. Open a new login
+session or run the printed command; the usual directory is `$HOME/.local/bin`.
+Then check `ham-lme --version`.
+
 ## Graphical prerequisites
 
 Interactive examinations require Tkinter, Pillow and a graphical desktop.
