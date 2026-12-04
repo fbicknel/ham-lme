@@ -24,6 +24,8 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("menu", help="Interactive examination selector")
     commands.add_parser("init")
+    uninstall = commands.add_parser("uninstall", help="Remove the installed application")
+    uninstall.add_argument("--realclean", action="store_true", help="Also permanently remove application data, configuration and cache")
     setup = commands.add_parser("setup", help="Initialize and acquire missing official pools")
     setup.add_argument("--classes", help="Comma-separated T,G,E; prompts if omitted")
     sessions = commands.add_parser("list", aliases=["sessions"], help="List retained examinations")
@@ -71,6 +73,10 @@ def main(argv=None):
         command.add_argument("--show-active-mastery", action="store_true", help="Show individual mastery before answering")
     args = parser.parse_args(argv)
     try:
+        if args.command == "uninstall":
+            from .uninstall import main as uninstall_main
+            uninstall_main(["--realclean"] if args.realclean else [])
+            return
         if args.command == "setup":
             from .setup import setup_installation
             setup_installation(args.db, args.classes)

@@ -49,9 +49,9 @@ For a tag-pinned installation, install the desired newer tag explicitly with `pi
 The installed wheel provides the uninstaller for both uv and pipx installations:
 
 ```sh
-ham-lme-uninstall
+ham-lme uninstall
 ```
 
-Use `ham-lme-uninstall --realclean` to also remove the application-specific XDG data, configuration and cache directories. This permanently deletes learner history and requires typing DELETE at the controlling terminal. Custom databases outside those directories and source checkouts are not removed. Close active examinations first. Both modes preserve pipx, uv and Python. The script detects standard uv and pipx environments; unmanaged installations require manual removal.
+Both modes require two affirmative confirmations at the controlling terminal. After successful removal, the uninstaller prints the online reinstall command. Use `ham-lme uninstall --realclean` to also remove the application-specific XDG data, configuration and cache directories. This permanently deletes learner history and requires typing DELETE at the controlling terminal. Custom databases outside those directories and source checkouts are not removed. Close active examinations first. Both modes preserve pipx, uv and Python. The script detects standard uv and pipx environments; unmanaged installations require manual removal.
 
 Pool acquisition reports discovery, download, validation and staging on stderr. Transient connection failures and selected temporary HTTP errors receive at most three attempts per request, with one- and two-second delays. Each request retains the existing 60-second socket timeout; this is not a total download deadline. Invalid content, certificate failures and permanent HTTP errors are not retried. Rerun setup after resolving a persistent network problem.

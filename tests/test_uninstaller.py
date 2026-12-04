@@ -30,8 +30,10 @@ def test_uninstaller_preserves_data(tmp_path):
     (bin_dir / "sh").symlink_to("/bin/sh")
     env = {"HOME": str(home), "PATH": str(bin_dir)}
     for _ in range(2):
-        subprocess.run(["/bin/sh", str(ROOT / "uninstall.sh")],
-                       env=env, check=True)
+        result = subprocess.run(["/bin/sh", str(ROOT / "uninstall.sh")],
+                                env=env, stdin=subprocess.DEVNULL,
+                                start_new_session=True, capture_output=True)
+        assert result.returncode != 0
     assert (data / "history").read_text() == "preserve"
 
 
@@ -39,9 +41,18 @@ def test_packaged_uninstaller(monkeypatch):
     import sys
     from ham_lme import uninstall
     calls = []
-    monkeypatch.setattr(sys, "argv", ["ham-lme-uninstall", "--realclean"])
+    monkeypatch.setattr(sys, "argv", ["ham-lme uninstall", "--realclean"])
     monkeypatch.setattr(uninstall.os, "execvp", lambda *args: calls.append(args))
     uninstall.main()
     assert calls[0][0] == "sh"
-    assert calls[0][1][-2:] == ["ham-lme-uninstall", "--realclean"]
+    assert calls[0][1][-2:] == ["ham-lme uninstall", "--realclean"]
     assert "pipx uninstall ham-lme" in calls[0][1][2]
+
+
+def test_cli_uninstall_without_database(monkeypatch, tmp_path):
+    from ham_lme import cli, uninstall
+    calls = []
+    monkeypatch.setattr(uninstall, "main", calls.append)
+    cli.main(["--db", str(tmp_path / "absent.db"), "uninstall", "--realclean"])
+    assert calls == [["--realclean"]]
+    assert not (tmp_path / "absent.db").exists()
