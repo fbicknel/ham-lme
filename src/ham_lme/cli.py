@@ -149,7 +149,8 @@ def main(argv=None):
                     shuffle_answers=plan.randomize_answers if plan else True,
                     include=plan.include if plan else (), quotas=plan.quotas if plan else None,
                     outstanding_percent=config.outstanding_percent if config else 0,
-                    retention_at=datetime.now(timezone.utc) if adaptive else None)
+                    retention_at=datetime.now(timezone.utc) if adaptive else None,
+                    **({'retention_policy': config.retention} if config else {}))
                 if adaptive:
                     policy = policy or config.policy
                     if args.until_mastered:
@@ -166,7 +167,8 @@ def main(argv=None):
                 else:
                     sid = create_session(args.db,questions,name=args.name)
             elif args.command == "review":
-                sid = review_session(args.db, resolve_session(args.db,args.session) if args.session is not None else None, outstanding=args.outstanding,name=args.name)
+                sid = review_session(args.db, resolve_session(args.db,args.session) if args.session is not None else None, outstanding=args.outstanding,name=args.name,
+                    retention_policy=load_config().retention)
             else:
                 sid = resolve_session(args.db,args.session) if args.session is not None else latest_unfinished(args.db)
                 if session_status(args.db,sid)["archived"]:
