@@ -2,6 +2,7 @@
 from contextlib import closing
 from datetime import datetime, timezone
 from .retention_selection import due_reviews
+from .retention_policy import RetentionPolicy
 from dataclasses import asdict
 import json
 import math
@@ -351,7 +352,7 @@ def list_sessions(path, *, include_archived=False):
         return result
 
 
-def review_session(path, source=None, *, outstanding=False, name=None, retention_at=None):
+def review_session(path, source=None, *, outstanding=False, name=None, retention_at=None, retention_policy=RetentionPolicy()):
     """Create a new adaptive session from a completed source's snapshots."""
     from .mastery import Policy
     with closing(connect(path)) as db, db:
@@ -382,7 +383,7 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
             # Keep excluded mastered source questions available as spacing filler.
             remaining = []
             due = due_reviews(db, (q.id for q in questions),
-                              retention_at or datetime.now(timezone.utc))
+                              retention_at or datetime.now(timezone.utc), retention_policy)
             for q in questions:
                 state = db.execute("SELECT status FROM question_mastery WHERE question_id=?", (q.id,)).fetchone()
                 if state is not None and state["status"] == "mastered" and q.id not in due:

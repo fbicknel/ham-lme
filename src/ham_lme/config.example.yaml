@@ -12,3 +12,13 @@
 # timing:
   # Automatic pause after keyboard inactivity; 0 disables it.
   # idle_timeout_seconds: 120
+
+# retention:
+  # initial_review_interval_days: 2
+  # min_review_interval_days: 0.25
+  # max_review_interval_days: 30
+  # min_positive_interval_days: 1
+  # recovery_window_days: 1
+  # success_multiplier: 2.0
+  # failure_penalty_base: 0.8
+  # review_threshold: 0.80

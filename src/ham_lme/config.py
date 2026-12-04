@@ -5,12 +5,14 @@ import os
 from importlib.resources import files
 import yaml
 from .mastery import Policy
+from .retention_policy import RetentionPolicy
 
 @dataclass(frozen=True)
 class Config:
     outstanding_percent: int = 30
     policy: Policy = Policy()
     idle_timeout_seconds: int = 120
+    retention: RetentionPolicy = RetentionPolicy()
 
 def config_path():
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ham-lme" / "config.yaml"
@@ -25,7 +27,7 @@ def load_config(path=None):
         raise ValueError(f"Invalid configuration YAML: {exc}") from exc
     if data is None:
         return Config()
-    if not isinstance(data, dict) or set(data) - {"mastery", "timing"}:
+    if not isinstance(data, dict) or set(data) - {"mastery", "timing", "retention"}:
         raise ValueError("Unsupported configuration fields")
     settings = data.get("mastery")
     if settings is None:
@@ -47,7 +49,12 @@ def load_config(path=None):
     idle = timing.get("idle_timeout_seconds", 120)
     if type(idle) is not int or not 0 <= idle <= 86400:
         raise ValueError("idle_timeout_seconds must be an integer from 0 to 86400")
-    return Config(percent, Policy(tuple(backoff), cycles), idle)
+    retention = data.get("retention", {})
+    if retention is None:
+        retention = {}
+    if not isinstance(retention, dict) or set(retention) - set(vars(RetentionPolicy())):
+        raise ValueError("Unsupported retention configuration fields")
+    return Config(percent, Policy(tuple(backoff), cycles), idle, RetentionPolicy(**retention))
 
 
 def initialize_config(path=None):
