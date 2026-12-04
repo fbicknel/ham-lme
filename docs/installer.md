@@ -46,12 +46,52 @@ For a tag-pinned installation, install the desired newer tag explicitly with `pi
 
 ## Uninstallation
 
-The installed wheel provides the uninstaller for both uv and pipx installations:
+Close active examinations before uninstalling. Both modes support standard uv and pipx installations and preserve shared Python, uv and pipx tools.
+
+### Ordinary removal
 
 ```sh
 ham-lme uninstall
 ```
 
-Both modes require two affirmative confirmations at the controlling terminal. After successful removal, the uninstaller prints the online reinstall command. Use `ham-lme uninstall --realclean` to also remove the application-specific XDG data, configuration and cache directories. This permanently deletes learner history and requires typing DELETE at the controlling terminal. Custom databases outside those directories and source checkouts are not removed. Close active examinations first. Both modes preserve pipx, uv and Python. The script detects standard uv and pipx environments; unmanaged installations require manual removal.
+Removes the application while preserving learner history, configuration and cache. Two affirmative confirmations are required at the controlling terminal; the default answer is No.
+
+### Complete application cleanup
+
+```sh
+ham-lme uninstall --realclean
+```
+
+In addition to uninstalling the application, this permanently removes the following directories (using the XDG overrides when set):
+
+- Data: `$XDG_DATA_HOME/ham-lme` (default `~/.local/share/ham-lme`)
+- Configuration: `$XDG_CONFIG_HOME/ham-lme` (default `~/.config/ham-lme`)
+- Cache: `$XDG_CACHE_HOME/ham-lme` (default `~/.cache/ham-lme`)
+
+After the two confirmations, the script lists the actual directories and requires typing DELETE. Back up any data you want to keep. Custom databases outside these directories and source checkouts are not removed.
+
+### Recovery when Python or the installed command is broken
+
+From a trusted repository checkout containing the uninstaller, run:
+
+```sh
+sh uninstall.sh
+# Or, for permanent application data removal:
+sh uninstall.sh --realclean
+```
+
+The root script delegates to `src/ham_lme/uninstall.sh`, the same shell implementation packaged in the wheel. Keep both files together in their original relative locations. Neither script requires the application's Python interpreter or database. The installation backend itself must still function; if uv or pipx is broken, repair it before attempting removal. Unmanaged installations require manual removal.
+
+### Reinstalling
+
+After successful removal, the uninstaller prints the online installer command:
+
+```sh
+curl --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercontent.com/fbicknel/ham-lme/main/install.sh | sh
+```
+
+For independently authenticated installation, follow the [signed distribution verification guide](verification.md). Ordinary removal preserves learner history for reinstallation; reinstalling cannot recover data deleted by --realclean.
+
+## Pool acquisition
 
 Pool acquisition reports discovery, download, validation and staging on stderr. Transient connection failures and selected temporary HTTP errors receive at most three attempts per request, with one- and two-second delays. Each request retains the existing 60-second socket timeout; this is not a total download deadline. Invalid content, certificate failures and permanent HTTP errors are not retried. Rerun setup after resolving a persistent network problem.

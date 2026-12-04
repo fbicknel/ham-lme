@@ -16,6 +16,14 @@ curl --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercontent
 
 See [installation and upgrades](docs/installer.md) for prerequisites, alternative installation methods and limitations.
 
+## Uninstallation
+
+Run `ham-lme uninstall` to remove the application while preserving learner data.
+Run `ham-lme uninstall --realclean` to permanently remove application data,
+configuration and cache as well. Both preserve shared Python, uv and pipx installations.
+
+See [uninstallation and recovery](docs/installer.md#uninstallation) for confirmation prompts, reinstall instructions and the shell-only fallback if Python is broken.
+
 ## First run
 
 If you used the one-command installer, setup has already run; you can proceed directly to the examination command. For manual installations:
