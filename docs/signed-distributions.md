@@ -59,8 +59,9 @@ The release workflow creates a draft with independently built artifacts and
 unsigned SHA256SUMS. Wait for CI to finish, authenticate GitHub CLI (`gh auth login`), then run
 `make publish`. This requires an existing stable draft and a clean checkout
 at the signed, pushed tag. It uploads only missing signed assets, downloads
-and compares them, verifies the signature and replaces the draft description
-with the version-specific release notes and verification link. It refuses
+and compares them, verifies the pinned tag and archive signatures, checks CI package checksums,
+and adds or updates a marked curated notes section while preserving generated PR history.
+Existing signed assets are checked before any upload. It refuses
 published releases and mismatched existing assets. Review the draft and
 publish manually; do not publish concurrently with this command.
 Do not imply that the signed manifest covers independently built CI artifacts.

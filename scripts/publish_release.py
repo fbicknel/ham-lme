@@ -1,6 +1,9 @@
 """Prepare an existing GitHub draft; never publish or overwrite assets."""
 import hashlib
 import json
+import re
+import posixpath
+import subprocess
 from pathlib import Path
 import tempfile
 
@@ -14,12 +17,51 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def draft(tag):
+def draft_info(tag):
     data = json.loads(run("gh", "release", "view", tag, "--repo", REPO,
-                          "--json", "isDraft,isPrerelease,tagName,assets", capture=True))
+                          "--json", "isDraft,isPrerelease,tagName,assets,body", capture=True))
     if not data["isDraft"] or data["isPrerelease"] or data["tagName"] != tag:
         raise ValueError("Expected an existing stable draft; published releases are untouched")
-    return {asset["name"] for asset in data["assets"]}
+    return data
+
+
+def draft(tag):
+    return {asset["name"] for asset in draft_info(tag)["assets"]}
+
+
+def require_signature(status, *, sha256=False):
+    records = [line.split() for line in status.splitlines() if line.startswith("[GNUPG:] ")]
+    valid = [row for row in records if row[1] == "VALIDSIG"]
+    rejected = {"BADSIG", "ERRSIG", "EXPSIG", "EXPKEYSIG", "REVKEYSIG", "KEYEXPIRED",
+                "SIGEXPIRED", "KEYREVOKED", "NO_PUBKEY", "NODATA", "FAILURE", "ERROR"}
+    if (len(valid) != 1 or len(valid[0]) < 12 or valid[0][-1] != fingerprint()
+            or (sha256 and valid[0][9] != "8") or any(row[1] in rejected for row in records)):
+        raise ValueError("Unexpected or invalid release signature")
+
+
+def verify_ci(stage, names):
+    checks = {}
+    for line in (stage / "SHA256SUMS").read_text().splitlines():
+        match = re.fullmatch(r"([0-9a-fA-F]{64}) [ *](.+)", line)
+        if not match or match[2] not in names or match[2] in checks:
+            raise ValueError("Unexpected CI checksum entry")
+        checks[match[2]] = match[1].lower()
+    if set(checks) != names or any(digest(stage / name) != value for name, value in checks.items()):
+        raise ValueError("CI package checksum verification failed")
+
+
+BEGIN = "<!-- ham-lme curated notes begin -->"
+END = "<!-- ham-lme curated notes end -->"
+
+
+def merge_notes(existing, curated):
+    if BEGIN in existing or END in existing:
+        if existing.count(BEGIN) != 1 or existing.count(END) != 1 or existing.index(BEGIN) > existing.index(END):
+            raise ValueError("Malformed curated notes markers")
+        start, end = existing.index(BEGIN), existing.index(END) + len(END)
+        return existing[:start] + BEGIN + "\n" + curated.rstrip() + "\n" + END + existing[end:]
+    return BEGIN + "\n" + curated.rstrip() + "\n" + END + "\n\n" + existing
+
 
 
 def prepare():
@@ -29,18 +71,14 @@ def prepare():
     head = run("git", "rev-parse", "HEAD", capture=True).strip()
     if run("git", "rev-parse", tag + "^{commit}", capture=True).strip() != head:
         raise ValueError("Release tag must identify HEAD")
-    run("git", "verify-tag", tag)
-    # git verify-tag writes status to stderr; independently verify the
-    # detached archive with the pinned certificate below.
     remote = run("git", "ls-remote", "--tags", "https://github.com/" + REPO + ".git",
                  "refs/tags/" + tag, capture=True).split()
     if not remote or remote[0] != run("git", "rev-parse", tag, capture=True).strip():
         raise ValueError("Remote tag does not match local signed tag")
     notes = ROOT / "docs" / f"release-{version}.md"
     body = notes.read_text()
-    import re
-    body = re.sub(r"\]\((?!https?://|#)([^)]+)\)",
-                  lambda m: f"](https://github.com/{REPO}/blob/{tag}/docs/{m[1]})", body)
+    body = re.sub(r"\]\((?![a-zA-Z][a-zA-Z0-9+.-]*:|#|/)([^)]+)\)",
+                  lambda m: f"](https://github.com/{REPO}/blob/{tag}/{posixpath.normpath('docs/' + m[1])})", body)
     verify()
     archive = ROOT / "dist" / f"ham-lme-{version}-distribution.tar.gz"
     signature = Path(str(archive) + ".asc")
@@ -55,12 +93,16 @@ def prepare():
         args = ("gpg", "--no-options", "--homedir", str(home), "--batch",
                 "--no-auto-key-retrieve")
         run(*args, "--import", "SIGNING-KEY.asc")
+        # Git emits raw GPG status on stderr. Use only the committed certificate.
+        import os
+        env = dict(os.environ, GNUPGHOME=str(home))
+        result = subprocess.run(["git", "-c", "gpg.format=openpgp", "-c", "gpg.program=gpg",
+                                 "verify-tag", "--raw", tag], cwd=ROOT, env=env,
+                                text=True, stderr=subprocess.PIPE, check=True)
+        require_signature(result.stderr)
         def authenticate(a, s):
             output = run(*args, "--status-fd", "1", "--verify", str(s), str(a), capture=True)
-            valid = [line.split() for line in output.splitlines()
-                     if line.startswith("[GNUPG:] VALIDSIG ")]
-            if len(valid) != 1 or valid[0][9] != "8" or fingerprint() not in (valid[0][2], valid[0][-1]):
-                raise ValueError("Unexpected archive signer")
+            require_signature(output, sha256=True)
         authenticate(archive, signature)
         import tarfile
         extracted = stage / "extracted"
@@ -72,6 +114,22 @@ def prepare():
         for name in [*entries, "CHECKSUM"]:
             if digest(extracted / name) != digest(ROOT / name):
                 raise ValueError(f"Archive differs from verified checkout: {name}")
+        def download(name, directory):
+            run("gh", "release", "download", tag, "--repo", REPO,
+                "--pattern", name, "--dir", str(directory))
+        ci = stage / "ci"
+        ci.mkdir()
+        for name in sorted(required):
+            download(name, ci)
+        verify_ci(ci, required - {"SHA256SUMS"})
+        # Check both existing assets before any upload.
+        existing = draft(tag)
+        for path in (archive, signature):
+            if path.name in existing:
+                download(path.name, stage)
+                if digest(stage / path.name) != digest(path):
+                    raise ValueError(f"Existing asset differs: {path.name}; inspect draft manually")
+                (stage / path.name).unlink()
         for path in (archive, signature):
             if path.name not in draft(tag):
                 run("gh", "release", "upload", tag, str(path), "--repo", REPO)
@@ -82,7 +140,7 @@ def prepare():
         authenticate(stage / archive.name, stage / signature.name)
         draft(tag)
         note_file = stage / "notes.md"
-        note_file.write_text(body + f"\n\n[Recipient verification guide](https://github.com/{REPO}/blob/{tag}/docs/verification.md)\n")
+        note_file.write_text(merge_notes(draft_info(tag)["body"] or "", body + f"\n\n[Recipient verification guide](https://github.com/{REPO}/blob/{tag}/docs/verification.md)\n"))
         run("gh", "release", "edit", tag, "--repo", REPO, "--notes-file", str(note_file))
         draft(tag)
     print(f"Verified draft: https://github.com/{REPO}/releases/tag/{tag}")
