@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from contextlib import closing
 from datetime import date
 from .retention_selection import due_reviews
+from .retention_policy import RetentionPolicy
 import random
 import re
 from .database import connect
@@ -28,7 +29,7 @@ class Attempt:
 
 def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                      seed=None, shuffle_questions=True, shuffle_answers=True,
-                     include=(), quotas=None, outstanding_percent=0, retention_at=None):
+                     include=(), quotas=None, outstanding_percent=0, retention_at=None, retention_policy=RetentionPolicy()):
     """Select without replacement from the latest effective revision per class."""
     classes = tuple(dict.fromkeys(classes))
     if not classes or any(c not in ("T", "G", "E") for c in classes):
@@ -81,7 +82,7 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                 ) WHERE rank=1
             """)}
             due = due_reviews(db, (r["id"] for r in rows if r["id"] not in history),
-                              retention_at) if retention_at is not None else {}
+                              retention_at, retention_policy) if retention_at is not None else {}
             outstanding = history.keys() | due.keys()
             target = (count * outstanding_percent + 50) // 100
             needed = max(0, target - sum(r["id"] in outstanding for r in selected))
