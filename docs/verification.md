@@ -1,14 +1,14 @@
 # Signed distribution verification
 
 The signed bundle provides an authenticated alternative to the online installer.
-The examples below use release 1.1.0. Substitute the actual release version throughout. Obtain both files from the
+The examples below use release 1.1.1. Substitute the actual release version throughout. Obtain both files from the
 [release page](https://github.com/fbicknel/ham-lme/releases)
 or directly from the publisher:
 
-- `ham-lme-1.1.0-distribution.tar.gz`
-- `ham-lme-1.1.0-distribution.tar.gz.asc`
+- `ham-lme-1.1.1-distribution.tar.gz`
+- `ham-lme-1.1.1-distribution.tar.gz.asc`
 
-You need GnuPG, Bash, GNU coreutils, tar, Python 3.13 or newer and pipx.
+You need GnuPG, Bash, GNU coreutils and tar for verification. Installation also requires curl; the bundled installer provisions uv and managed Python when needed, or retains an existing pipx installation. See [installer prerequisites](installer.md).
 
 ### 1. Establish trust in the signing key
 
@@ -90,8 +90,8 @@ being revoked by this transition.
 From the directory containing the two downloaded files:
 
 ```sh
-gpg --verify ham-lme-1.1.0-distribution.tar.gz.asc \
-    ham-lme-1.1.0-distribution.tar.gz
+gpg --verify ham-lme-1.1.1-distribution.tar.gz.asc \
+    ham-lme-1.1.1-distribution.tar.gz
 ```
 
 Require a successful exit status, a good signature and the independently
@@ -106,9 +106,9 @@ Do not execute any bundled scripts before authenticating the archive.
 Only after step 2 succeeds, extract into a new, private directory:
 
 ```sh
-mkdir -m 700 ham-lme-1.1.0 &&
-tar -xzf ham-lme-1.1.0-distribution.tar.gz -C ham-lme-1.1.0 &&
-cd ham-lme-1.1.0 &&
+mkdir -m 700 ham-lme-1.1.1 &&
+tar -xzf ham-lme-1.1.1-distribution.tar.gz -C ham-lme-1.1.1 &&
+cd ham-lme-1.1.1 &&
 bash ./vfychksum -k BF3D477CBF25853AC9AB77FFE3776DA97E689D63
 ```
 
@@ -134,26 +134,27 @@ modification by other users.
 
 ### 4. Install the verified wheel
 
-For a new installation:
+After successful verification, install using the authenticated bundled installer.
+For upgrades, close examinations and back up the database first.
 
 ```sh
-pipx install --python python3.13 ./dist/ham_lme-1.1.0-py3-none-any.whl &&
-pipx ensurepath
+sh ./install.sh --local-wheel ./dist/ham_lme-1.1.1-py3-none-any.whl --no-setup
 ```
 
-For an upgrade, first close examinations and back up your database, then use
-the same install command with `--force`. Open a new terminal if necessary:
+This installs the verified wheel rather than downloading the latest release.
+It retains existing pipx ownership or uses uv for new installations.
+Follow the printed PATH instructions if needed, then run:
 
 ```sh
 ham-lme --version
 ham-lme setup
 ```
 
-The version should be 1.1.0. Setup preserves existing configuration.
+The version should be 1.1.1. Setup preserves existing configuration.
 See [First run](../README.md#first-run) for starting an examination.
 
 The signed bundle authenticates its included files, not dependencies downloaded
-by pipx or official pools downloaded during setup. The verifier checks listed
+by uv or pipx, the interpreter/bootstrap downloads, or official pools downloaded during setup. The verifier checks listed
 files, not arbitrary extra files. The existing online installer uses unsigned
 SHA256SUMS and does not perform OpenPGP verification.
 

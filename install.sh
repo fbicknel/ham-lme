@@ -122,4 +122,8 @@ if [ "$setup" = yes ]; then
         echo "Run $app setup in an interactive terminal."
     fi
 fi
-echo "Installation complete. Open a new terminal if necessary."
+echo "Installation complete."
+echo "If ham-lme is not found in your current shell, open a new login session or run:"
+# Quote the actual backend directory for POSIX shells, including spaces.
+quoted_dir=$(printf '%s' "$bin_dir" | sed "s/'/'\\\\''/g")
+printf "  export PATH='%s':\"\$PATH\"\n" "$quoted_dir"
