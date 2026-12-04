@@ -3,6 +3,7 @@ from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import re
+import sys
 from ham_lme.acquisition import SOURCES, acquire, discover_cached
 from ham_lme.pool_parser import parse_docx
 from ham_lme.pool_stage import stage, review, commit
@@ -45,20 +46,25 @@ def pull(path, candidate, cache, *, classes=("T","G","E"), force=False, install=
         if source.license_class not in classes:
             continue
         try:
+            print(f"{source.license_class}: discovering official pool...", file=sys.stderr, flush=True)
             links = discover_cached(source, cache, force=force)
             revision, url = select_document(links["documents"])
+            print(f"{source.license_class}: acquiring revision {revision}...", file=sys.stderr, flush=True)
             meta = acquire(url, cache, force=force)
             doc = cache/"objects"/meta["sha256"]
+            print(f"{source.license_class}: validating document...", file=sys.stderr, flush=True)
             pool = parse_docx(doc)
             if pool.license_class != source.license_class or pool.source_checksum != meta["sha256"]:
                 raise ValueError("Source identity mismatch")
             start, end = DATES[source.license_class]
             documents.append((doc, dict(revision=revision, effective_from=start,
                                         effective_to=end, source=url)))
+            print(f"{source.license_class}: document validated.", file=sys.stderr, flush=True)
         except Exception as exc:
             failures.append(f"{source.license_class}: {exc}")
     if failures:
         raise ValueError("Pool acquisition failed: " + "; ".join(failures))
+    print("Staging validated pools...", file=sys.stderr, flush=True)
     if install:
         # Keep the prior reviewed candidate until fresh installation succeeds.
         from tempfile import TemporaryDirectory
