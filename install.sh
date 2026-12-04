@@ -6,10 +6,19 @@ app=ham-lme
 python=${PYTHON:-}
 backend=uv
 setup=yes
+local_wheel=
+while [ "$#" -gt 0 ]; do
 case "${1:-}" in
     --no-setup) setup=no; shift ;;
+    --local-wheel) [ "$#" -ge 2 ] && [ -z "$local_wheel" ] || exit 2
+        local_wheel=$2; [ -n "$local_wheel" ] || exit 2; shift 2 ;;
+    *) echo "Usage: install.sh [--no-setup] [--local-wheel PATH]" >&2; exit 2 ;;
 esac
-[ "$#" -eq 0 ] || { echo "Usage: install.sh [--no-setup]" >&2; exit 2; }
+done
+if [ -n "$local_wheel" ]; then
+    [ -f "$local_wheel" ] || { echo "Local wheel not found" >&2; exit 1; }
+    echo "Using explicitly supplied local wheel; verify its signed distribution first."
+fi
 [ "$(id -u)" -ne 0 ] || { echo "Run as a regular user, not root." >&2; exit 1; }
 for cmd in curl; do
     command -v "$cmd" >/dev/null 2>&1 || { echo "Missing prerequisite: $cmd" >&2; exit 1; }
@@ -53,6 +62,11 @@ fi
     echo "Python lacks Tkinter or curses. Install a compatible interpreter and rerun with PYTHON=/path/to/python." >&2
     exit 1
 }
+if [ -n "$local_wheel" ]; then
+    wheel=${local_wheel##*/}
+    "$python" -c 'import re,sys; sys.exit(not bool(re.fullmatch(r"ham_lme-[0-9]+\.[0-9]+\.[0-9]+-py3-none-any\.whl",sys.argv[1])))' "$wheel"
+    cp -- "$local_wheel" "$tmp/$wheel"
+else
 curl --proto '=https' --proto-redir '=https' -fsSL "https://api.github.com/repos/$repo/releases/latest" -o "$tmp/release.json"
 "$python" - "$tmp/release.json" "$repo" > "$tmp/assets" <<'PY'
 import json, sys, re
@@ -87,6 +101,7 @@ if len(matches) != 1 or hashlib.sha256((root / name).read_bytes()).hexdigest() !
     raise SystemExit("Wheel checksum verification failed")
 print("Wheel checksum verified.")
 PY
+fi
 if [ "$backend" = pipx ]; then
     # Do not pass the environment's own interpreter to a force reinstall.
     if [ -z "${PYTHON:-}" ]; then

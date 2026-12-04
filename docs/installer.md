@@ -95,3 +95,14 @@ For independently authenticated installation, follow the [signed distribution ve
 ## Pool acquisition
 
 Pool acquisition reports discovery, download, validation and staging on stderr. Transient connection failures and selected temporary HTTP errors receive at most three attempts per request, with one- and two-second delays. Each request retains the existing 60-second socket timeout; this is not a total download deadline. Invalid content, certificate failures and permanent HTTP errors are not retried. Rerun setup after resolving a persistent network problem.
+
+
+### Prepublication acceptance using a local wheel
+
+After authenticating the signed distribution and verifying its internal checksums as described in [verification.md](verification.md), run its installer from the extracted directory:
+
+```sh
+sh ./install.sh --local-wheel ./dist/ham_lme-1.1.1-py3-none-any.whl --no-setup
+```
+
+This explicitly selects a trusted local wheel instead of fetching the latest release. It uses the same interpreter checks and installation backend as the online installer. The local option does not authenticate the wheel; verify the signed distribution before invoking it. Dependencies and uv/Python bootstrap may still require network access. Existing application data is retained. Omit `--no-setup` to run setup. The ordinary online installation path is unchanged.
