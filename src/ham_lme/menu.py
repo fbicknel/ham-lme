@@ -1,6 +1,11 @@
 """Amateur radio adapter for the generic examination selector."""
 import curses
 import sqlite3
+from contextlib import closing
+from datetime import datetime, timezone
+from .database import connect
+from .retention_selection import focused_ids
+from .session import review_population
 from .selector import Item, choose
 from .form import Field, edit_form
 from .session import (list_sessions, create_session, review_session,
@@ -42,11 +47,37 @@ def prompt(screen, title, default=""):
             value += key
 
 
+def focus_items(db, questions, at, policy, *, review=False):
+    ids = [q.id for q in questions]
+    weak = len(focused_ids(db, ids, at, policy, weak=True))
+    due = len(focused_ids(db, ids, at, policy, due=True))
+    total = len(set(ids))
+    items = [Item("all" if review else "adaptive",
+                  "Entire original population" if review else "Standard adaptive examination",
+                  str(total), bool(total))]
+    if not review:
+        items.append(Item("conventional", "Conventional examination", str(total), bool(total)))
+    items.extend(Item(key, label, str(count), bool(count)) for key, label, count in
+                 (("weak", "Weak questions", weak), ("due", "Due retention reviews", due),
+                  ("both", "Weak and due questions", weak + due)))
+    return items
+
+
 def new_exam(screen, path):
+    pools = choose(screen, "Select question pools", POOLS, multiple=True,
+                   selected=tuple(p.key for p in POOLS))
+    if not pools:
+        return None
+    config = load_config()
+    at = datetime.now(timezone.utc)
+    population = select_questions(path, None, pools, shuffle_questions=False, shuffle_answers=False)
+    with closing(connect(path)) as db:
+        items = focus_items(db, population, at, config.retention)
+    mode = choose(screen, "Select examination type", items)
+    if mode is None:
+        return None
     fields = [Field("name", "Name (optional)", ""),
-              Field("mode", "Mode", "adaptive", ("adaptive", "conventional")),
               Field("count", "Number of questions", "10")]
-    fields += [Field("pool_"+p.key, p.label, True) for p in POOLS]
     fields += [Field("instant", "Instant answers", True),
                Field("active_right", "Active question on right", False),
                Field("show_active_mastery", "Show active mastery", False)]
@@ -55,26 +86,23 @@ def new_exam(screen, path):
         count = values["count"]
         if not count.isdecimal() or int(count) < 1:
             return "Question count must be positive"
-        if not any(values["pool_"+p.key] for p in POOLS):
-            return "Select at least one question pool"
         return None
 
     result = edit_form(screen, "New examination", fields, validate)
     if result is None:
         return None
     action, values = result
-    name, mode, count = (values[k] for k in ("name", "mode", "count"))
-    pools = tuple(p.key for p in POOLS if values["pool_"+p.key])
+    name, count = (values[k] for k in ("name", "count"))
     options = {k: values[k] for k in ("instant", "active_right", "show_active_mastery")}
-    adaptive = mode == "adaptive"
-    config = load_config() if adaptive else None
+    adaptive = mode != "conventional"
     questions = select_questions(path, int(count), pools,
-                                 outstanding_percent=config.outstanding_percent if config else 0)
+                                 outstanding_percent=config.outstanding_percent if adaptive else 0,
+                                 retention_at=at, retention_policy=config.retention,
+                                 weak=mode in ("weak", "both"), due=mode in ("due", "both"))
     kwargs = {"name": name.strip() or None, "presentation_options": options}
     if adaptive:
         kwargs.update(adaptive=True, mastery_policy=config.policy,
-                      wider=select_questions(path, None, pools, shuffle_questions=False,
-                                             shuffle_answers=False))
+                      wider=population)
     sid = create_session(path, questions, **kwargs)
     return None if action == "save" else (sid, dict(new_examination=True, **options))
 
@@ -106,16 +134,20 @@ def select_action(screen, path):
                 continue
             if action == "resume":
                 return int(sid), presentation_options(path, int(sid))
-            mode = choose(screen, "Review population",
-                          [Item("all", "Entire original population"),
-                           Item("outstanding", "Outstanding questions only")])
+            config = load_config()
+            at = datetime.now(timezone.utc)
+            with closing(connect(path)) as db:
+                population, _ = review_population(db, int(sid))
+                items = focus_items(db, population, at, config.retention, review=True)
+            mode = choose(screen, "Review population", items)
             if mode is None:
                 continue
             name = prompt(screen, "Review examination name (optional)")
             if name is None:
                 continue
-            new_id = review_session(path, int(sid), outstanding=mode == "outstanding",
-                                    name=name.strip() or None)
+            new_id = review_session(path, int(sid), weak=mode in ("weak", "both"),
+                                    due=mode in ("due", "both"), retention_at=at,
+                                    retention_policy=config.retention, name=name.strip() or None)
             return new_id, {"instant": True, "new_examination": True}
         except (ValueError, OSError, sqlite3.Error) as exc:
             choose(screen, "Error: " + str(exc), [Item("back", "Back")])

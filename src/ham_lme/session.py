@@ -364,19 +364,7 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
             source = row[0]
         if _require(db, source)["completed_at"] is None:
             raise ValueError("Review requires a completed examination; use resume instead")
-        adaptive = db.execute("SELECT 1 FROM adaptive_exam WHERE session_id=?", (source,)).fetchone()
-        wider = []
-        if adaptive:
-            rows = db.execute("SELECT initial,snapshot FROM adaptive_candidate WHERE session_id=? ORDER BY ordinal", (source,)).fetchall()
-            questions = [_decode(r["snapshot"]) for r in rows if r["initial"]]
-            wider = [_decode(r["snapshot"]) for r in rows if not r["initial"]]
-        else:
-            questions = []
-            seen = set()
-            for row in db.execute("SELECT question_id,snapshot FROM exam_question WHERE session_id=? ORDER BY position", (source,)):
-                if row["question_id"] not in seen:
-                    questions.append(_decode(row["snapshot"]))
-                    seen.add(row["question_id"])
+        questions, wider = review_population(db, source)
         if not questions:
             raise ValueError("Source examination has no questions")
         if weak or due:
@@ -411,3 +399,21 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
         scheduler.configure(db, sid, questions, wider, True)
         scheduler.schedule(db, sid)
         return sid
+
+
+def review_population(db, source):
+    """Return original initial and wider snapshots for a source session."""
+    adaptive = db.execute("SELECT 1 FROM adaptive_exam WHERE session_id=?", (source,)).fetchone()
+    wider = []
+    if adaptive:
+        rows = db.execute("SELECT initial,snapshot FROM adaptive_candidate WHERE session_id=? ORDER BY ordinal", (source,)).fetchall()
+        questions = [_decode(r["snapshot"]) for r in rows if r["initial"]]
+        wider = [_decode(r["snapshot"]) for r in rows if not r["initial"]]
+    else:
+        questions = []
+        seen = set()
+        for row in db.execute("SELECT question_id,snapshot FROM exam_question WHERE session_id=? ORDER BY position", (source,)):
+            if row["question_id"] not in seen:
+                questions.append(_decode(row["snapshot"]))
+                seen.add(row["question_id"])
+    return questions, wider
