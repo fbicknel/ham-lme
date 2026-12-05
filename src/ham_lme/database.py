@@ -206,6 +206,9 @@ MIGRATIONS = (
     ALTER TABLE attempt ADD COLUMN timing_quality TEXT NOT NULL DEFAULT 'unknown'
         CHECK(timing_quality IN ('unknown','measured','interrupted'));
     """,
+    """
+    ALTER TABLE exam_session ADD COLUMN selection_telemetry TEXT;
+    """,
 )
 
 def connect(path):

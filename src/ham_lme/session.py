@@ -19,6 +19,7 @@ def _decode(snapshot):
 
 def create_session(path, questions, *, mastery_policy=None, adaptive=False,
                    wider=(), shuffle_answers=True, name=None, presentation_options=None):
+    telemetry = getattr(questions, 'telemetry', None)
     questions = list(questions)
     if not questions:
         raise ValueError("An exam requires questions")
@@ -26,6 +27,9 @@ def create_session(path, questions, *, mastery_policy=None, adaptive=False,
         label, key = _name(name)
         sid = db.execute("INSERT INTO exam_session(name,name_key,presentation_options) VALUES (?,?,?)",
                          (label,key,json.dumps(presentation_options) if presentation_options is not None else None)).lastrowid
+        if telemetry is not None:
+            db.execute("UPDATE exam_session SET selection_telemetry=? WHERE id=?",
+                       (json.dumps(telemetry), sid))
         if mastery_policy is not None:
             mastery_store.configure(db, sid, mastery_policy)
         if adaptive:
@@ -428,9 +432,16 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
         from .retention_selection import selection_weights, weighted_sample
         weights = selection_weights(db, (q.id for q in questions),
                                     retention_at or datetime.now(timezone.utc), retention_policy)
+        eligible = [[q.id, weights[q.id]] for q in questions]
         questions = weighted_sample(questions, len(questions), weights, random, key=lambda q: q.id)
         label,key = _name(name)
         sid = db.execute("INSERT INTO exam_session(source_session_id,name,name_key) VALUES (?,?,?)", (source,label,key)).lastrowid
+        telemetry = {'version': 1, 'at': (retention_at or datetime.now(timezone.utc)).isoformat(),
+                     'mode': 'weighted-review', 'weak': weak, 'due': due,
+                     'outstanding': outstanding, 'eligible': eligible,
+                     'selected': [q.id for q in questions]}
+        db.execute('UPDATE exam_session SET selection_telemetry=? WHERE id=?',
+                   (json.dumps(telemetry), sid))
         mastery_store.configure(db, sid, mastery_store.session_policy(db, source) or Policy())
         scheduler.configure(db, sid, questions, wider, True)
         scheduler.schedule(db, sid)
