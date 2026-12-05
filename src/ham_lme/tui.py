@@ -119,9 +119,9 @@ def feedback_lines(info, *, answered=False, width=None, graphical=True):
         lines[0] += f" | Cycle {cycle}/{limit}" if limit is not None else f" | Cycle {cycle} (unlimited)"
     if answered and info["interval"] is not None:
         lines.append(f"Next reinforcement: after {info['interval']} intervening {'question' if info['interval'] == 1 else 'questions'} (minimum)")
+    lines.append(history_line(info, width=width))
     if graphical:
         lines.append(mastery_segments(info["status"],info["level"],info["levels"],width))
-    lines.append(history_line(info, width=width))
     return lines
 
 
