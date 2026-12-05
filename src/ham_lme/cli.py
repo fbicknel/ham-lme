@@ -49,7 +49,7 @@ def main(argv=None):
     retention = commands.add_parser("retention", help="Show retained review deadlines")
     retention.add_argument("--due", action="store_true", help="Show only due reviews")
     analyze = commands.add_parser("analyze", help="Read-only learning analytics")
-    analyze.add_argument("report", choices=["scheduling", "retention", "selection", "calibration"])
+    analyze.add_argument("report", choices=["scheduling", "retention", "selection", "calibration", "difficulty"])
     analyze.add_argument("--trials", type=int, default=1000)
     analyze.add_argument("--seed", type=int, default=42)
     analyze.add_argument("--format", choices=["text", "json", "csv"], default="text")
@@ -208,6 +208,9 @@ def main(argv=None):
                 elif args.report == "selection":
                     from .selection_analysis import selection_report, print_selection
                     print_selection(selection_report(args.db, trials=args.trials, seed=args.seed), args.format, sys.stdout)
+                elif args.report == "difficulty":
+                    from .difficulty import difficulty_report, print_difficulty
+                    print_difficulty(difficulty_report(args.db), args.format, sys.stdout)
                 elif args.report == "retention":
                     from .analytics import retention_report, print_retention
                     print_retention(retention_report(args.db, datetime.now(timezone.utc),
