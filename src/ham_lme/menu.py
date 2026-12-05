@@ -16,6 +16,7 @@ from .session import (list_sessions, create_session, review_session,
 from .engine import select_questions
 from .config import load_config
 from .tui import run
+from .study_timer import StudyTimer
 
 POOLS = (Item("T", "Technician"), Item("G", "General"), Item("E", "Amateur Extra"))
 
@@ -50,6 +51,25 @@ def prompt(screen, title, default=""):
             value += key
 
 
+def study_options(value):
+    if not value.strip():
+        return {}
+    try:
+        minutes = float(value)
+        StudyTimer(minutes, 0)
+    except ValueError as exc:
+        raise ValueError('Study minutes must be blank or finite and positive') from exc
+    return {'minutes': minutes}
+
+
+def validate_study(values):
+    try:
+        study_options(values.get('minutes', ''))
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
 def focus_items(db, questions, at, policy, *, review=False):
     ids = [q.id for q in questions]
     weak = len(focused_ids(db, ids, at, policy, weak=True))
@@ -80,7 +100,8 @@ def new_exam(screen, path):
     if mode is None:
         return None
     fields = [Field("name", "Name (optional)", ""),
-              Field("count", "Number of questions", "10")]
+              Field("count", "Number of questions", "10"),
+              Field("minutes", "Study minutes (blank = unlimited)", "")]
     fields += [Field("instant", "Instant answers", True),
                Field("active_right", "Active question on right", False),
                Field("show_active_mastery", "Show active mastery", False)]
@@ -89,7 +110,7 @@ def new_exam(screen, path):
         count = values["count"]
         if not count.isdecimal() or int(count) < 1:
             return "Question count must be positive"
-        return None
+        return validate_study(values)
 
     result = edit_form(screen, "New examination", fields, validate)
     if result is None:
@@ -106,7 +127,8 @@ def new_exam(screen, path):
         kwargs.update(adaptive=True, mastery_policy=config.policy,
                       wider=population)
     sid = create_session(path, questions, **kwargs)
-    return None if action == "save" else (sid, dict(new_examination=True, **options))
+    return None if action == "save" else (sid, dict(new_examination=True, **options,
+        **study_options(values.get("minutes", ""))))
 
 
 def select_action(screen, path):
@@ -151,7 +173,10 @@ def select_action(screen, path):
             if sid is None:
                 continue
             if action == "resume":
-                return int(sid), presentation_options(path, int(sid))
+                minutes = prompt(screen, "Study minutes (blank = unlimited)")
+                if minutes is None:
+                    continue
+                return int(sid), dict(presentation_options(path, int(sid)), **study_options(minutes))
             config = load_config()
             at = datetime.now(timezone.utc)
             with closing(connect(path)) as db:
@@ -163,10 +188,14 @@ def select_action(screen, path):
             name = prompt(screen, "Review examination name (optional)")
             if name is None:
                 continue
+            minutes = prompt(screen, "Study minutes (blank = unlimited)")
+            if minutes is None:
+                continue
+            budget = study_options(minutes)
             new_id = review_session(path, int(sid), weak=mode in ("weak", "both"),
                                     due=mode in ("due", "both"), retention_at=at,
                                     retention_policy=config.retention, name=name.strip() or None)
-            return new_id, {"instant": True, "new_examination": True}
+            return new_id, {"instant": True, "new_examination": True, **budget}
         except (ValueError, OSError, sqlite3.Error) as exc:
             choose(screen, "Error: " + str(exc), [Item("back", "Back")])
 
@@ -230,10 +259,11 @@ def subset_exam(screen, path, source=None):
     if mode is None:
         return None
     fields = [Field("name", "Name (optional)", Path(source).stem),
+              Field("minutes", "Study minutes (blank = unlimited)", ""),
               Field("instant", "Instant answers", True),
               Field("active_right", "Active question on right", False),
               Field("show_active_mastery", "Show active mastery", False)]
-    result = edit_form(screen, "Fixed subset examination", fields, lambda values: None)
+    result = edit_form(screen, "Fixed subset examination", fields, validate_study)
     if result is None:
         return None
     action, values = result
@@ -242,7 +272,8 @@ def subset_exam(screen, path, source=None):
     if mode == "adaptive":
         kwargs.update(adaptive=True, mastery_policy=load_config().policy, wider=[])
     sid = create_session(path, questions, **kwargs)
-    return None if action == "save" else (sid, dict(new_examination=True, **options))
+    return None if action == "save" else (sid, dict(new_examination=True, **options,
+        **study_options(values.get("minutes", ""))))
 
 
 def export_subset(screen, path, managed=False):
