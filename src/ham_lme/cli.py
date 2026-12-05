@@ -58,6 +58,9 @@ def main(argv=None):
     simulation.add_argument("--daily", type=int, default=10)
     simulation.add_argument("--seed", type=int, default=42)
     simulation.add_argument("--strategy", choices=["weighted", "uniform", "compare"], default="compare")
+    simulation.add_argument("--runs", type=int, default=1)
+    simulation.add_argument("--alternative-due-weight", type=float)
+    simulation.add_argument("--alternative-success-multiplier", type=float)
     simulation.add_argument("--learner-interval", type=float, default=5.0)
     exam = commands.add_parser("exam")
     exam.add_argument("--name")
@@ -93,7 +96,21 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == "simulate":
-            from .simulation import simulate
+            from .simulation import simulate, compare
+            from dataclasses import replace
+            from .retention_policy import RetentionPolicy
+            if args.runs < 1:
+                raise ValueError("Runs must be positive")
+            overrides = {k:v for k,v in {"due_weight": args.alternative_due_weight,
+                "success_multiplier": args.alternative_success_multiplier}.items() if v is not None}
+            if args.runs != 1 or overrides:
+                if args.strategy != "compare":
+                    raise ValueError("Multiple runs and alternatives require compare strategy")
+                alternative = replace(RetentionPolicy(), **overrides) if overrides else None
+                print(json.dumps(compare(runs=args.runs, seed=args.seed, alternative=alternative,
+                    days=args.days, population=args.population, daily=args.daily,
+                    learner_interval=args.learner_interval), indent=2))
+                return
             strategies = ("weighted", "uniform") if args.strategy == "compare" else (args.strategy,)
             for strategy in strategies:
                 print(json.dumps(simulate(days=args.days, population=args.population,
