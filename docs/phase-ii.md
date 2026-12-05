@@ -268,3 +268,11 @@ Coverage is a submitted answer against an exact question revision, independent o
 Segmented mastery progress uses red for zero, yellow for partial, green for full; existing numeric and textual status distinguishes unseen and deferred. Monochrome uses existing terminal attributes. CLI exam/review/resume accept --text-mastery for invocation-local text-only feedback. Menu defaults to graphical feedback.
 
 C2: `ham-lme exam --adaptive --unseen --classes T,G,E --questions 50 --instant` selects exclusively unallocated and unanswered current revisions, caps the final population at the remaining count, and exits cleanly when exhausted. Initial allocations in retained examinations (including archived examinations) exclude questions from subsequent unseen selection even before answers are submitted. Incidental answered fillers also exclude questions; wider candidate membership alone does not. Deleting an examination releases its allocations if no other retained allocation or answer exists. Practiced coverage remains answer-based. Explicit unseen mode cannot combine with weak/due or required IDs/quotas; mixed policy follows C3. No schema change.
+
+#### Revised coverage roadmap (agreed)
+- C3: default adaptive coverage-first selection, weighted fallback; conventional random unchanged. Distinguish allocated from practiced coverage.
+- C4: allocated and practiced coverage diagnostics and menu.
+- C5: persistent single-level examination groups with stable identities and exact target revision membership.
+- C6: atomic full-repertoire or unallocated-only group generation, shuffle once and partition into disjoint initial populations bounded by user-specified maximum; name group and members, no immediate quiz launch.
+- C7: group management, next unfinished resume, rename/archive, collective results. Collapsible tree, initially folded, persistent fold state, aggregate progress on header, standalone exams, search inside folded groups. Vi and arrow navigation, h/left fold, l/right unfold, zM/zR fold/unfold all. No nested groups.
+- C8: verify completeness and uniqueness against frozen target revisions; identify gaps and repair. Distinguish initial allocation from actual answers and incidental fillers. Group creation all-or-nothing. Preserve historical revisions and report current repertoire separately.
