@@ -21,12 +21,16 @@ def test_entrypoints(tmp_path, monkeypatch):
 
 
 def test_new_exam_cancel(monkeypatch):
+    monkeypatch.setattr(menu, "choose", lambda *a, **k: None)
     monkeypatch.setattr(menu, "edit_form", lambda *a: None)
     monkeypatch.setattr(menu, "create_session", lambda *a, **k: pytest.fail("Unexpected write"))
     assert menu.new_exam(None, None) is None
 
 
-def test_new_exam_options(monkeypatch):
+def test_new_exam_options(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    path = tmp_path / "menu.db"
+    migrate(path)
     for action in ("start", "save"):
         values = dict(name="Practice", mode="adaptive", count="10",
                       pool_T=True, pool_G=True, pool_E=False, instant=True,
@@ -34,14 +38,16 @@ def test_new_exam_options(monkeypatch):
         monkeypatch.setattr(menu, "edit_form", lambda *a: (action, values))
         calls = []
         created = []
-        monkeypatch.setattr(menu, "select_questions", lambda *a, **k: calls.append((a,k)) or ["q"])
+        choices = iter([("T", "G"), "adaptive"])
+        monkeypatch.setattr(menu, "choose", lambda *a, **k: next(choices))
+        monkeypatch.setattr(menu, "select_questions", lambda *a, **k: calls.append((a,k)) or [SimpleNamespace(id=1)])
         monkeypatch.setattr(menu, "create_session", lambda *a, **k: created.append(k) or 42)
         from ham_lme.config import Config
         monkeypatch.setattr(menu, "load_config", Config)
         options = dict(instant=True, active_right=False, show_active_mastery=False)
-        assert menu.new_exam(None, "db") == ((42, dict(new_examination=True, **options)) if action == "start" else None)
-        assert calls[0][0] == ("db", 10, ("T", "G"))
-        assert calls[1][0] == ("db", None, ("T", "G"))
+        assert menu.new_exam(None, path) == ((42, dict(new_examination=True, **options)) if action == "start" else None)
+        assert calls[0][0] == (path, None, ("T", "G"))
+        assert calls[1][0] == (path, 10, ("T", "G"))
         assert created[0]["presentation_options"] == options
 
 
@@ -79,3 +85,18 @@ def test_manage(monkeypatch, action, answer, archived, expected):
     monkeypatch.setattr(menu, "discard_session", lambda path, *a: calls.append(("delete", *a)))
     menu.manage(None, "db")
     assert calls == ([] if expected is None else [expected])
+
+
+def test_focus_counts(tmp_path):
+    from types import SimpleNamespace
+    from datetime import datetime, timezone
+    from contextlib import closing
+    from ham_lme.database import connect
+    from ham_lme.retention_policy import RetentionPolicy
+    path = tmp_path / "counts.db"
+    migrate(path)
+    with closing(connect(path)) as db:
+        items = menu.focus_items(db, [SimpleNamespace(id=1)], datetime.now(timezone.utc), RetentionPolicy())
+    assert [(i.key, i.detail, i.enabled) for i in items] == [
+        ("adaptive", "1", True), ("conventional", "1", True),
+        ("weak", "0", False), ("due", "0", False), ("both", "0", False)]
