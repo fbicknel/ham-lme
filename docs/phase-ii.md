@@ -181,8 +181,7 @@ Develop distributed review work packages, volunteer review and correction workfl
 ### IIb-01g–01j: focused study and presentation
 
 Focused adaptive exams select weak (reinforcing/deferred), due (currently
-mastered with expired review deadline), or their union. Weak takes selection
-priority; due is ordered by oldest deadline. No unrelated initial questions
+mastered with expired review deadline), or their union. Selection uses weighted draws. No unrelated initial questions
 pad a short population. Empty focused populations exit normally. Session
 reviews use the original initial population, current evidence, and new source
 lineage; original population members may serve as reinforcement fillers.
@@ -204,7 +203,7 @@ Time-limited study is deferred until after retention integration.
 
 ### IIb-01j: Weighted selection
 
-Replace strict focused priority with weighted draws without replacement. Regular, weak and due defaults are 1, 2 and 3; due weight increases with elapsed/interval, capped at 5 times base due weight. Existing explicit outstanding quotas and reinforcement spacing remain intact. Conventional selection remains unchanged when no retention timestamp is supplied.
+Replace strict focused priority with weighted draws without replacement. Regular, weak and due defaults are 1, 2 and 3; due weight increases with elapsed/interval, capped at 5 times base due weight. The legacy outstanding_percent quota is retired; old configuration keys are accepted with a deprecation warning and ignored. Reinforcement spacing remains mandatory. Conventional selection is uniform and retains evidence. Draw order is preserved; no post-selection shuffle.
 
 ### IIb-01k–01m: Engineering analytics
 

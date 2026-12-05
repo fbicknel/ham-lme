@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from contextlib import closing
 from datetime import date, datetime, timezone
-from .retention_selection import due_reviews, focused_ids, NoEligibleQuestions, selection_weights, weighted_sample
+from .retention_selection import focused_ids, NoEligibleQuestions, selection_weights, weighted_sample
 from .retention_policy import RetentionPolicy
 import random
 import re
@@ -29,15 +29,13 @@ class Attempt:
 
 def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                      seed=None, shuffle_questions=True, shuffle_answers=True,
-                     include=(), quotas=None, outstanding_percent=0, retention_at=None, retention_policy=RetentionPolicy(), weak=False, due=False):
+                     include=(), quotas=None, retention_at=None, retention_policy=RetentionPolicy(), weak=False, due=False):
     """Select without replacement from the latest effective revision per class."""
     classes = tuple(dict.fromkeys(classes))
     if not classes or any(c not in ("T", "G", "E") for c in classes):
         raise ValueError("Select valid license classes")
     if count is not None and (type(count) is not int or count < 1):
         raise ValueError("Question count must be positive")
-    if type(outstanding_percent) is not int or not 0 <= outstanding_percent <= 100:
-        raise ValueError("outstanding_percent must be an integer from 0 to 100")
     day = as_of or date.today().isoformat()
     rng = random.Random(seed)
     answer_rng = random.Random(rng.getrandbits(128))
@@ -65,7 +63,6 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             by_revision = {r['id']: r for r in rows}
             rows = [by_revision[qid] for qid in ranked]
             count = min(count, len(rows)) if count is not None else len(rows)
-            outstanding_percent = 0
         if count is None:
             count = len(rows)
         if count > len(rows):
@@ -82,39 +79,6 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
         weights = selection_weights(db, (r['id'] for r in rows), retention_at or datetime.now(timezone.utc), retention_policy) if (weak or due or retention_at is not None) else None
         def sample(items, n):
             return weighted_sample(items, n, weights, rng, key=lambda r: r['id']) if weights is not None else rng.sample(items, n)
-        if outstanding_percent:
-            # Latest retained evidence distinguishes deferred from reinforcing.
-            history = {r["question_id"]: r for r in db.execute("""
-                SELECT question_id, status, last_attempt, event_status FROM (
-                    SELECT q.question_id, m.status, a.answered_at AS last_attempt,
-                        e.status AS event_status,
-                        row_number() OVER (PARTITION BY q.question_id ORDER BY a.rowid DESC) AS rank
-                    FROM question_mastery m JOIN exam_question q ON q.question_id=m.question_id
-                    JOIN attempt a ON a.session_id=q.session_id AND a.position=q.position
-                    LEFT JOIN mastery_event e ON e.session_id=a.session_id AND e.position=a.position
-                    WHERE m.status='reinforcing'
-                ) WHERE rank=1
-            """)}
-            due = due_reviews(db, (r["id"] for r in rows if r["id"] not in history),
-                              retention_at, retention_policy) if retention_at is not None else {}
-            outstanding = history.keys() | due.keys()
-            target = (count * outstanding_percent + 50) // 100
-            needed = max(0, target - sum(r["id"] in outstanding for r in selected))
-            candidates = [r for r in remaining if r["id"] in outstanding]
-            rng.shuffle(candidates)
-            candidates.sort(key=lambda r: (
-                (0 if history[r["id"]]["event_status"] == "deferred" else 1,
-                 history[r["id"]]["last_attempt"]) if r["id"] in history
-                else (2, due[r["id"]].isoformat())))
-            for r in candidates:
-                if needed == 0 or len(selected) == count:
-                    break
-                cls = r["license_class"]
-                if quotas is not None and sum(x["license_class"] == cls for x in selected) >= quotas.get(cls, 0):
-                    continue
-                selected.append(r)
-                remaining.remove(r)
-                needed -= 1
         if quotas is None:
             selected += sample(remaining, count-len(selected))
         else:
@@ -126,8 +90,6 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                 if needed < 0 or needed > len(candidates):
                     raise ValueError(f"Cannot satisfy quota for {cls}")
                 selected += sample(candidates, needed)
-        if shuffle_questions and (include or quotas is not None or outstanding_percent):
-            rng.shuffle(selected)
         if not shuffle_questions:
             selected.sort(key=lambda row: row["id"])
         questions = []

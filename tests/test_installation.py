@@ -11,7 +11,8 @@ def test_install_config(tmp_path, monkeypatch):
     assert load_config() == Config()
     path.write_text("mastery:\n  outstanding_percent: 75\n")
     assert not initialize_config()
-    assert load_config().outstanding_percent == 75
+    with pytest.warns(FutureWarning, match='deprecated'):
+        assert load_config() == Config()
 
 def test_version(capsys):
     with pytest.raises(SystemExit) as exc:
