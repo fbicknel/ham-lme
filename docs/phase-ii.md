@@ -208,3 +208,5 @@ Replace strict focused priority with weighted draws without replacement. Regular
 ### IIb-01k–01m: Engineering analytics
 
 Record selection opportunities and effective weights (01k), add read-only text/CSV analytics (01l), and isolated seeded virtual-time simulations (01m). Measure normalized overdue duration, missed eligible opportunities, correctness, confidence, latency and calibration with sample sizes. Starvation prevention is conditional on evidence. Phase III adds product dashboards, topic and multi-learner analytics.
+
+Completion reports split mastered initial questions into review due and not due, evaluated at report creation and retained in the existing final report snapshot. Older snapshots remain readable without the new fields. External fillers are reported separately.

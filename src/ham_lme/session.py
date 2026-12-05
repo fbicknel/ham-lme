@@ -273,7 +273,15 @@ def _mastery_report(db, sid):
             "presentations": history[0], "incorrect": history[1]})
     revocations = db.execute("""SELECT count(*) FROM mastery_event
         WHERE session_id=? AND prior_status='mastered' AND status!='mastered'""", (sid,)).fetchone()[0]
-    return {"outstanding": outstanding, "revocations": revocations,
+    retention_counts = {}
+    if config["outcome"]:
+        from .config import load_config
+        at = datetime.now(timezone.utc)
+        mastered_ids = [r["question_id"] for r in initial if state(r) == Status.MASTERED]
+        due_count = len(due_reviews(db, mastered_ids, at, load_config().retention))
+        retention_counts = {"mastered_due": due_count,
+                            "mastered_not_due": len(mastered_ids) - due_count}
+    return {**retention_counts, "outstanding": outstanding, "revocations": revocations,
             "classes": classes, "minimum_remaining": remaining,
             "population": len(initial), "presentations": answered,
             "qualifying": qualifying, "outcome": config["outcome"],
