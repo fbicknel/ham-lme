@@ -3,6 +3,7 @@ import curses
 import sqlite3
 from pathlib import Path
 from .subsets import save_subset, load_subset
+from .subset_library import library_dir, member_path, members, rename_member, delete_member
 from contextlib import closing
 from datetime import datetime, timezone
 from .database import connect
@@ -114,12 +115,18 @@ def select_action(screen, path):
                         [Item("new", "New examination", "Create and start or save"),
                          Item("subset", "Start fixed subset", "Load a saved question population"),
                          Item("save-subset", "Save fixed subset", "Export original examination membership"),
+                         Item("library", "Manage subset library", "Start, save, rename or delete managed subsets"),
                          Item("resume", "Resume examination", "Continue unfinished examination"),
                          Item("review", "Review examination", "Create from completed examination"),
                          Item("manage", "Manage examinations", "Rename, archive, restore or delete"), Item("quit", "Quit")])
         if action in (None, "quit"):
             return None
         try:
+            if action == "library":
+                result = subset_library(screen, path)
+                if result is not None:
+                    return result
+                continue
             if action == "subset":
                 result = subset_exam(screen, path)
                 if result is not None:
@@ -211,8 +218,9 @@ def manage(screen, path):
             choose(screen, "Error: " + str(exc), [Item("back", "Back")])
 
 
-def subset_exam(screen, path):
-    source = prompt(screen, "Subset JSON file")
+def subset_exam(screen, path, source=None):
+    if source is None:
+        source = prompt(screen, "Subset JSON file")
     if not source:
         return None
     questions = load_subset(path, Path(source).expanduser())
@@ -237,7 +245,7 @@ def subset_exam(screen, path):
     return None if action == "save" else (sid, dict(new_examination=True, **options))
 
 
-def export_subset(screen, path):
+def export_subset(screen, path, managed=False):
     rows = list_sessions(path, include_archived=True)
     if not rows:
         choose(screen, "No retained examinations", [Item("back", "Back")])
@@ -247,8 +255,45 @@ def export_subset(screen, path):
     sid = choose(screen, "Save original examination population", items)
     if sid is None:
         return
-    output = prompt(screen, "New subset JSON file", f"subset-{sid}.json")
+    output = prompt(screen, "New subset name" if managed else "New subset JSON file",
+                    f"subset-{sid}" if managed else f"subset-{sid}.json")
     if not output:
         return
-    save_subset(path, int(sid), Path(output).expanduser())
+    if managed:
+        target = member_path(path, output)
+        library_dir(path).mkdir(parents=True, exist_ok=True)
+    else:
+        target = Path(output).expanduser()
+    save_subset(path, int(sid), target)
     choose(screen, "Subset saved: " + output, [Item("back", "Back")])
+
+
+def subset_library(screen, path):
+    while True:
+        action = choose(screen, "Subset library", [
+            Item("start", "Start managed subset"), Item("save", "Save examination as subset"),
+            Item("rename", "Rename subset"), Item("delete", "Delete subset")])
+        if action is None:
+            return None
+        if action == "save":
+            export_subset(screen, path, managed=True)
+            continue
+        names = members(path)
+        if not names:
+            choose(screen, "No managed subsets", [Item("back", "Back")])
+            continue
+        name = choose(screen, "Select subset", [Item(n,n) for n in names])
+        if name is None:
+            continue
+        if action == "start":
+            result = subset_exam(screen,path,str(member_path(path,name)))
+            if result is not None:
+                return result
+        elif action == "rename":
+            new = prompt(screen,"New subset name",name)
+            if new:
+                rename_member(path,name,new)
+        elif action == "delete":
+            confirmation = prompt(screen,f"Delete {name}? Type DELETE")
+            if confirmation == "DELETE":
+                delete_member(path,name)
