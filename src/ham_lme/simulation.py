@@ -38,11 +38,18 @@ def simulate(*, days=180, population=100, daily=10, seed=42,
     qualifying = 0
     due_opportunities = due_selected = 0
     daily_debt = []
+    max_gap = 0
+    debt_streak = dict.fromkeys(ids, 0)
+    max_debt_streak = 0
+    due_successes = due_failures = due_discharged = 0
     for day in range(1, days+1):
         at = start+timedelta(days=day)
         due = {i for i in ids if states[i].due(at)}
         due_opportunities += len(due)
         daily_debt.append(len(due))
+        for i in ids:
+            debt_streak[i] = debt_streak[i]+1 if i in due else 0
+        max_debt_streak = max(max_debt_streak, max(debt_streak.values()))
         weights = {i:policy.due_weight*min(policy.overdue_multiplier_cap,
                    states[i].elapsed(at)/states[i].interval_days)
                    if i in due else policy.regular_weight for i in ids}
@@ -53,15 +60,32 @@ def simulate(*, days=180, population=100, daily=10, seed=42,
         for i in chosen:
             correct = draws[i] < 0.8**((day-anchors[i])/learner_interval)
             qualifying += int(correct)
+            max_gap = max(max_gap, day-anchors[i])
+            if i in due:
+                due_successes += int(correct)
+                due_failures += int(not correct)
             counts[i] += 1
             histories[i].append(event(day, correct, correct))
             if not correct:
                 histories[i].append(event(day, True, True))
             states[i] = reconstruct(histories[i], policy)
+            if i in due and not states[i].due(at):
+                due_discharged += 1
+                debt_streak[i] = 0
             anchors[i] = day
     at = start+timedelta(days=days)
     overdue = [max(0.0,(at-states[i].due_at).total_seconds()/86400) for i in ids]
-    return dict(strategy=strategy, seed=seed, days=days, population=population,
+    max_gap = max(max_gap, max(days-anchors[i] for i in ids))
+    final_debt = sorted(x for x in overdue if x > 0)
+    from math import ceil
+    return dict(max_presentation_gap_days=max_gap,
+                max_due_streak_days=max_debt_streak,
+                due_successes=due_successes, due_failures=due_failures,
+                due_discharged=due_discharged,
+                mean_final_overdue_days=mean(final_debt) if final_debt else 0.0,
+                p95_final_overdue_days=final_debt[ceil(.95*len(final_debt))-1] if final_debt else 0.0,
+                population_retention=mean(0.8**((days-anchors[i])/learner_interval) for i in ids),
+                strategy=strategy, seed=seed, days=days, population=population,
                 daily=daily, learner_interval=learner_interval, policy=asdict(policy),
                 reviews=days*daily, qualifying=qualifying,
                 qualifying_rate=qualifying/(days*daily),
@@ -80,7 +104,10 @@ def compare(*, runs=5, seed=42, policy=RetentionPolicy(), alternative=None, **kw
     if alternative is not None:
         scenarios["alternative"] = ("weighted", alternative)
     metrics = ("qualifying_rate", "mean_daily_due", "final_due",
-               "max_overdue_days", "never_reviewed", "min_reviews", "max_reviews")
+               "max_overdue_days", "never_reviewed", "min_reviews", "max_reviews",
+               "max_presentation_gap_days", "max_due_streak_days", "due_successes",
+               "due_failures", "due_discharged", "mean_final_overdue_days",
+               "p95_final_overdue_days", "population_retention")
     results = {name: [] for name in scenarios}
     for i in range(runs):
         # Outcome RNG uses seed+1, so avoid overlapping adjacent seed pairs.
@@ -100,3 +127,14 @@ def compare(*, runs=5, seed=42, policy=RetentionPolicy(), alternative=None, **kw
                 for m in metrics}
     return dict(runs=runs, seeds=[seed+2*i for i in range(runs)],
                 scenarios=results, summary=summaries, paired_differences=differences)
+
+
+def print_comparison(report, stream):
+    """Compact human-readable summary of paired experiments."""
+    print(f"Runs: {report['runs']}; seeds: {', '.join(map(str, report['seeds']))}", file=stream)
+    names = list(report["summary"])
+    print(f"{'Metric':32}" + "".join(f"{name:>15}" for name in names), file=stream)
+    for metric in report["summary"][names[0]]:
+        print(f"{metric:32}" + "".join(
+            f"{report['summary'][name][metric]['mean']:15.3f}" for name in names), file=stream)
+    print("Values are means across seeds; retention and qualifying rates are fractions.", file=stream)
