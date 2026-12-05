@@ -47,6 +47,9 @@ def main(argv=None):
     commands.add_parser("seed-demo")
     retention = commands.add_parser("retention", help="Show retained review deadlines")
     retention.add_argument("--due", action="store_true", help="Show only due reviews")
+    analyze = commands.add_parser("analyze", help="Read-only learning analytics")
+    analyze.add_argument("report", choices=["scheduling"])
+    analyze.add_argument("--format", choices=["text", "json", "csv"], default="text")
     exam = commands.add_parser("exam")
     exam.add_argument("--name")
     exam.add_argument("--questions",type=int,default=10)
@@ -142,6 +145,11 @@ def main(argv=None):
                 return
             if args.command == "export":
                 print(export_session(args.db,resolve_session(args.db,args.session),args.output))
+                return
+            if args.command == "analyze":
+                import sys
+                from .analytics import scheduling, print_scheduling
+                print_scheduling(scheduling(args.db), args.format, sys.stdout)
                 return
             if args.command == "retention":
                 from .retention import history

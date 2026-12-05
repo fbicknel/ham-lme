@@ -218,3 +218,7 @@ Before upgrading an existing nonempty database, create a private SQLite online b
 ### IIb-01k: Selection snapshot
 
 Schema 14 adds nullable versioned JSON selection telemetry to exam_session. Store eligible exact revision IDs and effective weights, selected order, selection mode, timestamp and constraints at session creation; previews do not write. Reviews record their filtered source population. Older sessions have unknown telemetry. Presentation and answer evidence remain in existing tables. Deleting a session removes its snapshot. This first increment does not capture individual reinforcement draws or excluded candidates.
+
+### IIb-01l: Scheduling analyzer
+
+Use `ham-lme analyze scheduling --format text|json|csv` to count eligible, selected, selected-and-answered, and missed initial population opportunities by exact revision. Mean weight describes observed effective weights, not selection probability. Legacy sessions are counted as unknown. The analyzer opens SQLite read-only and uses a consistent read transaction. Counts include archived retained sessions. Required IDs, quotas and focused constraints must be accounted for before interpreting misses as starvation; this initial report does not estimate expected selection probabilities or overdue duration.
