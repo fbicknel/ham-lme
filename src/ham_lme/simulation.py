@@ -10,7 +10,7 @@ from .retention_selection import weighted_sample
 
 
 def simulate(*, days=180, population=100, daily=10, seed=42,
-             strategy="weighted", policy=RetentionPolicy(), learner_interval=5.0):
+             strategy="weighted", policy=RetentionPolicy(), learner_interval=5.0, heterogeneous=False):
     """Start with mastered synthetic revisions; model one review per draw.
 
     Synthetic successful answers reset the learner's independent forgetting
@@ -21,12 +21,17 @@ def simulate(*, days=180, population=100, daily=10, seed=42,
         raise ValueError("Require positive days and 1 <= daily <= population")
     if strategy not in ("weighted", "uniform"):
         raise ValueError("Unknown strategy")
-    if learner_interval <= 0:
+    from math import isfinite
+    if not isfinite(learner_interval) or learner_interval <= 0:
         raise ValueError("Learner interval must be positive")
     rng = random.Random(seed)
     outcomes = random.Random(seed+1)
     start = datetime(2000, 1, 1, tzinfo=timezone.utc)
     ids = list(range(population))
+    groups = {i: ('hard' if i%3 == 0 else 'medium' if i%3 == 1 else 'easy') for i in ids}
+    factors = {'hard': .5, 'medium': 1.0, 'easy': 2.0}
+    intervals = {i: learner_interval*(factors[groups[i]] if heterogeneous else 1) for i in ids}
+    correct_counts = dict.fromkeys(ids, 0)
     def event(day, correct, mastered):
         return Evidence(day, 0, start+timedelta(days=day), correct, "C",
                         1.0, "measured", "mastered" if mastered else "reinforcing",
@@ -58,8 +63,9 @@ def simulate(*, days=180, population=100, daily=10, seed=42,
         # One independent uniform variate per revision/day, shared across strategies.
         draws = {i:outcomes.random() for i in ids}
         for i in chosen:
-            correct = draws[i] < 0.8**((day-anchors[i])/learner_interval)
+            correct = draws[i] < 0.8**((day-anchors[i])/intervals[i])
             qualifying += int(correct)
+            correct_counts[i] += int(correct)
             max_gap = max(max_gap, day-anchors[i])
             if i in due:
                 due_successes += int(correct)
@@ -78,13 +84,25 @@ def simulate(*, days=180, population=100, daily=10, seed=42,
     max_gap = max(max_gap, max(days-anchors[i] for i in ids))
     final_debt = sorted(x for x in overdue if x > 0)
     from math import ceil
-    return dict(max_presentation_gap_days=max_gap,
+    retention = {i:0.8**((days-anchors[i])/intervals[i]) for i in ids}
+    cohorts = {}
+    for group in factors:
+        members = [i for i in ids if groups[i] == group]
+        if members:
+            reviews = sum(counts[i] for i in members)
+            cohorts[group] = dict(population=len(members), interval=intervals[members[0]],
+                reviews=reviews, reviews_per_question=reviews/len(members),
+                qualifying_rate=sum(correct_counts[i] for i in members)/reviews if reviews else None,
+                population_retention=mean(retention[i] for i in members),
+                final_due=sum(states[i].due(at) for i in members),
+                never_reviewed=sum(counts[i]==0 for i in members))
+    return dict(heterogeneous=heterogeneous, cohorts=cohorts, max_presentation_gap_days=max_gap,
                 max_due_streak_days=max_debt_streak,
                 due_successes=due_successes, due_failures=due_failures,
                 due_discharged=due_discharged,
                 mean_final_overdue_days=mean(final_debt) if final_debt else 0.0,
                 p95_final_overdue_days=final_debt[ceil(.95*len(final_debt))-1] if final_debt else 0.0,
-                population_retention=mean(0.8**((days-anchors[i])/learner_interval) for i in ids),
+                population_retention=mean(retention.values()),
                 strategy=strategy, seed=seed, days=days, population=population,
                 daily=daily, learner_interval=learner_interval, policy=asdict(policy),
                 reviews=days*daily, qualifying=qualifying,
@@ -125,7 +143,16 @@ def compare(*, runs=5, seed=42, policy=RetentionPolicy(), alternative=None, **kw
             differences[name+"_minus_weighted"] = {
                 m:summarize([a[m]-b[m] for a,b in zip(rows, results["weighted"])])
                 for m in metrics}
-    return dict(runs=runs, seeds=[seed+2*i for i in range(runs)],
+    cohort_summary = {}
+    if kwargs.get("heterogeneous"):
+        for name, rows in results.items():
+            cohort_summary[name] = {group: {
+                metric:summarize([row["cohorts"][group][metric] for row in rows
+                                  if row["cohorts"][group][metric] is not None])
+                if any(row["cohorts"][group][metric] is not None for row in rows) else None
+                for metric in ("reviews_per_question", "population_retention", "qualifying_rate", "final_due", "never_reviewed")}
+                for group in rows[0]["cohorts"]}
+    return dict(cohort_summary=cohort_summary, runs=runs, seeds=[seed+2*i for i in range(runs)],
                 scenarios=results, summary=summaries, paired_differences=differences)
 
 
@@ -137,10 +164,15 @@ def print_comparison(report, stream):
     for metric in report["summary"][names[0]]:
         print(f"{metric:32}" + "".join(
             f"{report['summary'][name][metric]['mean']:15.3f}" for name in names), file=stream)
+    for name, groups in report.get("cohort_summary", {}).items():
+        print(f"\n{name} difficulty cohorts:", file=stream)
+        for group, metrics in groups.items():
+            print(f"  {group}: " + ", ".join(f"{k}={v['mean']:.3f}" if v else f"{k}=n/a"
+                for k,v in metrics.items()), file=stream)
     print("Values are means across seeds; retention and qualifying rates are fractions.", file=stream)
 
 
-def validate(*, runs=3, seed=42, days=90, population=100, learner_interval=5.0):
+def validate(*, runs=3, seed=42, days=90, population=100, learner_interval=5.0, heterogeneous=False):
     """Exercise three study budgets and check deterministic accounting invariants."""
     if population < 4:
         raise ValueError("Validation requires at least four questions")
@@ -151,7 +183,7 @@ def validate(*, runs=3, seed=42, days=90, population=100, learner_interval=5.0):
     violations = []
     for name, daily in budgets.items():
         report = compare(runs=runs, seed=seed, days=days, population=population,
-                         daily=daily, learner_interval=learner_interval)
+                         daily=daily, learner_interval=learner_interval, heterogeneous=heterogeneous)
         workloads[name] = dict(daily=daily, report=report)
         for strategy, rows in report["scenarios"].items():
             for row in rows:
