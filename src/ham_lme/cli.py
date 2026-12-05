@@ -105,6 +105,7 @@ def main(argv=None):
         command.add_argument('--due', action='store_true', help='Select due mastered questions')
     for command in (exam, resume, review):
         command.add_argument("--minutes", type=float, help="Active study budget for this invocation")
+        command.add_argument("--text-mastery", action="store_true", help="Suppress graphical mastery progress")
         command.add_argument("--show-active-mastery", action="store_true", help="Show individual mastery before answering")
     args = parser.parse_args(argv)
     try:
@@ -317,6 +318,8 @@ def main(argv=None):
                 options['instant'] = True
             if args.active_right:
                 options['active_right'] = True
+            if args.text_mastery:
+                options['text_mastery'] = True
             if args.show_active_mastery:
                 options['show_active_mastery'] = True
             if run(args.db,sid,**options) == 'discarded':
