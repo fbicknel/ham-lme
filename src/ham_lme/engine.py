@@ -64,11 +64,17 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
         if unseen:
             if weak or due or include or quotas is not None:
                 raise ValueError("Unseen selection cannot be combined with focus, required IDs or quotas")
-            answered = {r[0] for r in db.execute("""
-                SELECT DISTINCT e.question_id FROM exam_question e JOIN attempt a
-                ON a.session_id=e.session_id AND a.position=e.position
+            allocated = {r[0] for r in db.execute("""
+                SELECT question_id FROM adaptive_candidate WHERE initial=1
+                UNION
+                SELECT question_id FROM exam_question
+                WHERE NOT EXISTS (SELECT 1 FROM adaptive_exam
+                    WHERE adaptive_exam.session_id=exam_question.session_id)
+                UNION
+                SELECT e.question_id FROM exam_question e JOIN attempt a
+                    ON a.session_id=e.session_id AND a.position=e.position
             """)}
-            rows = [r for r in rows if r["id"] not in answered]
+            rows = [r for r in rows if r["id"] not in allocated]
             if not rows:
                 raise NoEligibleQuestions("No unseen questions remain in the selected repertoire")
             count = min(count,len(rows)) if count is not None else len(rows)

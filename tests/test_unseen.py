@@ -21,11 +21,12 @@ def test_unseen_exhaustion(sample_db):
     assert coverage_report(sample_db,("T",),synthetic=True)["coverage"] == 1
 
 
-def test_unseen_unanswered_remain_eligible(sample_db):
+def test_unseen_unanswered_allocations_excluded(sample_db):
     questions = select_questions(sample_db,None,("T",),synthetic=True,unseen=True)
     create_session(sample_db,questions[:1])
     again = select_questions(sample_db,None,("T",),synthetic=True,unseen=True)
-    assert {q.id for q in questions} == {q.id for q in again}
+    assert {q.id for q in questions[1:]} == {q.id for q in again}
+    assert coverage_report(sample_db,('T',),synthetic=True)['answered'] == 0
 
 
 def test_unseen_conflicting_focus(sample_db):

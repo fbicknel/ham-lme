@@ -77,7 +77,7 @@ def main(argv=None):
     exam.add_argument("--synthetic",action="store_true")
     exam.add_argument("--seed",type=int)
     exam.add_argument("--plan",type=Path)
-    exam.add_argument("--unseen", action="store_true", help="Select only questions without submitted answers")
+    exam.add_argument("--unseen", action="store_true", help="Select questions not allocated to an examination or answered")
     exam.add_argument("--subset",type=Path,help="Use exact fixed question membership")
     subset = commands.add_parser("save-subset",help="Save initial membership of an examination")
     subset.add_argument("session")
