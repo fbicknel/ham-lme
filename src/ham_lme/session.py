@@ -293,6 +293,32 @@ def _question_history(db, qid):
     return {"presentations": row[0], "incorrect": row[1]}
 
 
+def response_history(db, qid):
+    rows = db.execute("""SELECT a.correct FROM attempt a JOIN exam_question q
+        ON q.session_id=a.session_id AND q.position=a.position
+        WHERE q.question_id=? ORDER BY a.rowid DESC LIMIT 20""", (qid,)).fetchall()
+    return "".join("|" if r[0] else "." for r in reversed(rows))
+
+
+def visual_question_history(path, qid):
+    with closing(connect(path)) as db:
+        return {**_question_history(db, qid), "symbols": response_history(db, qid)}
+
+
+def retention_feedback(path, sid, position, policy):
+    from .retention import history
+    from .retention_state import reconstruct
+    with closing(connect(path)) as db:
+        row = db.execute("SELECT question_id FROM exam_question WHERE session_id=? AND position=?", (sid, position)).fetchone()
+        if row is None:
+            return None
+        events = history(db, row[0])
+        index = next((i for i, e in enumerate(events) if e.session_id == sid and e.position == position), None)
+        if index is None:
+            return None
+        return reconstruct(events[:index], policy), reconstruct(events[:index+1], policy)
+
+
 def question_history(path, qid):
     """Retained answered presentations for this exact question revision."""
     with closing(connect(path)) as db:
@@ -310,7 +336,7 @@ def question_feedback(path, sid, position, *, answered=False):
         if row is None:
             return None
         qid = row["question_id"]
-        history = _question_history(db, qid)
+        history = {**_question_history(db, qid), "symbols": response_history(db, qid)}
         prior = None
         if answered:
             event = db.execute("SELECT * FROM mastery_event WHERE session_id=? AND position=?",

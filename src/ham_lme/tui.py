@@ -9,7 +9,7 @@ from .config import load_config
 from .figure_viewer import FigureManager
 from .desktop_viewer import DesktopViewer
 from .export import export_session
-from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback, question_history
+from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback, question_history, visual_question_history, retention_feedback
 
 def choice_labels(q):
     return "ABCD"[:len(q.choices)]
@@ -82,7 +82,7 @@ def mastery_lines(report):
     return lines
 
 
-def feedback_lines(info, *, answered=False):
+def feedback_lines(info, *, answered=False, width=None):
     if info is None:
         return []
     def label(status, level):
@@ -103,14 +103,38 @@ def feedback_lines(info, *, answered=False):
         lines[0] += f" | Cycle {cycle}/{limit}" if limit is not None else f" | Cycle {cycle} (unlimited)"
     if answered and info["interval"] is not None:
         lines.append(f"Next reinforcement: after {info['interval']} intervening {'question' if info['interval'] == 1 else 'questions'} (minimum)")
-    lines.append(history_line(info))
+    lines.append(history_line(info, width=width))
     return lines
 
 
-def history_line(info):
+def history_line(info, *, width=None):
     total = info["presentations"]
     correct = total - info["incorrect"]
-    return f"History: {correct}/{total} correct ({correct/total:.0%})" if total else "History: 0/0 correct (unanswered)"
+    if not total:
+        return "History: 0/0 correct (unanswered)"
+    stats = f"{correct}/{total} correct ({correct/total:.0%})"
+    symbols = info.get("symbols", "")[-20:]
+    if not symbols:
+        return "History: " + stats
+    limit = 20 if width is None else max(0, width - len("History:  ") - len(stats))
+    if total > min(limit, len(symbols)):
+        keep = 20 if width is None else max(0, limit - 2)
+        symbols = "__" + (symbols[-keep:] if keep else "")
+    return f"History: {symbols} {stats}"
+
+
+def retention_lines(states):
+    if states is None:
+        return []
+    before, after = states
+    if after is None:
+        return []
+    interval = f"{after.interval_days:g} days"
+    if before is not None:
+        interval = (f"{before.interval_days:g} -> {interval}"
+                    if before.interval_days != after.interval_days else interval + " (unchanged)")
+    return ["Review interval: " + interval,
+            "Next review: " + after.due_at.strftime("%Y-%m-%d %H:%M UTC")]
 
 
 def wrap_lines(lines, width):
@@ -138,6 +162,9 @@ def help_lines():
             key("Enter", "Submit (unless instant mode)"),
             key("Backspace", "Edit answer"), key("Esc", "Clear entry"), "",
             "CONFIDENCE", CREG, "",
+            "History: | correct; . incorrect; __ earlier responses omitted.",
+            "Counts include all retained answers; confidence does not affect correctness.",
+            "Cycles count reinforcement attempts; a failed cycle restarts reinforcement.", "",
             "DISPLAY AND NAVIGATION", key("Space", "Pause; Space or Esc resumes"),
             key("m", "Toggle active mastery (adaptive exams)"),
             key("Up/Down", "Scroll active question"),
@@ -277,12 +304,15 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         attempts = load_attempts(path,sid)
         stats = session_statistics(path,sid)
         report = mastery_report(path,sid)
+        ax,aw = (mid+3,w-mid-5) if active_right else (2,mid-4)
+        rx,rw = (2,mid-4) if active_right else (mid+3,w-mid-5)
         left = ["PREVIOUS QUESTION", ""]
         left += evaluation_lines(attempts[-1]) if attempts else [f"Session {sid}", "No answers yet."]
         if report is not None and attempts:
-            left += feedback_lines(question_feedback(path,sid,status["answered"]-1,answered=True),answered=True)
+            left += feedback_lines(question_feedback(path,sid,status["answered"]-1,answered=True),answered=True,width=rw-2)
+            left += retention_lines(retention_feedback(path,sid,status["answered"]-1,load_config().retention))
         elif attempts:
-            left.append(history_line(question_history(path, attempts[-1].question.id)))
+            left.append(history_line(visual_question_history(path, attempts[-1].question.id), width=rw-2))
         left += ["", "RUNNING SCORE", *(mastery_score_lines(report) if report is not None else score_lines(stats))]
         if report is not None:
             left += ["", *mastery_lines(report)]
@@ -298,9 +328,9 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         if current:
             if report is not None and show_active_mastery:
                 right += [f"Class {current[1].license_class} | {current[1].official_id}"]
-                right += feedback_lines(question_feedback(path,sid,current[0])) + [""]
+                right += feedback_lines(question_feedback(path,sid,current[0]), width=aw) + [""]
             elif show_active_mastery:
-                right += [history_line(question_history(path, current[1].id)), ""]
+                right += [history_line(visual_question_history(path, current[1].id), width=aw), ""]
             right += question_lines(current[1])
         else:
             if export_message is None:
