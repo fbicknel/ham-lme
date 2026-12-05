@@ -69,3 +69,34 @@ def simulate(*, days=180, population=100, daily=10, seed=42,
                 mean_daily_due=mean(daily_debt), final_due=sum(states[i].due(at) for i in ids),
                 max_overdue_days=max(overdue), never_reviewed=sum(n==0 for n in counts.values()),
                 min_reviews=min(counts.values()), max_reviews=max(counts.values()))
+
+
+def compare(*, runs=5, seed=42, policy=RetentionPolicy(), alternative=None, **kwargs):
+    """Paired synthetic experiments; summarize variation across independent seeds."""
+    from statistics import stdev
+    if runs < 1:
+        raise ValueError("Runs must be positive")
+    scenarios = {"uniform": ("uniform", policy), "weighted": ("weighted", policy)}
+    if alternative is not None:
+        scenarios["alternative"] = ("weighted", alternative)
+    metrics = ("qualifying_rate", "mean_daily_due", "final_due",
+               "max_overdue_days", "never_reviewed", "min_reviews", "max_reviews")
+    results = {name: [] for name in scenarios}
+    for i in range(runs):
+        # Outcome RNG uses seed+1, so avoid overlapping adjacent seed pairs.
+        run_seed = seed + 2*i
+        for name, (strategy, p) in scenarios.items():
+            results[name].append(simulate(seed=run_seed, strategy=strategy, policy=p, **kwargs))
+    def summarize(values):
+        return dict(mean=mean(values), minimum=min(values), maximum=max(values),
+                    sd=stdev(values) if len(values)>1 else None)
+    summaries = {}
+    differences = {}
+    for name, rows in results.items():
+        summaries[name] = {m:summarize([r[m] for r in rows]) for m in metrics}
+        if name != "weighted":
+            differences[name+"_minus_weighted"] = {
+                m:summarize([a[m]-b[m] for a,b in zip(rows, results["weighted"])])
+                for m in metrics}
+    return dict(runs=runs, seeds=[seed+2*i for i in range(runs)],
+                scenarios=results, summary=summaries, paired_differences=differences)
