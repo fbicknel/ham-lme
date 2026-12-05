@@ -73,6 +73,10 @@ def main(argv=None):
     exam.add_argument("--synthetic",action="store_true")
     exam.add_argument("--seed",type=int)
     exam.add_argument("--plan",type=Path)
+    exam.add_argument("--subset",type=Path,help="Use exact fixed question membership")
+    subset = commands.add_parser("save-subset",help="Save initial membership of an examination")
+    subset.add_argument("session")
+    subset.add_argument("output",type=Path)
     exam.add_argument("--adaptive",action="store_true",help="Enable mastery reinforcement")
     budget = exam.add_mutually_exclusive_group()
     budget.add_argument("--max-mastery-cycles",type=int)
@@ -240,6 +244,11 @@ def main(argv=None):
                           f"{state.estimated_retention(at, policy):.1%}  "
                           f"{state.due_at.isoformat()}  {'due' if due else 'scheduled'}")
                 return
+            if args.command == "save-subset":
+                from .subsets import save_subset
+                save_subset(args.db, resolve_session(args.db,args.session), args.output)
+                print(f"Subset saved: {args.output}")
+                return
             if args.command == "exam":
                 plan = load_plan(args.plan) if args.plan else None
                 policy = plan.mastery if plan else None
@@ -247,7 +256,13 @@ def main(argv=None):
                 if (args.weak or args.due) and not adaptive:
                     raise ValueError('Focused examinations require --adaptive')
                 config = load_config() if adaptive else None
-                questions = select_questions(args.db,plan.questions if plan else args.questions,
+                if args.subset:
+                    if plan or args.weak or args.due or args.synthetic:
+                        raise ValueError("Subset cannot be combined with plan, focus or synthetic selection")
+                    from .subsets import load_subset
+                    questions = load_subset(args.db,args.subset,seed=args.seed)
+                else:
+                    questions = select_questions(args.db,plan.questions if plan else args.questions,
                     plan.classes if plan else args.classes.upper().split(","),
                     synthetic=args.synthetic,seed=args.seed,
                     shuffle_questions=plan.randomize_questions if plan else True,
@@ -264,7 +279,7 @@ def main(argv=None):
                         if args.max_mastery_cycles < 1:
                             raise ValueError("Cycle budget must be positive")
                         policy = Policy(policy.backoff, args.max_mastery_cycles)
-                    wider = select_questions(args.db,None,
+                    wider = [] if args.subset else select_questions(args.db,None,
                         plan.classes if plan else args.classes.upper().split(","),
                         synthetic=args.synthetic,shuffle_questions=False,shuffle_answers=False)
                     sid = create_session(args.db,questions,adaptive=True,mastery_policy=policy,
