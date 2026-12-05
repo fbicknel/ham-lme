@@ -214,3 +214,7 @@ Completion reports split mastered initial questions into review due and not due,
 ### IIb-01k.0: Migration safety
 
 Before upgrading an existing nonempty database, create a private SQLite online backup beside it, named with its original schema version and a unique suffix. Verify integrity and schema version before migration. Apply all pending migrations in one transaction; abort on backup failure. No backup is created for a new database or a no-op migration. Retain backups until the operator explicitly removes them. Close all application instances before migration or recovery. To downgrade, preserve the upgraded database and its sidecars, then copy the verified pre-upgrade backup to a separate database path and use the matching older application. Never overwrite a live database or mix its WAL/SHM files with a restored snapshot. Changes made after the backup will not be in the restored copy.
+
+### IIb-01k: Selection snapshot
+
+Schema 14 adds nullable versioned JSON selection telemetry to exam_session. Store eligible exact revision IDs and effective weights, selected order, selection mode, timestamp and constraints at session creation; previews do not write. Reviews record their filtered source population. Older sessions have unknown telemetry. Presentation and answer evidence remain in existing tables. Deleting a session removes its snapshot. This first increment does not capture individual reinforcement draws or excluded candidates.

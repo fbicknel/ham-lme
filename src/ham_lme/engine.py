@@ -27,6 +27,13 @@ class Attempt:
     confidence: str
     correct: bool
 
+class SelectedQuestions(list):
+    """List-compatible population carrying its selection snapshot."""
+    def __init__(self, questions, telemetry):
+        super().__init__(questions)
+        self.telemetry = telemetry
+
+
 def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                      seed=None, shuffle_questions=True, shuffle_answers=True,
                      include=(), quotas=None, retention_at=None, retention_policy=RetentionPolicy(), weak=False, due=False):
@@ -36,6 +43,7 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
         raise ValueError("Select valid license classes")
     if count is not None and (type(count) is not int or count < 1):
         raise ValueError("Question count must be positive")
+    selection_at = retention_at or datetime.now(timezone.utc)
     day = as_of or date.today().isoformat()
     rng = random.Random(seed)
     answer_rng = random.Random(rng.getrandbits(128))
@@ -57,7 +65,7 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             if include or quotas is not None:
                 raise ValueError('Focused selection cannot use required IDs or quotas')
             ranked = focused_ids(db, (r['id'] for r in rows),
-                retention_at or datetime.now(timezone.utc), retention_policy, weak=weak, due=due)
+                selection_at, retention_policy, weak=weak, due=due)
             if not ranked:
                 raise NoEligibleQuestions('No eligible weak or due questions')
             by_revision = {r['id']: r for r in rows}
@@ -76,7 +84,7 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             raise ValueError("Unavailable required questions: " + ", ".join(sorted(missing)))
         selected = [by_id[i] for i in include]
         remaining = [r for r in rows if r["official_id"] not in include]
-        weights = selection_weights(db, (r['id'] for r in rows), retention_at or datetime.now(timezone.utc), retention_policy) if (weak or due or retention_at is not None) else None
+        weights = selection_weights(db, (r['id'] for r in rows), selection_at, retention_policy) if (weak or due or retention_at is not None) else None
         def sample(items, n):
             return weighted_sample(items, n, weights, rng, key=lambda r: r['id']) if weights is not None else rng.sample(items, n)
         if quotas is None:
@@ -104,7 +112,15 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             questions.append(Question(row["id"], row["official_id"],
                 row["license_class"], row["revision"], row["wording"],
                 tuple(choices), row["correct_choice"], row["figure"]))
-    return questions
+    return SelectedQuestions(questions, {
+        'version': 1, 'at': selection_at.isoformat(),
+        'mode': 'weighted' if weights is not None else 'uniform',
+        'weak': weak, 'due': due, 'classes': list(classes),
+        'quotas': quotas, 'required': list(include),
+        'eligible': [[r['id'], weights[r['id']] if weights is not None else 1.0] for r in rows],
+        'selected': [q.id for q in questions],
+        'ordered': not shuffle_questions,
+    })
 
 def parse_answer(value):
     match = re.fullmatch(r"([A-D])-?([CREG])", value.strip().upper())

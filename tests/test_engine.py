@@ -63,3 +63,20 @@ def test_reasoned_qualifies(sample_db):
     q = select(sample_db, 1, "T")[0]
     letter = next(d for d,c in zip("ABCD",q.choices) if c[0]==q.correct_choice)
     assert statistics([evaluate(q,letter+"R")])["overall"]["mastery"] == 1
+
+
+def test_selection_telemetry_persisted(sample_db):
+    import json
+    from contextlib import closing
+    from ham_lme.database import connect
+    from ham_lme.session import create_session
+    questions = select(sample_db, 3, "T", seed=42)
+    with closing(connect(sample_db)) as db:
+        assert db.execute("SELECT count(*) FROM exam_session").fetchone()[0] == 0
+    sid = create_session(sample_db, questions)
+    with closing(connect(sample_db)) as db:
+        data = json.loads(db.execute("SELECT selection_telemetry FROM exam_session WHERE id=?", (sid,)).fetchone()[0])
+    assert data["mode"] == "uniform"
+    assert len(data["eligible"]) == 10
+    assert all(weight == 1 for _, weight in data["eligible"])
+    assert data["selected"] == [q.id for q in questions]
