@@ -98,6 +98,14 @@ def mastery_segments(status, level, levels, width=None):
     return prefix + "[" + "#"*shown + "-"*(available-shown) + "]" + suffix
 
 
+def progress_category(line):
+    match = re.search(r"(\d+)/(\d+)$",line)
+    if not match:
+        return None
+    earned,total = map(int,match.groups())
+    return "full" if earned == total else "partial" if earned else "empty"
+
+
 def feedback_lines(info, *, answered=False, width=None, graphical=True):
     if info is None:
         return []
@@ -245,12 +253,12 @@ def pause_screen(screen):
 def instant_complete(entry):
     return re.fullmatch(r"[A-D]-?[CREG]", entry, re.I) is not None
 
-def run(path, sid, *, instant=False, active_right=False, show_active_mastery=False, new_examination=False, minutes=None):
+def run(path, sid, *, instant=False, active_right=False, show_active_mastery=False, new_examination=False, minutes=None, text_mastery=False):
     checkpoint = session_checkpoint(path, sid)
     with DesktopViewer() as backend:
         backend.check_available()
         with FigureManager(backend) as figures:
-            result = curses.wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery,load_config().idle_timeout_seconds,minutes)
+            result = curses.wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery,load_config().idle_timeout_seconds,minutes,text_mastery)
     if result == 'discarded':
         if new_examination:
             discard_session(path, sid)
@@ -281,7 +289,7 @@ def evaluation_border(screen, x, width, height, attr):
         screen.addstr(y,right,vertical,attr)
 
 
-def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False,idle_timeout_seconds=0,minutes=None):
+def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False,idle_timeout_seconds=0,minutes=None,text_mastery=False):
     from .study_timer import StudyTimer
     timer = StudyTimer(minutes, time.monotonic())
     screen.keypad(True)
@@ -290,6 +298,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
     z_pending = False
     good = curses.A_BOLD | curses.A_REVERSE
     bad = curses.A_UNDERLINE
+    partial = curses.A_BOLD
     if curses.has_colors():
         try:
             curses.start_color()
@@ -298,6 +307,11 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             curses.init_pair(2,curses.COLOR_RED,-1)
             good = curses.A_BOLD | curses.color_pair(1)
             bad = curses.A_BOLD | curses.color_pair(2)
+            try:
+                curses.init_pair(3,curses.COLOR_YELLOW,-1)
+                partial = curses.A_BOLD | curses.color_pair(3)
+            except curses.error:
+                pass
         except curses.error:
             pass
     entry = ""
@@ -340,7 +354,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         left = ["PREVIOUS QUESTION", ""]
         left += evaluation_lines(attempts[-1]) if attempts else [f"Session {sid}", "No answers yet."]
         if report is not None and attempts:
-            left += feedback_lines(question_feedback(path,sid,status["answered"]-1,answered=True),answered=True,width=rw-2)
+            left += feedback_lines(question_feedback(path,sid,status["answered"]-1,answered=True),answered=True,width=rw-2,graphical=not text_mastery)
             left += retention_lines(retention_feedback(path,sid,status["answered"]-1,load_config().retention))
         elif attempts:
             left.append(history_line(visual_question_history(path, attempts[-1].question.id), width=rw-2))
@@ -359,7 +373,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         if current:
             if report is not None and show_active_mastery:
                 right += [f"Class {current[1].license_class} | {current[1].official_id}"]
-                right += feedback_lines(question_feedback(path,sid,current[0]), width=aw) + [""]
+                right += feedback_lines(question_feedback(path,sid,current[0]), width=aw,graphical=not text_mastery) + [""]
             elif show_active_mastery:
                 right += [history_line(visual_question_history(path, current[1].id), width=aw), ""]
             right += question_lines(current[1])
@@ -405,6 +419,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 attr = curses.A_BOLD if line in HELP_HEADINGS or line in ("HELP / ABOUT","PREVIOUS QUESTION","RUNNING SCORE","EXAM COMPLETE","CORRECT","INCORRECT") or line.startswith("QUESTION ") else curses.A_NORMAL
                 if i == 0 and line in ("CORRECT","INCORRECT"):
                     attr |= good if line == "CORRECT" else bad
+                if line.startswith("Progress: "):
+                    attr |= {"empty":bad,"partial":partial,"full":good}.get(progress_category(line),0)
                 screen.addnstr(y+(2 if i == 0 else 0),x,line,width,attr | styles.get(y+offset,0))
             if i == 1:
                 visible = min(capacity,len(wrapped)-offsets[i])
