@@ -4,6 +4,21 @@ import random
 from dataclasses import asdict
 from .mastery import Status
 from .mastery_store import current_state
+from .difficulty import summarize
+from .retention import history
+
+
+def filler_weight(evidence):
+    """Bounded historical difficulty bonus; never exclude a mastered candidate."""
+    return 1.0 + summarize(evidence)["difficulty"]
+
+
+def choose_filler(db, sid, candidates, rng=random):
+    if not candidates:
+        return None
+    weights = [filler_weight([e for e in history(db, row['question_id'])
+                              if e.session_id != sid]) for row in candidates]
+    return rng.choices(candidates, weights=weights, k=1)[0]
 
 
 def configure(db, sid, initial, wider, shuffle_answers):
@@ -45,7 +60,7 @@ def schedule(db, sid):
         local = [r for r in filler if r["initial"]]
         filler = local or filler
         alternatives = [r for r in filler if not presented or r["question_id"] != presented[-1]]
-        chosen = random.choice(alternatives or filler) if filler else None
+        chosen = choose_filler(db, sid, alternatives or filler)
     else:
         chosen = None
     if chosen is None:
