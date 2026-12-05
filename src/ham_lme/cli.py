@@ -46,6 +46,7 @@ def main(argv=None):
             command.add_argument("--yes", action="store_true", required=True)
     pool_cli.configure(commands.add_parser("pool"))
     commands.add_parser("seed-demo")
+    commands.add_parser("demo", help="Run isolated five-question mastery and retention walkthrough")
     retention = commands.add_parser("retention", help="Show retained review deadlines")
     retention.add_argument("--due", action="store_true", help="Show only due reviews")
     analyze = commands.add_parser("analyze", help="Read-only learning analytics")
@@ -107,6 +108,10 @@ def main(argv=None):
         if getattr(args,"minutes",None) is not None:
             from .study_timer import StudyTimer
             StudyTimer(args.minutes,0)
+        if args.command == "demo":
+            from .demo import demonstrate
+            demonstrate(sys.stdout)
+            return
         if args.command == "simulate":
             from .simulation import simulate, compare, print_comparison, validate, print_validation
             from dataclasses import replace
