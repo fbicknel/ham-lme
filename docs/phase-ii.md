@@ -210,3 +210,7 @@ Replace strict focused priority with weighted draws without replacement. Regular
 Record selection opportunities and effective weights (01k), add read-only text/CSV analytics (01l), and isolated seeded virtual-time simulations (01m). Measure normalized overdue duration, missed eligible opportunities, correctness, confidence, latency and calibration with sample sizes. Starvation prevention is conditional on evidence. Phase III adds product dashboards, topic and multi-learner analytics.
 
 Completion reports split mastered initial questions into review due and not due, evaluated at report creation and retained in the existing final report snapshot. Older snapshots remain readable without the new fields. External fillers are reported separately.
+
+### IIb-01k.0: Migration safety
+
+Before upgrading an existing nonempty database, create a private SQLite online backup beside it, named with its original schema version and a unique suffix. Verify integrity and schema version before migration. Apply all pending migrations in one transaction; abort on backup failure. No backup is created for a new database or a no-op migration. Retain backups until the operator explicitly removes them. Close all application instances before migration or recovery. To downgrade, preserve the upgraded database and its sidecars, then copy the verified pre-upgrade backup to a separate database path and use the matching older application. Never overwrite a live database or mix its WAL/SHM files with a restored snapshot. Changes made after the backup will not be in the restored copy.

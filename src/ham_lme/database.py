@@ -1,5 +1,9 @@
 """SQLite connection and explicit schema migration."""
 import sqlite3
+import os
+import tempfile
+from pathlib import Path
+import logging
 from contextlib import closing
 
 MIGRATIONS = (
@@ -210,19 +214,46 @@ def connect(path):
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
 
+def _backup_before_migration(db, path, version):
+    """Create a private, verified SQLite snapshot, including committed WAL data."""
+    path = Path(path)
+    fd, name = tempfile.mkstemp(prefix=path.name + f".schema-{version}-",
+                                suffix=".bak", dir=path.parent)
+    os.close(fd)
+    try:
+        with closing(sqlite3.connect(name)) as backup:
+            db.backup(backup)
+            if backup.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                raise ValueError("Migration backup failed integrity check")
+            if backup.execute("PRAGMA user_version").fetchone()[0] != version:
+                raise ValueError("Migration backup schema version changed")
+        with open(name, "rb") as snapshot:
+            os.fsync(snapshot.fileno())
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
+    return name
+
+
 def migrate(path):
-    """Apply pending migrations atomically; return applied version numbers."""
-    applied = []
+    """Back up existing databases and apply all pending migrations atomically."""
+    existed = Path(path).exists() and Path(path).stat().st_size > 0
     with closing(connect(path)) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version > len(MIGRATIONS):
+        target = len(MIGRATIONS)
+        if version > target:
             raise ValueError("Database schema is newer than this application")
-        for number in range(version + 1, len(MIGRATIONS) + 1):
-            try:
-                db.executescript("BEGIN IMMEDIATE;\n" + MIGRATIONS[number - 1]
-                                 + f"\nPRAGMA user_version = {number};\nCOMMIT;")
-            except sqlite3.Error:
-                db.rollback()
-                raise
-            applied.append(number)
-    return applied
+        if version == target:
+            return []
+        if existed:
+            backup = _backup_before_migration(db, path, version)
+            logging.getLogger(__name__).warning(
+                "Database migration %s -> %s; verified backup: %s", version, target, backup)
+        try:
+            db.executescript("BEGIN IMMEDIATE;\n" +
+                             "\n".join(MIGRATIONS[version:]) +
+                             f"\nPRAGMA user_version = {target};\nCOMMIT;")
+        except BaseException:
+            db.rollback()
+            raise
+        return list(range(version + 1, target + 1))
