@@ -13,6 +13,10 @@ class RetentionPolicy:
     success_multiplier: float = 2.0
     failure_penalty_base: float = 0.8
     review_threshold: float = 0.8
+    regular_weight: float = 1.0
+    weak_weight: float = 2.0
+    due_weight: float = 3.0
+    overdue_multiplier_cap: float = 5.0
 
     def __post_init__(self):
         for name, value in vars(self).items():
@@ -24,6 +28,8 @@ class RetentionPolicy:
             raise ValueError("Invalid positive interval or recovery window")
         if self.success_multiplier <= 1 or not 0 < self.failure_penalty_base < 1:
             raise ValueError("Invalid interval multipliers")
+        if not 0 < self.regular_weight <= self.weak_weight <= self.due_weight or self.overdue_multiplier_cap < 1:
+            raise ValueError("Invalid selection weights")
         if not 0 < self.review_threshold < 1:
             raise ValueError("Invalid review threshold")
 

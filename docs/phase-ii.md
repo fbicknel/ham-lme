@@ -201,3 +201,11 @@ History: __||.||||||||.|||||||| 87/100 correct (87%)
 ```
 
 Time-limited study is deferred until after retention integration.
+
+### IIb-01j: Weighted selection
+
+Replace strict focused priority with weighted draws without replacement. Regular, weak and due defaults are 1, 2 and 3; due weight increases with elapsed/interval, capped at 5 times base due weight. Existing explicit outstanding quotas and reinforcement spacing remain intact. Conventional selection remains unchanged when no retention timestamp is supplied.
+
+### IIb-01k–01m: Engineering analytics
+
+Record selection opportunities and effective weights (01k), add read-only text/CSV analytics (01l), and isolated seeded virtual-time simulations (01m). Measure normalized overdue duration, missed eligible opportunities, correctness, confidence, latency and calibration with sample sizes. Starvation prevention is conditional on evidence. Phase III adds product dashboards, topic and multi-learner analytics.
