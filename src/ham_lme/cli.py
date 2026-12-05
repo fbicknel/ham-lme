@@ -51,7 +51,9 @@ def main(argv=None):
     retention = commands.add_parser("retention", help="Show retained review deadlines")
     retention.add_argument("--due", action="store_true", help="Show only due reviews")
     analyze = commands.add_parser("analyze", help="Read-only learning analytics")
-    analyze.add_argument("report", choices=["scheduling", "retention", "selection", "calibration", "difficulty"])
+    analyze.add_argument("report", choices=["scheduling", "retention", "selection", "calibration", "difficulty", "coverage"])
+    analyze.add_argument("--classes", default="T,G,E")
+    analyze.add_argument("--synthetic", action="store_true")
     analyze.add_argument("--trials", type=int, default=1000)
     analyze.add_argument("--seed", type=int, default=42)
     analyze.add_argument("--format", choices=["text", "json", "csv"], default="text")
@@ -217,7 +219,10 @@ def main(argv=None):
                 return
             if args.command == "analyze":
                 from .analytics import scheduling, print_scheduling
-                if args.report == "calibration":
+                if args.report == "coverage":
+                    from .coverage import coverage_report, print_coverage
+                    print_coverage(coverage_report(args.db, args.classes.upper().split(","), synthetic=args.synthetic), args.format, sys.stdout)
+                elif args.report == "calibration":
                     from .calibration import calibration_report, print_calibration
                     print_calibration(calibration_report(args.db, load_config().retention), args.format, sys.stdout)
                 elif args.report == "selection":

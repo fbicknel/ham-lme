@@ -263,4 +263,6 @@ Interactive demonstration now uses adaptive review sessions with the five-questi
 
 II-06 visual foundation: per-question ASCII segmented progress line derived from session backoff length, with exact numeric count and width-aware compression. Existing textual transitions, cycles, spacing, history and active opt-in retained. Color/circular rendering and user-facing text-only switch remain follow-up work. No migration.
 
+### IIb-C: Repertoire coverage
+Coverage is a submitted answer against an exact question revision, independent of correctness or confidence. C1: read-only coverage diagnostics for latest effective nonwithdrawn pools, by class and combined; text/JSON/CSV. C2: explicit unseen selection. C3: default coverage-first adaptive selection with weighted fallback. C4: menu and dashboard. C5: collection coverage. C6: gap-targeted examinations. Unfinished allocations are not coverage; reservation semantics remain to be designed. Conventional random selection remains unchanged.
 Segmented mastery progress uses red for zero, yellow for partial, green for full; existing numeric and textual status distinguishes unseen and deferred. Monochrome uses existing terminal attributes. CLI exam/review/resume accept --text-mastery for invocation-local text-only feedback. Menu defaults to graphical feedback.
