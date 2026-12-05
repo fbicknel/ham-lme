@@ -64,6 +64,7 @@ def main(argv=None):
     simulation.add_argument("--runs", type=int, default=1)
     simulation.add_argument("--alternative-due-weight", type=float)
     simulation.add_argument("--alternative-success-multiplier", type=float)
+    simulation.add_argument("--heterogeneous", action="store_true", help="Use three synthetic difficulty cohorts")
     simulation.add_argument("--learner-interval", type=float, default=5.0)
     exam = commands.add_parser("exam")
     exam.add_argument("--name")
@@ -110,7 +111,7 @@ def main(argv=None):
                 if overrides or args.strategy != "compare":
                     raise ValueError("Validation requires default policies and compare strategy")
                 report = validate(runs=args.runs, seed=args.seed, days=args.days,
-                    population=args.population, learner_interval=args.learner_interval)
+                    population=args.population, learner_interval=args.learner_interval, heterogeneous=args.heterogeneous)
                 if args.format == "text":
                     print_validation(report, sys.stdout)
                 else:
@@ -124,7 +125,7 @@ def main(argv=None):
                 alternative = replace(RetentionPolicy(), **overrides) if overrides else None
                 report = compare(runs=args.runs, seed=args.seed, alternative=alternative,
                     days=args.days, population=args.population, daily=args.daily,
-                    learner_interval=args.learner_interval)
+                    learner_interval=args.learner_interval, heterogeneous=args.heterogeneous)
                 if args.format == "text":
                     print_comparison(report, sys.stdout)
                 else:
@@ -134,7 +135,7 @@ def main(argv=None):
             for strategy in strategies:
                 print(json.dumps(simulate(days=args.days, population=args.population,
                     daily=args.daily, seed=args.seed, strategy=strategy,
-                    learner_interval=args.learner_interval), indent=2))
+                    learner_interval=args.learner_interval, heterogeneous=args.heterogeneous), indent=2))
             return
         if args.command == "uninstall":
             from .uninstall import main as uninstall_main
