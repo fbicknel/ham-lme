@@ -12,7 +12,7 @@ from .retention_policy import RetentionPolicy
 from .mastery import Policy
 
 
-def demonstrate(stream):
+def demonstrate(stream, *, interactive=False, read=input):
     with TemporaryDirectory(prefix="ham-lme-demo-") as directory:
         path = Path(directory)/"demo.db"
         seed(path)
@@ -47,4 +47,69 @@ def demonstrate(stream):
             for days in (0,1,2,7,30):
                 due = focused_ids(db,ids,now+timedelta(days=days),policy,due=True)
                 print(f"Simulated +{days:2} days: {len(due)}/5 due for review",file=stream)
+        if interactive:
+            retention_walkthrough(path, questions, now, stream, read)
         return report["outcome"]
+
+
+def retention_walkthrough(path, questions, now, stream, read):
+    """Advance virtual time and conduct conventional retention probes."""
+    from math import isfinite
+    from .retention import history
+    from .retention_state import reconstruct
+    policy = RetentionPolicy()
+    ids = [q.id for q in questions]
+    elapsed = 0.0
+    while True:
+        with closing(connect(path)) as db:
+            due = focused_ids(db, ids, now, policy, due=True)
+            print(f"Virtual day {elapsed:g}: {len(due)}/5 due", file=stream)
+            for q in questions:
+                state = reconstruct(history(db,q.id),policy)
+                if state is not None:
+                    print(f"  {q.official_id}: interval {state.interval_days:g} days; "
+                          f"retention {policy.retention(state.interval_days,state.elapsed(now)):.1%}",
+                          file=stream)
+        try:
+            command = read("Advance days, R=review due, Q=quit: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return
+        if command == "q":
+            return
+        if command == "r":
+            if not due:
+                print("No questions due.",file=stream)
+                continue
+            selected = [q for q in questions if q.id in due]
+            sid = create_session(path,selected)
+            while (current := next_question(path,sid)) is not None:
+                position,q = current
+                print(q.wording,file=stream)
+                for letter,choice in zip("ABCD",q.choices):
+                    print(f"{letter}. {choice[1]}",file=stream)
+                try:
+                    answer = read("Answer A-D (or Q to quit): ").strip().upper()
+                except (EOFError, KeyboardInterrupt):
+                    return
+                if answer == "Q":
+                    return
+                if len(answer) != 1 or answer not in "ABCD":
+                    print("Enter A, B, C or D.",file=stream)
+                    continue
+                result = submit(path,sid,position,answer+"C",0,timing_quality="unknown")
+                # Only this private, expendable database receives virtual timestamps.
+                with closing(connect(path)) as db, db:
+                    db.execute("UPDATE attempt SET answered_at=? WHERE session_id=? AND position=?",
+                               (now.isoformat(),sid,position))
+                print("Correct" if result.correct else "Incorrect",file=stream)
+            continue
+        try:
+            days = float(command)
+            if not isfinite(days) or not 0 < days <= 36500:
+                raise ValueError
+            future = now + timedelta(days=days)
+        except (ValueError,OverflowError):
+            print("Enter positive days (up to 36500), R or Q.",file=stream)
+            continue
+        now = future
+        elapsed += days

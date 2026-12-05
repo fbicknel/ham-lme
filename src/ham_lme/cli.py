@@ -46,7 +46,8 @@ def main(argv=None):
             command.add_argument("--yes", action="store_true", required=True)
     pool_cli.configure(commands.add_parser("pool"))
     commands.add_parser("seed-demo")
-    commands.add_parser("demo", help="Run isolated five-question mastery and retention walkthrough")
+    demo = commands.add_parser("demo", help="Run isolated five-question mastery and retention walkthrough")
+    demo.add_argument("--interactive", action="store_true", help="Advance virtual time and answer due reviews")
     retention = commands.add_parser("retention", help="Show retained review deadlines")
     retention.add_argument("--due", action="store_true", help="Show only due reviews")
     analyze = commands.add_parser("analyze", help="Read-only learning analytics")
@@ -110,7 +111,7 @@ def main(argv=None):
             StudyTimer(args.minutes,0)
         if args.command == "demo":
             from .demo import demonstrate
-            demonstrate(sys.stdout)
+            demonstrate(sys.stdout, interactive=args.interactive)
             return
         if args.command == "simulate":
             from .simulation import simulate, compare, print_comparison, validate, print_validation
