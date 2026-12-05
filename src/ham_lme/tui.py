@@ -228,17 +228,19 @@ def pause_screen(screen):
 def instant_complete(entry):
     return re.fullmatch(r"[A-D]-?[CREG]", entry, re.I) is not None
 
-def run(path, sid, *, instant=False, active_right=False, show_active_mastery=False, new_examination=False):
+def run(path, sid, *, instant=False, active_right=False, show_active_mastery=False, new_examination=False, minutes=None):
     checkpoint = session_checkpoint(path, sid)
     with DesktopViewer() as backend:
         backend.check_available()
         with FigureManager(backend) as figures:
-            result = curses.wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery,load_config().idle_timeout_seconds)
+            result = curses.wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery,load_config().idle_timeout_seconds,minutes)
     if result == 'discarded':
         if new_examination:
             discard_session(path, sid)
         else:
             rollback_session(path, sid, checkpoint)
+    if result == "time_expired":
+        print("Study time expired; examination retained.")
     return result
 
 def evaluation_border(screen, x, width, height, attr):
@@ -262,7 +264,9 @@ def evaluation_border(screen, x, width, height, attr):
         screen.addstr(y,right,vertical,attr)
 
 
-def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False,idle_timeout_seconds=0):
+def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False,idle_timeout_seconds=0,minutes=None):
+    from .study_timer import StudyTimer
+    timer = StudyTimer(minutes, time.monotonic())
     screen.keypad(True)
     command = None
     confirm = False
@@ -293,12 +297,20 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
     current = next_question(path,sid)
     export_message = None
     while True:
+        if current and timer.expired(time.monotonic()):
+            return "time_expired"
         screen.erase()
         h,w = screen.getmaxyx()
         if h < 12 or w < 64:
             screen.addnstr(0,0,"Resize to at least 64 columns x 12 rows; Q quits.",max(0,w-1))
             screen.refresh()
-            if screen.getch() in (ord("q"),ord("Q"),17):
+            if current and timer.deadline is not None:
+                screen.timeout(250)
+            try:
+                resize_key = screen.getch()
+            finally:
+                screen.timeout(-1)
+            if resize_key in (ord("q"),ord("Q"),17):
                 return
             continue
         mid = w//2
@@ -401,12 +413,14 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 prefix = "Help: PgUp/PgDn scroll | "
                 screen.addnstr(h-1,len(prefix),"Esc close",w-1-len(prefix),curses.A_REVERSE | curses.A_BOLD)
         else:
-            screen.addnstr(h-1,0,f"Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Ctrl-F: close figures | Q: quit",w-1)
+            screen.addnstr(h-1,0,f"{timer.label(time.monotonic()) if current else ''}Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | F2/F3: figures | Ctrl-F: close figures | Q: quit",w-1)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
         now = time.monotonic()
         idle_deadline = last_activity + idle_timeout_seconds if current and idle_timeout_seconds and help_started is None and not confirm and command is None and not z_pending else None
         deadlines = [d for d in (help_flash_until, warning_until, idle_deadline) if d is not None]
+        if current and timer.deadline is not None:
+            deadlines.append(min(timer.deadline, now+1))
         if deadlines:
             screen.timeout(max(1, int((min(deadlines) - now) * 1000)))
             try:
@@ -416,9 +430,13 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         else:
             key = screen.getch()
         now = time.monotonic()
+        if current and timer.expired(now):
+            return "time_expired"
         if idle_deadline is not None and now >= idle_deadline:
             timing_quality = "interrupted"
-            started += pause_screen(screen)
+            paused = pause_screen(screen)
+            started += paused
+            timer.exclude(paused)
             last_activity = time.monotonic()
             continue
         if warning_until is not None and now >= warning_until:
@@ -485,7 +503,9 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 return
             continue
         if key == ord(" ") and current:
-            started += pause_screen(screen)
+            paused = pause_screen(screen)
+            started += paused
+            timer.exclude(paused)
             last_activity = time.monotonic()
             continue
         if key == ord("m"):

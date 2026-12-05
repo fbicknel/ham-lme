@@ -100,9 +100,13 @@ def main(argv=None):
         command.add_argument('--weak', action='store_true', help='Select weak questions')
         command.add_argument('--due', action='store_true', help='Select due mastered questions')
     for command in (exam, resume, review):
+        command.add_argument("--minutes", type=float, help="Active study budget for this invocation")
         command.add_argument("--show-active-mastery", action="store_true", help="Show individual mastery before answering")
     args = parser.parse_args(argv)
     try:
+        if getattr(args,"minutes",None) is not None:
+            from .study_timer import StudyTimer
+            StudyTimer(args.minutes,0)
         if args.command == "simulate":
             from .simulation import simulate, compare, print_comparison, validate, print_validation
             from dataclasses import replace
@@ -294,6 +298,8 @@ def main(argv=None):
                 if session_status(args.db,sid)["archived"]:
                     raise ValueError("Restore archived examination before resuming")
             options = {}
+            if args.minutes is not None:
+                options["minutes"] = args.minutes
             if args.command in ('exam', 'review'):
                 options['new_examination'] = True
             if args.instant:
