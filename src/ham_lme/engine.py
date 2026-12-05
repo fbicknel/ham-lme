@@ -36,7 +36,7 @@ class SelectedQuestions(list):
 
 def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                      seed=None, shuffle_questions=True, shuffle_answers=True,
-                     include=(), quotas=None, retention_at=None, retention_policy=RetentionPolicy(), weak=False, due=False):
+                     include=(), quotas=None, retention_at=None, retention_policy=RetentionPolicy(), weak=False, due=False, unseen=False):
     """Select without replacement from the latest effective revision per class."""
     classes = tuple(dict.fromkeys(classes))
     if not classes or any(c not in ("T", "G", "E") for c in classes):
@@ -61,6 +61,23 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             FROM question q JOIN eligible p ON p.id=q.pool_id
             WHERE p.rank=1 AND q.withdrawn=0 ORDER BY q.id
         """, (int(synthetic), day, day, *classes)).fetchall()
+        if unseen:
+            if weak or due or include or quotas is not None:
+                raise ValueError("Unseen selection cannot be combined with focus, required IDs or quotas")
+            allocated = {r[0] for r in db.execute("""
+                SELECT question_id FROM adaptive_candidate WHERE initial=1
+                UNION
+                SELECT question_id FROM exam_question
+                WHERE NOT EXISTS (SELECT 1 FROM adaptive_exam
+                    WHERE adaptive_exam.session_id=exam_question.session_id)
+                UNION
+                SELECT e.question_id FROM exam_question e JOIN attempt a
+                    ON a.session_id=e.session_id AND a.position=e.position
+            """)}
+            rows = [r for r in rows if r["id"] not in allocated]
+            if not rows:
+                raise NoEligibleQuestions("No unseen questions remain in the selected repertoire")
+            count = min(count,len(rows)) if count is not None else len(rows)
         if weak or due:
             if include or quotas is not None:
                 raise ValueError('Focused selection cannot use required IDs or quotas')
@@ -115,7 +132,7 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
     return SelectedQuestions(questions, {
         'version': 1, 'at': selection_at.isoformat(),
         'mode': 'weighted' if weights is not None else 'uniform',
-        'weak': weak, 'due': due, 'classes': list(classes),
+        'weak': weak, 'due': due, 'unseen': unseen, 'classes': list(classes),
         'quotas': quotas, 'required': list(include),
         'eligible': [[r['id'], weights[r['id']] if weights is not None else 1.0] for r in rows],
         'selected': [q.id for q in questions],
