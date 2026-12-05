@@ -53,7 +53,7 @@ def demonstrate(stream, *, interactive=False, read=input):
 
 
 def retention_walkthrough(path, questions, now, stream, read):
-    """Advance virtual time and conduct conventional retention probes."""
+    """Advance virtual time and conduct adaptive retention reviews."""
     from math import isfinite
     from .retention import history
     from .retention_state import reconstruct
@@ -63,7 +63,9 @@ def retention_walkthrough(path, questions, now, stream, read):
     while True:
         with closing(connect(path)) as db:
             due = focused_ids(db, ids, now, policy, due=True)
+            weak = focused_ids(db, ids, now, policy, weak=True)
             print(f"Virtual day {elapsed:g}: {len(due)}/5 due", file=stream)
+            print(f"Weak questions: {len(weak)}/5", file=stream)
             for q in questions:
                 state = reconstruct(history(db,q.id),policy)
                 if state is not None:
@@ -71,17 +73,18 @@ def retention_walkthrough(path, questions, now, stream, read):
                           f"retention {policy.retention(state.interval_days,state.elapsed(now)):.1%}",
                           file=stream)
         try:
-            command = read("Advance days, R=review due, Q=quit: ").strip().lower()
+            command = read("Advance days, R=review due/weak, Q=quit: ").strip().lower()
         except (EOFError, KeyboardInterrupt):
             return
         if command == "q":
             return
         if command == "r":
-            if not due:
+            if not due and not weak:
                 print("No questions due.",file=stream)
                 continue
-            selected = [q for q in questions if q.id in due]
-            sid = create_session(path,selected)
+            selected = [q for q in questions if q.id in due or q.id in weak]
+            sid = create_session(path,selected,adaptive=True,
+                mastery_policy=Policy((1,2,4,8),2),wider=questions,shuffle_answers=False)
             while (current := next_question(path,sid)) is not None:
                 position,q = current
                 print(q.wording,file=stream)
@@ -101,7 +104,12 @@ def retention_walkthrough(path, questions, now, stream, read):
                 with closing(connect(path)) as db, db:
                     db.execute("UPDATE attempt SET answered_at=? WHERE session_id=? AND position=?",
                                (now.isoformat(),sid,position))
-                print("Correct" if result.correct else "Incorrect",file=stream)
+                feedback = question_feedback(path,sid,position,answered=True)
+                print(("Correct" if result.correct else "Incorrect") +
+                      f": {feedback['status']} {feedback['level']}/{feedback['levels']}",file=stream)
+                if feedback["interval"] is not None:
+                    print(f"Next after {feedback['interval']} intervening",file=stream)
+            print("Review outcome:",mastery_report(path,sid)["outcome"],file=stream)
             continue
         try:
             days = float(command)
