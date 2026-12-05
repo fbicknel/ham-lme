@@ -1,3 +1,4 @@
+import sys
 """Command-line entry point for local examinations."""
 import argparse
 import json
@@ -199,7 +200,6 @@ def main(argv=None):
                 print(export_session(args.db,resolve_session(args.db,args.session),args.output))
                 return
             if args.command == "analyze":
-                import sys
                 from .analytics import scheduling, print_scheduling
                 if args.report == "calibration":
                     from .calibration import calibration_report, print_calibration

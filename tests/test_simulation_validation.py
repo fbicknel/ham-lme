@@ -30,3 +30,10 @@ def test_validation_cli(tmp_path, capsys):
           "--population", "5", "--format", "text"])
     assert "PASS" in capsys.readouterr().out
     assert not path.exists()
+
+
+def test_comparison_text_cli(tmp_path, capsys):
+    main(["--db", str(tmp_path / "absent.db"), "simulate", "--runs", "2",
+          "--days", "2", "--population", "5", "--daily", "2", "--format", "text",
+          "--alternative-due-weight", "6"])
+    assert "population_retention" in capsys.readouterr().out
