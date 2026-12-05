@@ -84,7 +84,21 @@ def mastery_lines(report):
     return lines
 
 
-def feedback_lines(info, *, answered=False, width=None):
+def mastery_segments(status, level, levels, width=None):
+    """ASCII-safe segmented progress; numeric counts remain exact."""
+    filled = levels if status == "mastered" else max(0,min(level,levels))
+    if status in ("unseen","deferred"):
+        filled = 0
+    prefix = "Progress: "
+    suffix = f" {filled}/{levels}"
+    available = levels if width is None else min(levels,width-len(prefix)-len(suffix)-2)
+    if available < 1:
+        return prefix + suffix.strip()
+    shown = filled * available // levels
+    return prefix + "[" + "#"*shown + "-"*(available-shown) + "]" + suffix
+
+
+def feedback_lines(info, *, answered=False, width=None, graphical=True):
     if info is None:
         return []
     def label(status, level):
@@ -106,6 +120,8 @@ def feedback_lines(info, *, answered=False, width=None):
     if answered and info["interval"] is not None:
         lines.append(f"Next reinforcement: after {info['interval']} intervening {'question' if info['interval'] == 1 else 'questions'} (minimum)")
     lines.append(history_line(info, width=width))
+    if graphical:
+        lines.append(mastery_segments(info["status"],info["level"],info["levels"],width))
     return lines
 
 
@@ -166,7 +182,8 @@ def help_lines():
             "CONFIDENCE", CREG, "",
             "History: | correct; . incorrect; __ earlier responses omitted.",
             "Counts include all retained answers; confidence does not affect correctness.",
-            "Cycles count reinforcement attempts; a failed cycle restarts reinforcement.", "",
+            "Cycles count reinforcement attempts; a failed cycle restarts reinforcement.",
+            "Progress: # earned segment; - remaining segment; numeric count is exact.", "",
             "DISPLAY AND NAVIGATION", key("Space", "Pause; Space or Esc resumes"),
             key("m", "Toggle active mastery (adaptive exams)"),
             key("Up/Down", "Scroll active question"),
