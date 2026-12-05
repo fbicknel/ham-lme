@@ -48,7 +48,7 @@ def main(argv=None):
     retention = commands.add_parser("retention", help="Show retained review deadlines")
     retention.add_argument("--due", action="store_true", help="Show only due reviews")
     analyze = commands.add_parser("analyze", help="Read-only learning analytics")
-    analyze.add_argument("report", choices=["scheduling"])
+    analyze.add_argument("report", choices=["scheduling", "retention"])
     analyze.add_argument("--format", choices=["text", "json", "csv"], default="text")
     exam = commands.add_parser("exam")
     exam.add_argument("--name")
@@ -149,7 +149,12 @@ def main(argv=None):
             if args.command == "analyze":
                 import sys
                 from .analytics import scheduling, print_scheduling
-                print_scheduling(scheduling(args.db), args.format, sys.stdout)
+                if args.report == "retention":
+                    from .analytics import retention_report, print_retention
+                    print_retention(retention_report(args.db, datetime.now(timezone.utc),
+                                    load_config().retention), args.format, sys.stdout)
+                else:
+                    print_scheduling(scheduling(args.db), args.format, sys.stdout)
                 return
             if args.command == "retention":
                 from .retention import history
