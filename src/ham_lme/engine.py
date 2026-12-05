@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from contextlib import closing
 from datetime import date, datetime, timezone
-from .retention_selection import due_reviews, focused_ids, NoEligibleQuestions
+from .retention_selection import due_reviews, focused_ids, NoEligibleQuestions, selection_weights, weighted_sample
 from .retention_policy import RetentionPolicy
 import random
 import re
@@ -63,8 +63,8 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             if not ranked:
                 raise NoEligibleQuestions('No eligible weak or due questions')
             by_revision = {r['id']: r for r in rows}
-            rows = [by_revision[qid] for qid in ranked[:count]]
-            count = len(rows)
+            rows = [by_revision[qid] for qid in ranked]
+            count = min(count, len(rows)) if count is not None else len(rows)
             outstanding_percent = 0
         if count is None:
             count = len(rows)
@@ -79,6 +79,9 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             raise ValueError("Unavailable required questions: " + ", ".join(sorted(missing)))
         selected = [by_id[i] for i in include]
         remaining = [r for r in rows if r["official_id"] not in include]
+        weights = selection_weights(db, (r['id'] for r in rows), retention_at or datetime.now(timezone.utc), retention_policy) if (weak or due or retention_at is not None) else None
+        def sample(items, n):
+            return weighted_sample(items, n, weights, rng, key=lambda r: r['id']) if weights is not None else rng.sample(items, n)
         if outstanding_percent:
             # Latest retained evidence distinguishes deferred from reinforcing.
             history = {r["question_id"]: r for r in db.execute("""
@@ -113,7 +116,7 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                 remaining.remove(r)
                 needed -= 1
         if quotas is None:
-            selected += rng.sample(remaining, count-len(selected))
+            selected += sample(remaining, count-len(selected))
         else:
             if set(quotas) != set(classes) or any(type(n) is not int or n < 0 for n in quotas.values()) or sum(quotas.values()) != count:
                 raise ValueError("Invalid class quotas")
@@ -122,7 +125,7 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                 candidates = [r for r in remaining if r["license_class"] == cls]
                 if needed < 0 or needed > len(candidates):
                     raise ValueError(f"Cannot satisfy quota for {cls}")
-                selected += rng.sample(candidates, needed)
+                selected += sample(candidates, needed)
         if shuffle_questions and (include or quotas is not None or outstanding_percent):
             rng.shuffle(selected)
         if not shuffle_questions:

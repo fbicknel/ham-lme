@@ -1,7 +1,7 @@
 """Persistent examination sessions with immutable question snapshots."""
 from contextlib import closing
 from datetime import datetime, timezone
-from .retention_selection import due_reviews, focused_ids, NoEligibleQuestions
+from .retention_selection import due_reviews, focused_ids, NoEligibleQuestions, selection_weights, weighted_sample
 from .retention_policy import RetentionPolicy
 from dataclasses import asdict
 import json
@@ -417,8 +417,10 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
             questions = remaining
             if not questions:
                 raise ValueError("No outstanding questions in source examination")
-        if not (weak or due):
-            random.shuffle(questions)
+        from .retention_selection import selection_weights, weighted_sample
+        weights = selection_weights(db, (q.id for q in questions),
+                                    retention_at or datetime.now(timezone.utc), retention_policy)
+        questions = weighted_sample(questions, len(questions), weights, random, key=lambda q: q.id)
         label,key = _name(name)
         sid = db.execute("INSERT INTO exam_session(source_session_id,name,name_key) VALUES (?,?,?)", (source,label,key)).lastrowid
         mastery_store.configure(db, sid, mastery_store.session_policy(db, source) or Policy())

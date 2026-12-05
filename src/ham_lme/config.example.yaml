@@ -22,3 +22,8 @@
   # success_multiplier: 2.0
   # failure_penalty_base: 0.8
   # review_threshold: 0.80
+
+  # regular_weight: 1.0
+  # weak_weight: 2.0
+  # due_weight: 3.0
+  # overdue_multiplier_cap: 5.0
