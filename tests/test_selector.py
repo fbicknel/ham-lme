@@ -77,3 +77,20 @@ def test_select_all_filtered():
     assert choose(Screen(["/", "a", "s", "s", "\n", "a", "\n"]),
                   "Domains", ITEMS, multiple=True, selected=["network"]) == (
                       "asset-security", "network")
+
+
+def test_disabled_navigation():
+    items = [Item("a", "A"), Item("b", "B", enabled=False), Item("c", "C")]
+    assert choose(Screen(["j", "\n"]), "Focus", items) == "c"
+    state = Selection(items)
+    state.search("b")
+    assert state.result() is None
+    state.search("")
+    assert state.result() == "a"
+
+
+def test_disabled_multiple():
+    items = [Item("a", "A", enabled=False), Item("b", "B")]
+    state = Selection(items, multiple=True, selected=["a"])
+    state.select_all()
+    assert state.result() == ("b",)
