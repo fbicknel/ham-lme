@@ -52,6 +52,13 @@ def main(argv=None):
     analyze.add_argument("--trials", type=int, default=1000)
     analyze.add_argument("--seed", type=int, default=42)
     analyze.add_argument("--format", choices=["text", "json", "csv"], default="text")
+    simulation = commands.add_parser("simulate", help="Isolated virtual-time selection experiment")
+    simulation.add_argument("--days", type=int, default=180)
+    simulation.add_argument("--population", type=int, default=100)
+    simulation.add_argument("--daily", type=int, default=10)
+    simulation.add_argument("--seed", type=int, default=42)
+    simulation.add_argument("--strategy", choices=["weighted", "uniform", "compare"], default="compare")
+    simulation.add_argument("--learner-interval", type=float, default=5.0)
     exam = commands.add_parser("exam")
     exam.add_argument("--name")
     exam.add_argument("--questions",type=int,default=10)
@@ -85,6 +92,14 @@ def main(argv=None):
         command.add_argument("--show-active-mastery", action="store_true", help="Show individual mastery before answering")
     args = parser.parse_args(argv)
     try:
+        if args.command == "simulate":
+            from .simulation import simulate
+            strategies = ("weighted", "uniform") if args.strategy == "compare" else (args.strategy,)
+            for strategy in strategies:
+                print(json.dumps(simulate(days=args.days, population=args.population,
+                    daily=args.daily, seed=args.seed, strategy=strategy,
+                    learner_interval=args.learner_interval), indent=2))
+            return
         if args.command == "uninstall":
             from .uninstall import main as uninstall_main
             uninstall_main(["--realclean"] if args.realclean else [])

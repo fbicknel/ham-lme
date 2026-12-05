@@ -1,0 +1,71 @@
+"""Isolated virtual-time experiment for initial review selection."""
+from datetime import datetime, timedelta, timezone
+from dataclasses import asdict
+import random
+from statistics import mean
+from .retention_policy import RetentionPolicy
+from .retention_state import reconstruct
+from .retention import Evidence
+from .retention_selection import weighted_sample
+
+
+def simulate(*, days=180, population=100, daily=10, seed=42,
+             strategy="weighted", policy=RetentionPolicy(), learner_interval=5.0):
+    """Start with mastered synthetic revisions; model one review per draw.
+
+    Synthetic successful answers reset the learner's independent forgetting
+    clock. Failures are followed by idealized immediate mastery recovery.
+    This is not a simulation of the full adaptive examination scheduler.
+    """
+    if days < 1 or population < 1 or not 1 <= daily <= population:
+        raise ValueError("Require positive days and 1 <= daily <= population")
+    if strategy not in ("weighted", "uniform"):
+        raise ValueError("Unknown strategy")
+    if learner_interval <= 0:
+        raise ValueError("Learner interval must be positive")
+    rng = random.Random(seed)
+    outcomes = random.Random(seed+1)
+    start = datetime(2000, 1, 1, tzinfo=timezone.utc)
+    ids = list(range(population))
+    def event(day, correct, mastered):
+        return Evidence(day, 0, start+timedelta(days=day), correct, "C",
+                        1.0, "measured", "mastered" if mastered else "reinforcing",
+                        4 if mastered else 0)
+    histories = {i:[event(0, True, True)] for i in ids}
+    states = {i:reconstruct(histories[i], policy) for i in ids}
+    anchors = dict.fromkeys(ids, 0)
+    counts = dict.fromkeys(ids, 0)
+    qualifying = 0
+    due_opportunities = due_selected = 0
+    daily_debt = []
+    for day in range(1, days+1):
+        at = start+timedelta(days=day)
+        due = {i for i in ids if states[i].due(at)}
+        due_opportunities += len(due)
+        daily_debt.append(len(due))
+        weights = {i:policy.due_weight*min(policy.overdue_multiplier_cap,
+                   states[i].elapsed(at)/states[i].interval_days)
+                   if i in due else policy.regular_weight for i in ids}
+        chosen = weighted_sample(ids, daily, weights, rng) if strategy == "weighted" else rng.sample(ids, daily)
+        due_selected += len(due.intersection(chosen))
+        # One independent uniform variate per revision/day, shared across strategies.
+        draws = {i:outcomes.random() for i in ids}
+        for i in chosen:
+            correct = draws[i] < 0.8**((day-anchors[i])/learner_interval)
+            qualifying += int(correct)
+            counts[i] += 1
+            histories[i].append(event(day, correct, correct))
+            if not correct:
+                histories[i].append(event(day, True, True))
+            states[i] = reconstruct(histories[i], policy)
+            anchors[i] = day
+    at = start+timedelta(days=days)
+    overdue = [max(0.0,(at-states[i].due_at).total_seconds()/86400) for i in ids]
+    return dict(strategy=strategy, seed=seed, days=days, population=population,
+                daily=daily, learner_interval=learner_interval, policy=asdict(policy),
+                reviews=days*daily, qualifying=qualifying,
+                qualifying_rate=qualifying/(days*daily),
+                due_opportunities=due_opportunities, due_selected=due_selected,
+                mean_daily_due=mean(daily_debt), final_due=sum(states[i].due(at) for i in ids),
+                max_overdue_days=max(overdue), never_reviewed=sum(n==0 for n in counts.values()),
+                min_reviews=min(counts.values()), max_reviews=max(counts.values()))
