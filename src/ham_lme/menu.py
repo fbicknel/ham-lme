@@ -1,6 +1,8 @@
 """Amateur radio adapter for the generic examination selector."""
 import curses
 import sqlite3
+from pathlib import Path
+from .subsets import save_subset, load_subset
 from contextlib import closing
 from datetime import datetime, timezone
 from .database import connect
@@ -110,12 +112,22 @@ def select_action(screen, path):
     while True:
         action = choose(screen, "ham-lme | Examination Selector",
                         [Item("new", "New examination", "Create and start or save"),
+                         Item("subset", "Start fixed subset", "Load a saved question population"),
+                         Item("save-subset", "Save fixed subset", "Export original examination membership"),
                          Item("resume", "Resume examination", "Continue unfinished examination"),
                          Item("review", "Review examination", "Create from completed examination"),
                          Item("manage", "Manage examinations", "Rename, archive, restore or delete"), Item("quit", "Quit")])
         if action in (None, "quit"):
             return None
         try:
+            if action == "subset":
+                result = subset_exam(screen, path)
+                if result is not None:
+                    return result
+                continue
+            if action == "save-subset":
+                export_subset(screen, path)
+                continue
             if action == "manage":
                 manage(screen, path)
                 continue
@@ -197,3 +209,46 @@ def manage(screen, path):
                     discard_session(path, sid)
         except (ValueError, OSError, sqlite3.Error) as exc:
             choose(screen, "Error: " + str(exc), [Item("back", "Back")])
+
+
+def subset_exam(screen, path):
+    source = prompt(screen, "Subset JSON file")
+    if not source:
+        return None
+    questions = load_subset(path, Path(source).expanduser())
+    mode = choose(screen, f"Fixed subset: {len(questions)} questions",
+                  [Item("adaptive", "Adaptive examination"),
+                   Item("conventional", "Conventional examination")])
+    if mode is None:
+        return None
+    fields = [Field("name", "Name (optional)", Path(source).stem),
+              Field("instant", "Instant answers", True),
+              Field("active_right", "Active question on right", False),
+              Field("show_active_mastery", "Show active mastery", False)]
+    result = edit_form(screen, "Fixed subset examination", fields, lambda values: None)
+    if result is None:
+        return None
+    action, values = result
+    options = {k: values[k] for k in ("instant", "active_right", "show_active_mastery")}
+    kwargs = dict(name=values["name"].strip() or None, presentation_options=options)
+    if mode == "adaptive":
+        kwargs.update(adaptive=True, mastery_policy=load_config().policy, wider=[])
+    sid = create_session(path, questions, **kwargs)
+    return None if action == "save" else (sid, dict(new_examination=True, **options))
+
+
+def export_subset(screen, path):
+    rows = list_sessions(path, include_archived=True)
+    if not rows:
+        choose(screen, "No retained examinations", [Item("back", "Back")])
+        return
+    items = [Item(str(r["id"]), r["name"] or "(unnamed)",
+                  f'#{r["id"]} | {r["population"]} questions') for r in rows]
+    sid = choose(screen, "Save original examination population", items)
+    if sid is None:
+        return
+    output = prompt(screen, "New subset JSON file", f"subset-{sid}.json")
+    if not output:
+        return
+    save_subset(path, int(sid), Path(output).expanduser())
+    choose(screen, "Subset saved: " + output, [Item("back", "Back")])
