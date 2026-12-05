@@ -138,3 +138,47 @@ def print_comparison(report, stream):
         print(f"{metric:32}" + "".join(
             f"{report['summary'][name][metric]['mean']:15.3f}" for name in names), file=stream)
     print("Values are means across seeds; retention and qualifying rates are fractions.", file=stream)
+
+
+def validate(*, runs=3, seed=42, days=90, population=100, learner_interval=5.0):
+    """Exercise three study budgets and check deterministic accounting invariants."""
+    if population < 4:
+        raise ValueError("Validation requires at least four questions")
+    budgets = {"constrained": max(1, population//25),
+               "moderate": max(1, population//10),
+               "ample": population}
+    workloads = {}
+    violations = []
+    for name, daily in budgets.items():
+        report = compare(runs=runs, seed=seed, days=days, population=population,
+                         daily=daily, learner_interval=learner_interval)
+        workloads[name] = dict(daily=daily, report=report)
+        for strategy, rows in report["scenarios"].items():
+            for row in rows:
+                checks = {
+                    "review budget": row["reviews"] == days*daily,
+                    "qualifying bounds": 0 <= row["qualifying"] <= row["reviews"],
+                    "due accounting": row["due_successes"]+row["due_failures"] == row["due_selected"],
+                    "discharge bounds": 0 <= row["due_discharged"] <= row["due_selected"] <= row["due_opportunities"],
+                    "coverage bounds": 0 <= row["never_reviewed"] <= population,
+                    "retention bounds": 0 <= row["population_retention"] <= 1,
+                    "gap bounds": 1 <= row["max_presentation_gap_days"] <= days,
+                    "full coverage": daily != population or (
+                        row["min_reviews"] == row["max_reviews"] == days
+                        and row["max_presentation_gap_days"] == 1
+                        and row["population_retention"] == 1),
+                }
+                for check, passed in checks.items():
+                    if not passed:
+                        violations.append(dict(workload=name, strategy=strategy,
+                                               seed=row["seed"], check=check))
+    return dict(passed=not violations, violations=violations, workloads=workloads)
+
+
+def print_validation(report, stream):
+    print("Simulation accounting invariants: " + ("PASS" if report["passed"] else "FAIL"), file=stream)
+    for name, workload in report["workloads"].items():
+        print(f"\n{name.capitalize()} workload: {workload['daily']} reviews/day", file=stream)
+        print_comparison(workload["report"], stream)
+    for violation in report["violations"]:
+        print(violation, file=stream)
