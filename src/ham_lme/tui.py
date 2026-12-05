@@ -72,6 +72,8 @@ def mastery_lines(report):
                 "spacing_blocked": "Reinforcement blocked: insufficient eligible spacing"}
     if report["outcome"]:
         lines.append(outcomes[report["outcome"]])
+        if "mastered_due" in report:
+            lines.append(f"Mastered review due: {report['mastered_due']} | Not due: {report['mastered_not_due']}")
         if "revocations" in report:
             lines.append(f"Mastery revocations: {report['revocations']}")
         if report.get("outstanding"):
