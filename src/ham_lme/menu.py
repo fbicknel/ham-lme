@@ -96,8 +96,7 @@ def new_exam(screen, path):
     options = {k: values[k] for k in ("instant", "active_right", "show_active_mastery")}
     adaptive = mode != "conventional"
     questions = select_questions(path, int(count), pools,
-                                 outstanding_percent=config.outstanding_percent if adaptive else 0,
-                                 retention_at=at, retention_policy=config.retention,
+                                 retention_at=at if adaptive else None, retention_policy=config.retention,
                                  weak=mode in ("weak", "both"), due=mode in ("due", "both"))
     kwargs = {"name": name.strip() or None, "presentation_options": options}
     if adaptive:

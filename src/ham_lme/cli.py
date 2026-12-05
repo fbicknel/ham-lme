@@ -179,7 +179,6 @@ def main(argv=None):
                     shuffle_answers=plan.randomize_answers if plan else True,
                     include=plan.include if plan else (), quotas=plan.quotas if plan else None,
                     weak=args.weak, due=args.due,
-                    outstanding_percent=config.outstanding_percent if config else 0,
                     retention_at=datetime.now(timezone.utc) if adaptive else None,
                     **({'retention_policy': config.retention} if config else {}))
                 if adaptive:

@@ -21,5 +21,5 @@ def test_due_review_selection(sample_db):
         assert due_reviews(db, [q.id], early) == {}
         assert due_reviews(db, [q.id], due) == {q.id: due}
     chosen = select_questions(sample_db, 1, "T", synthetic=True,
-                              outstanding_percent=100, retention_at=due)
+                              due=True, retention_at=due)
     assert chosen[0].id == q.id

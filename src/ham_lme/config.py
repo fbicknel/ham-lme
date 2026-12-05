@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import os
+import warnings
 from importlib.resources import files
 import yaml
 from .mastery import Policy
@@ -9,7 +10,6 @@ from .retention_policy import RetentionPolicy
 
 @dataclass(frozen=True)
 class Config:
-    outstanding_percent: int = 30
     policy: Policy = Policy()
     idle_timeout_seconds: int = 120
     retention: RetentionPolicy = RetentionPolicy()
@@ -34,11 +34,10 @@ def load_config(path=None):
         settings = {}
     if not isinstance(settings, dict) or set(settings) - {"outstanding_percent", "backoff", "max_cycles"}:
         raise ValueError("Unsupported mastery configuration fields")
-    percent = settings.get("outstanding_percent", 30)
+    if "outstanding_percent" in settings:
+        warnings.warn("mastery.outstanding_percent is deprecated and ignored", FutureWarning, stacklevel=2)
     backoff = settings.get("backoff", [1, 2, 4, 8])
     cycles = settings.get("max_cycles", 2)
-    if type(percent) is not int or not 0 <= percent <= 100:
-        raise ValueError("outstanding_percent must be an integer from 0 to 100")
     if not isinstance(backoff, list) or not backoff or any(type(n) is not int or n < 1 for n in backoff):
         raise ValueError("backoff must contain positive integers")
     if cycles is not None and (type(cycles) is not int or cycles < 1):
@@ -54,7 +53,7 @@ def load_config(path=None):
         retention = {}
     if not isinstance(retention, dict) or set(retention) - set(vars(RetentionPolicy())):
         raise ValueError("Unsupported retention configuration fields")
-    return Config(percent, Policy(tuple(backoff), cycles), idle, RetentionPolicy(**retention))
+    return Config(Policy(tuple(backoff), cycles), idle, RetentionPolicy(**retention))
 
 
 def initialize_config(path=None):

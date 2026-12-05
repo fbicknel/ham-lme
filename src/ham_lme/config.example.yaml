@@ -6,8 +6,6 @@
   # backoff: [1, 2, 4, 8]
   # Maximum cycles per question per examination; positive integer or null (unlimited).
   # max_cycles: 2
-  # Reserved percentage of initial population for outstanding questions; integer 0-100.
-  # outstanding_percent: 30
 
 # timing:
   # Automatic pause after keyboard inactivity; 0 disables it.
