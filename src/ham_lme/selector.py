@@ -8,6 +8,7 @@ class Item:
     key: str
     label: str
     detail: str = ""
+    enabled: bool = True
 
 
 class Selection:
@@ -17,10 +18,11 @@ class Selection:
         if len(keys) != len(self.items):
             raise ValueError("Duplicate selection keys")
         self.multiple = multiple
-        self.selected = set(selected) & keys
+        self.selected = set(selected) & {i.key for i in self.items if i.enabled}
         self.query = ""
         self.index = 0
         self.offset = 0
+        self.move(0)
 
     @property
     def visible(self):
@@ -37,12 +39,24 @@ class Selection:
         self.query = query
         self.index = next((n for n, i in enumerate(self.visible) if i.key == key), 0)
         self.offset = 0
+        self.move(0)
 
     def move(self, delta):
-        self.index = max(0, min(self.index + delta, len(self.visible) - 1))
+        enabled = [n for n, item in enumerate(self.visible) if item.enabled]
+        if not enabled:
+            self.index = 0
+            return
+        if delta > 0:
+            choices = [n for n in enabled if n > self.index]
+            self.index = choices[min(delta, len(choices))-1] if choices else enabled[-1]
+        elif delta < 0:
+            choices = [n for n in enabled if n < self.index]
+            self.index = choices[max(0, len(choices)+delta)] if choices else enabled[0]
+        elif self.index not in enabled:
+            self.index = enabled[0]
 
     def toggle(self):
-        if self.multiple and self.current:
+        if self.multiple and self.current and self.current.enabled:
             key = self.current.key
             if key in self.selected:
                 self.selected.remove(key)
@@ -51,7 +65,7 @@ class Selection:
 
     def select_all(self):
         if self.multiple:
-            self.selected.update(i.key for i in self.visible)
+            self.selected.update(i.key for i in self.visible if i.enabled)
 
     def clear_visible(self):
         if self.multiple:
@@ -69,7 +83,7 @@ class Selection:
     def result(self):
         if self.multiple:
             return tuple(i.key for i in self.items if i.key in self.selected)
-        return self.current.key if self.current else None
+        return self.current.key if self.current and self.current.enabled else None
 
 
 def choose(screen, title, items, *, multiple=False, selected=()):
@@ -95,7 +109,7 @@ def choose(screen, title, items, *, multiple=False, selected=()):
                 prefix = ("[x] " if item.key in state.selected else "[ ] ") if multiple else ""
                 line(n + 2, ("> " if active else "  ") + prefix + item.label +
                      ("  " + item.detail if item.detail else ""),
-                     curses.A_REVERSE if active else 0)
+                     curses.A_DIM if not item.enabled else curses.A_REVERSE if active else 0)
             if not state.visible:
                 line(2, "No matching items")
         line(height - 3, f"{len(state.visible)}/{len(state.items)} items" +
