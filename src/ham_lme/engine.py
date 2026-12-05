@@ -1,8 +1,8 @@
 """UI-independent survey selection and LME scoring."""
 from dataclasses import dataclass
 from contextlib import closing
-from datetime import date
-from .retention_selection import due_reviews
+from datetime import date, datetime, timezone
+from .retention_selection import due_reviews, focused_ids, NoEligibleQuestions
 from .retention_policy import RetentionPolicy
 import random
 import re
@@ -29,7 +29,7 @@ class Attempt:
 
 def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                      seed=None, shuffle_questions=True, shuffle_answers=True,
-                     include=(), quotas=None, outstanding_percent=0, retention_at=None, retention_policy=RetentionPolicy()):
+                     include=(), quotas=None, outstanding_percent=0, retention_at=None, retention_policy=RetentionPolicy(), weak=False, due=False):
     """Select without replacement from the latest effective revision per class."""
     classes = tuple(dict.fromkeys(classes))
     if not classes or any(c not in ("T", "G", "E") for c in classes):
@@ -55,6 +55,17 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             FROM question q JOIN eligible p ON p.id=q.pool_id
             WHERE p.rank=1 AND q.withdrawn=0 ORDER BY q.id
         """, (int(synthetic), day, day, *classes)).fetchall()
+        if weak or due:
+            if include or quotas is not None:
+                raise ValueError('Focused selection cannot use required IDs or quotas')
+            ranked = focused_ids(db, (r['id'] for r in rows),
+                retention_at or datetime.now(timezone.utc), retention_policy, weak=weak, due=due)
+            if not ranked:
+                raise NoEligibleQuestions('No eligible weak or due questions')
+            by_revision = {r['id']: r for r in rows}
+            rows = [by_revision[qid] for qid in ranked[:count]]
+            count = len(rows)
+            outstanding_percent = 0
         if count is None:
             count = len(rows)
         if count > len(rows):

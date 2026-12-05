@@ -9,6 +9,7 @@ from .database import migrate, connect, MIGRATIONS
 from contextlib import closing
 from .synthetic import seed
 from .engine import select_questions
+from .retention_selection import NoEligibleQuestions
 from datetime import datetime, timezone
 from .session import create_session, latest_unfinished, list_sessions, review_session, resolve_session, rename_session, archive_session, discard_session, session_status
 from .tui import run
@@ -72,6 +73,9 @@ def main(argv=None):
     review.add_argument("--outstanding", action="store_true", help="Review only currently unmastered source questions")
     review.add_argument("--instant", action="store_true")
     review.add_argument("--active-right","--active_right",action="store_true")
+    for command in (exam, review):
+        command.add_argument('--weak', action='store_true', help='Select weak questions')
+        command.add_argument('--due', action='store_true', help='Select due mastered questions')
     for command in (exam, resume, review):
         command.add_argument("--show-active-mastery", action="store_true", help="Show individual mastery before answering")
     args = parser.parse_args(argv)
@@ -165,6 +169,8 @@ def main(argv=None):
                 plan = load_plan(args.plan) if args.plan else None
                 policy = plan.mastery if plan else None
                 adaptive = args.adaptive or args.until_mastered or args.max_mastery_cycles is not None or policy is not None
+                if (args.weak or args.due) and not adaptive:
+                    raise ValueError('Focused examinations require --adaptive')
                 config = load_config() if adaptive else None
                 questions = select_questions(args.db,plan.questions if plan else args.questions,
                     plan.classes if plan else args.classes.upper().split(","),
@@ -172,6 +178,7 @@ def main(argv=None):
                     shuffle_questions=plan.randomize_questions if plan else True,
                     shuffle_answers=plan.randomize_answers if plan else True,
                     include=plan.include if plan else (), quotas=plan.quotas if plan else None,
+                    weak=args.weak, due=args.due,
                     outstanding_percent=config.outstanding_percent if config else 0,
                     retention_at=datetime.now(timezone.utc) if adaptive else None,
                     **({'retention_policy': config.retention} if config else {}))
@@ -192,7 +199,7 @@ def main(argv=None):
                     sid = create_session(args.db,questions,name=args.name)
             elif args.command == "review":
                 sid = review_session(args.db, resolve_session(args.db,args.session) if args.session is not None else None, outstanding=args.outstanding,name=args.name,
-                    retention_policy=load_config().retention)
+                    retention_policy=load_config().retention, weak=args.weak, due=args.due)
             else:
                 sid = resolve_session(args.db,args.session) if args.session is not None else latest_unfinished(args.db)
                 if session_status(args.db,sid)["archived"]:
@@ -210,6 +217,9 @@ def main(argv=None):
                 print(f'Session discarded (examination {sid})')
                 return
             print(f"Examination {sid}; resume with: ham-lme --db {args.db} resume {sid}")
+    except NoEligibleQuestions as exc:
+        print(str(exc))
+        return
     except (ValueError, OSError, sqlite3.Error) as exc:
         parser.error(str(exc))
 

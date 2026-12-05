@@ -1,7 +1,7 @@
 """Persistent examination sessions with immutable question snapshots."""
 from contextlib import closing
 from datetime import datetime, timezone
-from .retention_selection import due_reviews
+from .retention_selection import due_reviews, focused_ids, NoEligibleQuestions
 from .retention_policy import RetentionPolicy
 from dataclasses import asdict
 import json
@@ -352,7 +352,7 @@ def list_sessions(path, *, include_archived=False):
         return result
 
 
-def review_session(path, source=None, *, outstanding=False, name=None, retention_at=None, retention_policy=RetentionPolicy()):
+def review_session(path, source=None, *, outstanding=False, name=None, retention_at=None, retention_policy=RetentionPolicy(), weak=False, due=False):
     """Create a new adaptive session from a completed source's snapshots."""
     from .mastery import Policy
     with closing(connect(path)) as db, db:
@@ -379,6 +379,16 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
                     seen.add(row["question_id"])
         if not questions:
             raise ValueError("Source examination has no questions")
+        if weak or due:
+            if outstanding:
+                raise ValueError('Use either outstanding or focused review')
+            ranked = focused_ids(db, (q.id for q in questions),
+                retention_at or datetime.now(timezone.utc), retention_policy, weak=weak, due=due)
+            if not ranked:
+                raise NoEligibleQuestions('No eligible weak or due questions in source examination')
+            by_revision = {q.id: q for q in questions}
+            wider = [q for q in questions if q.id not in ranked]
+            questions = [by_revision[qid] for qid in ranked]
         if outstanding:
             # Keep excluded mastered source questions available as spacing filler.
             remaining = []
@@ -393,7 +403,8 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
             questions = remaining
             if not questions:
                 raise ValueError("No outstanding questions in source examination")
-        random.shuffle(questions)
+        if not (weak or due):
+            random.shuffle(questions)
         label,key = _name(name)
         sid = db.execute("INSERT INTO exam_session(source_session_id,name,name_key) VALUES (?,?,?)", (source,label,key)).lastrowid
         mastery_store.configure(db, sid, mastery_store.session_policy(db, source) or Policy())

@@ -176,3 +176,28 @@ Transition to Test Foundry when generalized functionality is ready; preserve exi
 ## Phase IV: Collaborative instructional content ecosystem
 
 Develop distributed review work packages, volunteer review and correction workflows, public review website, contributor governance, publication and distribution, and error reporting and withdrawal. See [instructional material design](instructional-material.md). Small-scale human review may begin in IIb without public infrastructure.
+
+
+### IIb-01g–01j: focused study and presentation
+
+Focused adaptive exams select weak (reinforcing/deferred), due (currently
+mastered with expired review deadline), or their union. Weak takes selection
+priority; due is ordered by oldest deadline. No unrelated initial questions
+pad a short population. Empty focused populations exit normally. Session
+reviews use the original initial population, current evidence, and new source
+lineage; original population members may serve as reinforcement fillers.
+Menus will show counts and disable empty choices. Resume remains unchanged.
+
+Visual response history (IIb-01i): ASCII vertical bar means correct, dot
+means incorrect, and two underscores mean earlier history omitted. Show
+oldest to newest, at most the latest 20 retained responses, constrained by
+pane width. Numeric correctness statistics cover all retained responses for
+the exact revision across sessions, independent of confidence and mastery
+qualification. Document in Help. No schema changes. Example:
+
+```
+History: .||.|||| 6/8 correct (75%)
+History: __||.||||||||.|||||||| 87/100 correct (87%)
+```
+
+Time-limited study is deferred until after retention integration.
