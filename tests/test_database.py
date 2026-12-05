@@ -86,3 +86,37 @@ def test_upgrade_v3(tmp_path, monkeypatch):
         db.execute("INSERT INTO exam_question VALUES (1,3,?,?)", (ids[0], "{}"))
         db.execute("INSERT INTO attempt(session_id,position,displayed_choice,original_choice,confidence,correct,elapsed_seconds,answered_at) VALUES (1,3,'A','A','C',1,1,'2026-01-02')")
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
+
+
+def test_migration_backup_and_atomic_failure(sample_db, monkeypatch):
+    import ham_lme.database as database
+    original = database.MIGRATIONS
+    with closing(connect(sample_db)) as db:
+        count = db.execute("SELECT count(*) FROM question").fetchone()[0]
+    monkeypatch.setattr(database, "MIGRATIONS", original + (
+        "CREATE TABLE migration_probe (id INTEGER);",
+        "INVALID SQL;",
+    ))
+    with pytest.raises(sqlite3.Error):
+        migrate(sample_db)
+    backups = list(sample_db.parent.glob(sample_db.name + ".schema-*.bak"))
+    assert len(backups) == 1
+    with closing(connect(backups[0])) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == len(original)
+        assert db.execute("SELECT count(*) FROM question").fetchone()[0] == count
+    with closing(connect(sample_db)) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == len(original)
+        assert not db.execute("SELECT name FROM sqlite_master WHERE name='migration_probe'").fetchall()
+
+
+def test_backup_failure_blocks_migration(sample_db, monkeypatch):
+    import ham_lme.database as database
+    original = database.MIGRATIONS
+    monkeypatch.setattr(database, "MIGRATIONS", original + ("CREATE TABLE probe(id INTEGER);",))
+    def fail(*args):
+        raise OSError("backup failed")
+    monkeypatch.setattr(database, "_backup_before_migration", fail)
+    with pytest.raises(OSError, match="backup failed"):
+        migrate(sample_db)
+    with closing(connect(sample_db)) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == len(original)
