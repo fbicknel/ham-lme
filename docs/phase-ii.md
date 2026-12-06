@@ -126,11 +126,9 @@ Preserve the agreed learning semantics: a correct, confident first attempt earns
 
 The visual indicator must convey the full meaning of textual mastery feedback, including progression, cycle budget, transitions, revocation, deferral, spacing and answer history. Preserve text presentation as a CLI option. Individual active-question feedback remains opt-in to avoid influencing confidence assessment.
 
-### II-02: Combined question pool and instructional material editor
+### II-02: Instructional material foundation
 
-Provide a utility to create, read, update and delete questions and assemble custom pools when no suitable import source exists. Consider stable question identifiers, validation, answer choices, correct answers and optional explanations or figures. Define how edits affect existing learning history before implementation.
-
-Implement the instructional content foundation, including AI-assisted generation, concept grouping, package exchange, local review and pre/post-answer access, as specified in [instructional material design](instructional-material.md). Preserve official question integrity. Extend the editor to generalized formats in Phase III.
+Implement independently revisioned instructional material, associations, provider-neutral exchange, local review and pre/post-answer access as specified in [instructional material design](instructional-material.md). Preserve official question integrity. Question authoring and custom pool assembly are deferred to early Phase III.
 
 ### Response latency investigation
 
@@ -163,9 +161,9 @@ Expand beyond amateur radio to other examination and practice pools (e.g., CISSP
 
 Question-defined answer labels may collide with printable commands (m, h, q). Separate answer input from command dispatch, preserve shortcuts only when unambiguous, and support numeric and free-text responses. Exact key assignments remain open.
 
-### Generalized editor and adapters
+### Question authoring, generalized editor and adapters (early Phase III)
 
-Extend the Phase IIb editor and exchange model to arbitrary supported examination formats.
+Design question CRUD, custom pool assembly, immutable revisions and source namespaces alongside generalized examination support. Keep official pools separate from privately authored questions. Distinguish source provenance from review status (unreviewed, independently reviewed, vetted/approved); approval does not confer official status. Define eligibility, validation, revision semantics and review authority before implementation. Extend instructional exchange to generalized formats.
 
 ### Multiple learners
 
