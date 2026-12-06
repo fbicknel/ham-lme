@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ham-lme"
-version = "1.1.1"
+version = "1.2.0"
 description = "Local learned measurement exams"
 requires-python = ">=3.13"
 license = "MIT"
