@@ -30,6 +30,25 @@ def picker_items(rows, operation):
             bool(r["completed"]) == (operation == "review")]
 
 
+def grouped_picker(path, rows, operation):
+    from .groups import list_groups, group_details
+    from dataclasses import replace
+    items = picker_items(rows, operation)
+    by_key = {i.key: i for i in items}
+    result = []
+    assigned = set()
+    for group in list_groups(path, include_archived=True):
+        keys = [str(sid) for sid in group_details(path, group["id"])["session_ids"] if str(sid) in by_key]
+        assigned.update(keys)
+        if not keys or group["archived_at"]:
+            continue
+        key = f"group:{group['id']}"
+        result.append(Item(key, group["name"], f"{len(keys)} eligible examinations", folded=bool(group["folded"])))
+        result.extend(replace(by_key[k], parent=key) for k in keys)
+    result.extend(i for i in items if i.key not in assigned)
+    return result
+
+
 def prompt(screen, title, default=""):
     value = default
     while True:
@@ -263,11 +282,15 @@ def select_action(screen, path):
                 if result is not None:
                     return result
                 continue
-            items = picker_items(list_sessions(path), action)
+            items = grouped_picker(path, list_sessions(path), action)
             if not items:
                 choose(screen, "No eligible examinations", [Item("back", "Back")])
                 continue
-            sid = choose(screen, action.title() + " examination", items)
+            from .groups import fold_group
+            sid = choose(screen, action.title() + " examination", items,
+                         on_fold=lambda key, folded: fold_group(path, int(key.split(":")[1]), folded))
+            if sid and sid.startswith("group:"):
+                sid = next(i.key for i in items if i.parent == sid)
             if sid is None:
                 continue
             if action == "resume":
