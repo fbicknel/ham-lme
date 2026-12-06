@@ -42,3 +42,59 @@ def reconcile(db, pool_id):
             status = "missing"
         db.execute("INSERT INTO instructional_reconciliation VALUES (?,?,?,?,?)",
                    (revision,old,pool_id,status,target))
+
+
+def pending_reviews(path):
+    """List unresolved associations, including old and proposed question identities."""
+    from contextlib import closing
+    from .database import connect
+    with closing(connect(path)) as db:
+        return [dict(r) for r in db.execute("""
+            SELECT c.*, r.title, r.article_id, r.revision,
+                   q.official_id, q.wording AS old_wording,
+                   n.wording AS proposed_wording, p.revision AS pool_revision
+            FROM instructional_reconciliation c
+            JOIN instructional_revision r ON r.id=c.revision_id
+            JOIN question q ON q.id=c.old_question_id
+            JOIN pool p ON p.id=c.pool_id
+            LEFT JOIN question n ON n.id=c.new_question_id
+            LEFT JOIN instructional_association_review v
+              ON v.revision_id=c.revision_id AND v.old_question_id=c.old_question_id
+              AND v.pool_id=c.pool_id
+            WHERE c.status IN ('changed','ambiguous','missing') AND v.id IS NULL
+            ORDER BY c.pool_id,c.revision_id,c.old_question_id
+        """)]
+
+
+def resolve_review(path, revision_id, old_question_id, pool_id, *,
+                   target_question_id=None, reviewer, notes):
+    """Accept an explicit target or reject the association; never change article review."""
+    from contextlib import closing
+    from .database import connect
+    if not reviewer.strip() or not notes.strip():
+        raise ValueError("Reviewer and notes are required")
+    key = (revision_id, old_question_id, pool_id)
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("""
+            SELECT status FROM instructional_reconciliation
+            WHERE revision_id=? AND old_question_id=? AND pool_id=?
+        """, key).fetchone()
+        if row is None or row[0] not in ('changed','ambiguous','missing'):
+            raise ValueError("Association does not require review")
+        if db.execute("""
+            SELECT 1 FROM instructional_association_review
+            WHERE revision_id=? AND old_question_id=? AND pool_id=?
+        """, key).fetchone():
+            raise ValueError("Association already reviewed")
+        if target_question_id is not None:
+            if not db.execute("SELECT 1 FROM question WHERE id=? AND pool_id=? AND withdrawn=0",
+                              (target_question_id,pool_id)).fetchone():
+                raise ValueError("Target must be an active question in the destination pool")
+            db.execute("INSERT OR IGNORE INTO instructional_question VALUES (?,?)",
+                       (revision_id,target_question_id))
+        db.execute("""
+            INSERT INTO instructional_association_review
+            (revision_id,old_question_id,pool_id,target_question_id,reviewer,notes)
+            VALUES (?,?,?,?,?,?)
+        """, (*key,target_question_id,reviewer.strip(),notes))
