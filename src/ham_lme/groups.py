@@ -116,3 +116,48 @@ def generate_group(path, name, maximum, classes=("T","G","E"), *,
                                   presentation_options={"instant": True})
             _add_member(db, gid, sid)
         return gid
+
+
+def group_progress(path, gid):
+    """Summarize retained members and frozen target revisions."""
+    with closing(connect(path)) as db:
+        db.execute("BEGIN")
+        group = _require(db, gid)
+        counts = db.execute("""
+            SELECT count(*) AS members, count(s.completed_at) AS completed,
+                   count(s.archived_at) AS archived
+            FROM exam_group_member m JOIN exam_session s ON s.id=m.session_id
+            WHERE m.group_id=?
+        """, (gid,)).fetchone()
+        coverage = db.execute("""
+            WITH members AS (
+                SELECT session_id FROM exam_group_member WHERE group_id=:gid
+            ), allocated AS (
+                SELECT c.question_id FROM adaptive_candidate c JOIN members m
+                    ON m.session_id=c.session_id WHERE c.initial=1
+                UNION
+                SELECT e.question_id FROM exam_question e JOIN members m
+                    ON m.session_id=e.session_id WHERE NOT EXISTS (
+                        SELECT 1 FROM adaptive_exam a WHERE a.session_id=e.session_id)
+            ), practiced AS (
+                SELECT DISTINCT e.question_id FROM exam_question e JOIN members m
+                    ON m.session_id=e.session_id JOIN attempt a
+                    ON a.session_id=e.session_id AND a.position=e.position
+            )
+            SELECT count(*) AS target, count(al.question_id) AS allocated,
+                count(pr.question_id) AS practiced,
+                count(CASE WHEN qm.status='mastered' THEN 1 END) AS globally_mastered
+            FROM exam_group_target t
+            LEFT JOIN allocated al ON al.question_id=t.question_id
+            LEFT JOIN practiced pr ON pr.question_id=t.question_id
+            LEFT JOIN question_mastery qm ON qm.question_id=t.question_id
+            WHERE t.group_id=:gid
+        """, {"gid": gid}).fetchone()
+        attempts = db.execute("""
+            SELECT count(*) AS attempts, coalesce(sum(a.correct),0) AS correct
+            FROM attempt a JOIN exam_group_member m ON m.session_id=a.session_id
+            WHERE m.group_id=?
+        """, (gid,)).fetchone()
+        result = dict(counts) | dict(coverage) | dict(attempts)
+        return dict(id=gid, name=group["name"], **result,
+                    accuracy=result["correct"]/result["attempts"] if result["attempts"] else None)

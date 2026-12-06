@@ -84,3 +84,22 @@ def test_generate_unallocated_and_rollback(sample_db):
     assert len(details["target_ids"]) == 8
     assert not set(details["target_ids"]) & {q.id for q in questions}
     assert len(details["session_ids"]) == 2
+
+
+def test_group_progress(sample_db):
+    from ham_lme.groups import generate_group, group_progress
+    from ham_lme.session import next_question, submit
+    gid = generate_group(sample_db, "Progress", 1, "T", synthetic=True, adaptive=False)
+    first, second, *_ = group_details(sample_db, gid)["session_ids"]
+    initial = group_progress(sample_db, gid)
+    assert (initial["target"], initial["allocated"], initial["members"]) == (10,10,10)
+    assert initial["practiced"] == initial["completed"] == initial["attempts"] == 0
+    assert initial["accuracy"] is None
+    position, _ = next_question(sample_db, first)
+    submit(sample_db, first, position, "AC", 1)
+    report = group_progress(sample_db, gid)
+    assert report["practiced"] == report["completed"] == report["attempts"] == 1
+    assert report["accuracy"] in (0,1)
+    discard_session(sample_db, second)
+    report = group_progress(sample_db, gid)
+    assert (report["target"], report["allocated"], report["members"]) == (10,9,9)
