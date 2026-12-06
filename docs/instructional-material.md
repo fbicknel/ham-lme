@@ -81,3 +81,9 @@ to explicitly associate an active destination question, or replace
 `--target QUESTION_ID` with `--reject` to decline. Decisions are recorded
 once per reconciliation entry; historical links and article review status
 remain unchanged. Withdrawn questions retain historical links only.
+
+Unresolved associations are reconsidered at the next successive pool installation.
+Even if the original content reappears, an unresolved association requires explicit
+review in the new destination pool. Rejected associations do not propagate;
+accepted associations follow the accepted target. Earlier review entries remain
+available for historical decisions; resolving one does not resolve later entries.
