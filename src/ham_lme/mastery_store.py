@@ -35,7 +35,9 @@ def rebuild(db, qid, *, reconcile=False):
     Adaptive events record the outcome actually earned in that session.
     """
     state = State()
-    rows = db.execute("""SELECT a.session_id,a.position,a.correct,a.confidence,e.status,e.level,e.failed_cycles,e.due
+    rows = db.execute("""SELECT a.session_id,a.position,a.correct,CASE WHEN EXISTS (SELECT 1 FROM instructional_access i
+        WHERE i.session_id=a.session_id AND i.position=a.position AND i.phase='before')
+        THEN 'G' ELSE a.confidence END AS confidence,e.status,e.level,e.failed_cycles,e.due
         FROM attempt a JOIN exam_question q
         ON q.session_id=a.session_id AND q.position=a.position
         LEFT JOIN mastery_event e ON e.session_id=a.session_id AND e.position=a.position
@@ -76,7 +78,9 @@ def rebuild(db, qid, *, reconcile=False):
 
 def record(db, sid, position, qid, result, policy, prior):
     if policy is not None:
-        state = transition(prior, result.correct, result.confidence, position + 1, policy)
+        assisted = db.execute("""SELECT 1 FROM instructional_access
+            WHERE session_id=? AND position=? AND phase='before'""", (sid,position)).fetchone()
+        state = transition(prior, result.correct, "G" if assisted else result.confidence, position + 1, policy)
         db.execute("INSERT INTO mastery_event (session_id,position,status,level,failed_cycles,due,prior_status,prior_level) VALUES (?,?,?,?,?,?,?,?)",
                    (sid, position, state.status.value, state.level, state.failed_cycles, state.due, prior.status.value, prior.level))
     rebuild(db, qid)

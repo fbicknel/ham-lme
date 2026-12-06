@@ -122,3 +122,26 @@ def list_articles(path):
                WHERE r.revision=(SELECT MAX(revision) FROM instructional_revision
                                  WHERE article_id=r.article_id)
                ORDER BY r.title,r.article_id""")]
+
+
+def access_instruction(path, sid, position, *, after=False):
+    """Return associated lessons and persist access before displaying them."""
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("""SELECT q.question_id, a.position AS answered
+            FROM exam_question q LEFT JOIN attempt a
+            ON a.session_id=q.session_id AND a.position=q.position
+            WHERE q.session_id=? AND q.position=?""", (sid, position)).fetchone()
+        if row is None or (row["answered"] is not None) != after:
+            raise ValueError("Instruction access does not match presentation phase")
+        lessons = [dict(r) for r in db.execute("""
+            SELECT r.id,r.title,r.body FROM instructional_revision r
+            JOIN instructional_question q ON q.revision_id=r.id
+            WHERE q.question_id=? AND r.revision=(
+                SELECT MAX(revision) FROM instructional_revision WHERE article_id=r.article_id)
+            ORDER BY r.title,r.id""", (row["question_id"],))]
+        for lesson in lessons:
+            db.execute("""INSERT OR IGNORE INTO instructional_access
+                (session_id,position,revision_id,phase) VALUES (?,?,?,?)""",
+                (sid,position,lesson["id"],"after" if after else "before"))
+        return lessons

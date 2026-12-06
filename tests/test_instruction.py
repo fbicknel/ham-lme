@@ -66,3 +66,25 @@ def test_review_validation(sample_db):
         with pytest.raises(ValueError):
             record_review(sample_db, aid, revision, status, reviewer, notes)
     assert review_history(sample_db, aid, 1) == []
+
+
+def test_assisted_presentation(sample_db):
+    from ham_lme.session import create_session, next_question, submit
+    from ham_lme.instruction import access_instruction
+    from ham_lme.database import connect
+    from ham_lme.retention import history
+    from contextlib import closing
+    q = select_questions(sample_db, 1, "T", synthetic=True)[0]
+    save_revision(sample_db, "Lesson", "Explanation", [q.id],
+                  provenance="Local", license="Private")
+    sid = create_session(sample_db, [q])
+    position, presented = next_question(sample_db, sid)
+    assert access_instruction(sample_db, sid, position)
+    letter = next(l for l,c in zip("ABCD", presented.choices) if c[0] == presented.correct_choice)
+    submit(sample_db, sid, position, letter+"C", 1)
+    assert access_instruction(sample_db, sid, position, after=True)
+    with closing(connect(sample_db)) as db:
+        evidence = history(db,q.id)[-1]
+        assert evidence.correct and evidence.confidence == "C"
+        assert evidence.assisted and not evidence.qualifies
+        assert db.execute("SELECT status FROM question_mastery WHERE question_id=?", (q.id,)).fetchone()[0] == "reinforcing"
