@@ -209,6 +209,27 @@ MIGRATIONS = (
     """
     ALTER TABLE exam_session ADD COLUMN selection_telemetry TEXT;
     """,
+    """
+    CREATE TABLE exam_group (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        name_key TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        archived_at TEXT,
+        folded INTEGER NOT NULL DEFAULT 1 CHECK(folded IN (0,1))
+    );
+    CREATE TABLE exam_group_target (
+        group_id INTEGER NOT NULL REFERENCES exam_group(id) ON DELETE CASCADE,
+        question_id INTEGER NOT NULL REFERENCES question(id),
+        PRIMARY KEY(group_id, question_id)
+    );
+    CREATE TABLE exam_group_member (
+        group_id INTEGER NOT NULL REFERENCES exam_group(id) ON DELETE CASCADE,
+        session_id INTEGER NOT NULL UNIQUE REFERENCES exam_session(id) ON DELETE CASCADE,
+        ordinal INTEGER NOT NULL CHECK(ordinal >= 0),
+        PRIMARY KEY(group_id, ordinal)
+    );
+    """,
 )
 
 def connect(path):

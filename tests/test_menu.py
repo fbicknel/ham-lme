@@ -100,3 +100,12 @@ def test_focus_counts(tmp_path):
     assert [(i.key, i.detail, i.enabled) for i in items] == [
         ("adaptive", "1", True), ("conventional", "1", True),
         ("weak", "0", False), ("due", "0", False), ("both", "0", False)]
+
+
+def test_coverage_menu_unique_keys(sample_db, monkeypatch):
+    def choose(screen, title, items):
+        assert [item.key for item in items] == ["Total", "T", "G", "E"]
+        assert all("Allocated" in item.detail for item in items)
+        return "Total"
+    monkeypatch.setattr(menu, "choose", choose)
+    menu.show_coverage(None, sample_db)
