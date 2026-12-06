@@ -77,6 +77,7 @@ def main(argv=None):
     exam.add_argument("--synthetic",action="store_true")
     exam.add_argument("--seed",type=int)
     exam.add_argument("--plan",type=Path)
+    exam.add_argument("--unseen", action="store_true", help="Select questions not allocated to an examination or answered")
     exam.add_argument("--subset",type=Path,help="Use exact fixed question membership")
     subset = commands.add_parser("save-subset",help="Save initial membership of an examination")
     subset.add_argument("session")
@@ -269,11 +270,11 @@ def main(argv=None):
                 plan = load_plan(args.plan) if args.plan else None
                 policy = plan.mastery if plan else None
                 adaptive = args.adaptive or args.until_mastered or args.max_mastery_cycles is not None or policy is not None
-                if (args.weak or args.due) and not adaptive:
+                if (args.weak or args.due or args.unseen) and not adaptive:
                     raise ValueError('Focused examinations require --adaptive')
                 config = load_config() if adaptive else None
                 if args.subset:
-                    if plan or args.weak or args.due or args.synthetic:
+                    if plan or args.weak or args.due or args.unseen or args.synthetic:
                         raise ValueError("Subset cannot be combined with plan, focus or synthetic selection")
                     from .subsets import load_subset
                     questions = load_subset(args.db,args.subset,seed=args.seed)
@@ -284,7 +285,7 @@ def main(argv=None):
                     shuffle_questions=plan.randomize_questions if plan else True,
                     shuffle_answers=plan.randomize_answers if plan else True,
                     include=plan.include if plan else (), quotas=plan.quotas if plan else None,
-                    weak=args.weak, due=args.due,
+                    weak=args.weak, due=args.due, unseen=args.unseen,
                     retention_at=datetime.now(timezone.utc) if adaptive else None,
                     **({'retention_policy': config.retention} if config else {}))
                 if adaptive:
