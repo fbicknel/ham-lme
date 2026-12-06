@@ -92,6 +92,13 @@ def main(argv=None):
     exam.add_argument("--weighted", action="store_true", help="Use weighted adaptive selection without coverage priority")
     exam.add_argument("--unseen", action="store_true", help="Select questions not allocated to an examination or answered")
     exam.add_argument("--subset",type=Path,help="Use exact fixed question membership")
+    instruction = commands.add_parser("instruction", help="Exchange instructional content")
+    instruction_commands = instruction.add_subparsers(dest="instruction_command", required=True)
+    instruction_export = instruction_commands.add_parser("export-questions")
+    instruction_export.add_argument("output", type=Path)
+    instruction_import = instruction_commands.add_parser("import")
+    instruction_import.add_argument("source", type=Path)
+    instruction_commands.add_parser("list")
     subset = commands.add_parser("save-subset",help="Save initial membership of an examination")
     subset.add_argument("session")
     subset.add_argument("output",type=Path)
@@ -282,6 +289,19 @@ def main(argv=None):
                     print(f"{row['official_id']}  {row['id']}  {state.interval_days:.2f}  "
                           f"{state.estimated_retention(at, policy):.1%}  "
                           f"{state.due_at.isoformat()}  {'due' if due else 'scheduled'}")
+                return
+            if args.command == "instruction":
+                from .instruction_exchange import export_questions, import_article
+                from .instruction import list_articles
+                if args.instruction_command == "export-questions":
+                    export_questions(args.db, args.output)
+                    print(f"Questions exported: {args.output}")
+                elif args.instruction_command == "import":
+                    aid, revision = import_article(args.db, args.source)
+                    print(f"Imported article {aid} revision {revision}")
+                else:
+                    for article in list_articles(args.db):
+                        print(f"{article['article_id']} r{article['revision']} [{article['status']}] {article['title']}")
                 return
             if args.command == "save-subset":
                 from .subsets import save_subset
