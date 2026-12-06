@@ -19,6 +19,15 @@ def test_retention_lines():
     at = datetime(2026, 1, 1, tzinfo=timezone.utc)
     before = RetentionState(at, 2)
     after = RetentionState(at, 4)
-    assert retention_lines((before, after)) == ["Review interval: 2 -> 4 days", "Next review: 2026-01-05 00:00 UTC"]
+    assert retention_lines((before, after)) == ["Review interval: 2.0 -> 4.0 days", "Next review: 2026-01-05 00:00 UTC"]
     assert "unchanged" in retention_lines((before, before))[0]
     assert retention_lines((None, None)) == []
+
+
+def test_early_review_explanation():
+    at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    state = RetentionState(at, 2.4567)
+    lines = retention_lines((state, state), now=at)
+    assert lines[0] == "Review interval: 2.5 days (unchanged)"
+    assert lines[-1] == "Review not yet due: 2.5 days remaining"
+    assert len(retention_lines((state, state), now=state.due_at)) == 2
