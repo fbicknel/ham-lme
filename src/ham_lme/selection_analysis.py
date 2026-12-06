@@ -28,6 +28,16 @@ def probabilities(data, classes, trials, rng):
     if sum(n for _, n in groups) != len(selected)-len(required):
         raise ValueError("Invalid recorded quotas")
     result = {qid: 1.0 for qid in required}
+    if data.get('mode') == 'coverage-first':
+        priority = set(data['priority'])
+        split = []
+        for candidates, n in groups:
+            fresh = [qid for qid in candidates if qid in priority]
+            rest = [qid for qid in candidates if qid not in priority]
+            k = min(n, len(fresh))
+            result.update((qid, k/len(fresh)) for qid in fresh)
+            split.append((rest, n-k))
+        groups = split
     for candidates, n in groups:
         if not 0 <= n <= len(candidates):
             raise ValueError("Invalid recorded selection count")

@@ -35,3 +35,11 @@ def test_report_read_only(sample_db):
     assert sum(r["expected"] for r in report["questions"]) == pytest.approx(2)
     assert sum(r["observed"] for r in report["questions"]) == 2
     assert sample_db.read_bytes() == before
+
+
+def test_coverage_first_replay():
+    data = dict(mode="coverage-first", priority=[1,2], eligible=[[1,1],[2,5],[3,1],[4,1]], selected=[1,2,3])
+    identities = {i:("T",str(i)) for i in range(1,5)}
+    assert probabilities(data, identities, 100, random.Random(42)) == {1:1,2:1,3:.5,4:.5}
+    data["selected"] = [1]
+    assert probabilities(data, identities, 100, random.Random(42)) == {1:.5,2:.5,3:0,4:0}

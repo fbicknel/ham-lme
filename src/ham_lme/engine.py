@@ -34,9 +34,22 @@ class SelectedQuestions(list):
         self.telemetry = telemetry
 
 
+def allocated_ids(db):
+    return {r[0] for r in db.execute("""
+        SELECT question_id FROM adaptive_candidate WHERE initial=1
+        UNION
+        SELECT question_id FROM exam_question
+        WHERE NOT EXISTS (SELECT 1 FROM adaptive_exam
+            WHERE adaptive_exam.session_id=exam_question.session_id)
+        UNION
+        SELECT e.question_id FROM exam_question e JOIN attempt a
+            ON a.session_id=e.session_id AND a.position=e.position
+    """)}
+
+
 def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                      seed=None, shuffle_questions=True, shuffle_answers=True,
-                     include=(), quotas=None, retention_at=None, retention_policy=RetentionPolicy(), weak=False, due=False, unseen=False):
+                     include=(), quotas=None, retention_at=None, retention_policy=RetentionPolicy(), weak=False, due=False, unseen=False, coverage_first=False):
     """Select without replacement from the latest effective revision per class."""
     classes = tuple(dict.fromkeys(classes))
     if not classes or any(c not in ("T", "G", "E") for c in classes):
@@ -61,19 +74,13 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             FROM question q JOIN eligible p ON p.id=q.pool_id
             WHERE p.rank=1 AND q.withdrawn=0 ORDER BY q.id
         """, (int(synthetic), day, day, *classes)).fetchall()
+        if coverage_first and (weak or due or unseen):
+            raise ValueError('Coverage-first cannot be combined with explicit focus')
+        priority = {r['id'] for r in rows} - allocated_ids(db) if coverage_first else set()
         if unseen:
             if weak or due or include or quotas is not None:
                 raise ValueError("Unseen selection cannot be combined with focus, required IDs or quotas")
-            allocated = {r[0] for r in db.execute("""
-                SELECT question_id FROM adaptive_candidate WHERE initial=1
-                UNION
-                SELECT question_id FROM exam_question
-                WHERE NOT EXISTS (SELECT 1 FROM adaptive_exam
-                    WHERE adaptive_exam.session_id=exam_question.session_id)
-                UNION
-                SELECT e.question_id FROM exam_question e JOIN attempt a
-                    ON a.session_id=e.session_id AND a.position=e.position
-            """)}
+            allocated = allocated_ids(db)
             rows = [r for r in rows if r["id"] not in allocated]
             if not rows:
                 raise NoEligibleQuestions("No unseen questions remain in the selected repertoire")
@@ -101,8 +108,13 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             raise ValueError("Unavailable required questions: " + ", ".join(sorted(missing)))
         selected = [by_id[i] for i in include]
         remaining = [r for r in rows if r["official_id"] not in include]
-        weights = selection_weights(db, (r['id'] for r in rows), selection_at, retention_policy) if (weak or due or retention_at is not None) else None
+        weights = selection_weights(db, (r['id'] for r in rows), selection_at, retention_policy) if (coverage_first or weak or due or retention_at is not None) else None
         def sample(items, n):
+            if coverage_first:
+                fresh = [r for r in items if r['id'] in priority]
+                first = rng.sample(fresh, min(n, len(fresh)))
+                rest = [r for r in items if r['id'] not in priority]
+                return first + weighted_sample(rest, n-len(first), weights, rng, key=lambda r: r['id']) if n > len(first) else first
             return weighted_sample(items, n, weights, rng, key=lambda r: r['id']) if weights is not None else rng.sample(items, n)
         if quotas is None:
             selected += sample(remaining, count-len(selected))
@@ -131,7 +143,8 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                 tuple(choices), row["correct_choice"], row["figure"]))
     return SelectedQuestions(questions, {
         'version': 1, 'at': selection_at.isoformat(),
-        'mode': 'weighted' if weights is not None else 'uniform',
+        'mode': 'coverage-first' if coverage_first else ('weighted' if weights is not None else 'uniform'),
+        'priority': sorted(priority),
         'weak': weak, 'due': due, 'unseen': unseen, 'classes': list(classes),
         'quotas': quotas, 'required': list(include),
         'eligible': [[r['id'], weights[r['id']] if weights is not None else 1.0] for r in rows],

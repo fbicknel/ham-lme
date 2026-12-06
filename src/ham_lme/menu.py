@@ -121,6 +121,7 @@ def new_exam(screen, path):
     adaptive = mode != "conventional"
     questions = select_questions(path, int(count), pools,
                                  retention_at=at if adaptive else None, retention_policy=config.retention,
+                                 coverage_first=mode == "adaptive",
                                  weak=mode in ("weak", "both"), due=mode in ("due", "both"))
     kwargs = {"name": name.strip() or None, "presentation_options": options}
     if adaptive:
