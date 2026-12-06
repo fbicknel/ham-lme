@@ -24,20 +24,32 @@ def coverage_report(path, classes=("T","G","E"), *, synthetic=False, as_of=None)
                 ) AS rank FROM pool
                 WHERE synthetic=? AND effective_from<=? AND effective_to>=?
                     AND license_class IN ({marks})
+            ), allocated AS (
+                SELECT question_id FROM adaptive_candidate WHERE initial=1
+                UNION
+                SELECT question_id FROM exam_question
+                WHERE NOT EXISTS (SELECT 1 FROM adaptive_exam
+                    WHERE adaptive_exam.session_id=exam_question.session_id)
             ), answered AS (
                 SELECT DISTINCT e.question_id FROM exam_question e JOIN attempt a
                     ON a.session_id=e.session_id AND a.position=e.position
             )
             SELECT q.id AS revision_id,q.official_id,p.license_class,p.revision,
-                CASE WHEN a.question_id IS NULL THEN 0 ELSE 1 END AS answered
+                CASE WHEN a.question_id IS NULL THEN 0 ELSE 1 END AS answered,
+                CASE WHEN al.question_id IS NULL THEN 0 ELSE 1 END AS allocated
             FROM question q JOIN eligible p ON p.id=q.pool_id
+            LEFT JOIN allocated al ON al.question_id=q.id
             LEFT JOIN answered a ON a.question_id=q.id
             WHERE p.rank=1 AND q.withdrawn=0 ORDER BY p.license_class,q.official_id
         """,(int(synthetic),day,day,*classes))]
     def summarize(items):
         total = len(items)
         answered = sum(r["answered"] for r in items)
+        allocated = sum(r['allocated'] for r in items)
+        unexammed = sum(not (r['allocated'] or r['answered']) for r in items)
         return dict(population=total,answered=answered,unseen=total-answered,
+                    allocated=allocated, unallocated=total-allocated, unexammed=unexammed,
+                    allocated_coverage=allocated/total if total else None,
                     coverage=answered/total if total else None)
     return dict(as_of=day,synthetic=synthetic,**summarize(rows),
                 classes={c:summarize([r for r in rows if r["license_class"]==c]) for c in classes},
@@ -48,11 +60,12 @@ def print_coverage(report, format, stream):
     if format == "json":
         print(json.dumps(report,indent=2),file=stream)
     elif format == "csv":
-        writer = csv.DictWriter(stream,fieldnames=["revision_id","official_id","license_class","revision","answered"])
+        writer = csv.DictWriter(stream,fieldnames=["revision_id","official_id","license_class","revision","answered","allocated"])
         writer.writeheader()
         writer.writerows(report["questions"])
     else:
         print(f"Repertoire coverage as of {report['as_of']}",file=stream)
         for label,row in [("Total",report),*report["classes"].items()]:
             pct = "n/a" if row["coverage"] is None else f"{row['coverage']:.1%}"
-            print(f"{label}: {row['answered']}/{row['population']} answered ({pct}); {row['unseen']} unseen",file=stream)
+            apct = 'n/a' if row['allocated_coverage'] is None else f"{row['allocated_coverage']:.1%}"
+            print(f"{label}: {row['answered']}/{row['population']} answered ({pct}); {row['unseen']} unpracticed; {row['allocated']}/{row['population']} allocated ({apct}); {row['unexammed']} unexammed",file=stream)

@@ -296,3 +296,5 @@ C2: `ham-lme exam --adaptive --unseen --classes T,G,E --questions 50 --instant` 
 - Explain unchanged review intervals when review is not yet due, including remaining time rounded to tenths of days.
 
 C3 implementation: ordinary adaptive CLI and menu selection prioritizes unallocated/unanswered revisions uniformly, then fills remaining slots by retention weight. Explicit focus and fixed subsets retain their existing semantics. Required IDs and class quotas are honored before coverage priority. CLI `--weighted` bypasses coverage priority. Selection telemetry records the priority stratum for replay.
+
+C4: coverage diagnostics retain answered/unseen and coverage fields (practice-based), add allocated/unallocated, allocated_coverage and unexammed (neither initially allocated nor answered). CSV adds allocated per revision. Initial adaptive candidates and conventional membership count as allocated; answered incidental fillers count as practiced but not necessarily allocated. Archived retained sessions count. Selector offers a compact read-only repertoire coverage summary for current official pools. Full learner dashboard remains Phase III. No migration.
