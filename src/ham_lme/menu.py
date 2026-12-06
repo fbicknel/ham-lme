@@ -138,7 +138,7 @@ def show_coverage(screen, path):
     items = []
     for label, row in [("Total", report), *report["classes"].items()]:
         total = row["population"]
-        items.append(Item("back", f"{label}: {total} questions",
+        items.append(Item(label, f"{label}: {total} questions",
                           f"Allocated {row['allocated']} | Practiced {row['answered']} | Unexammed {row['unexammed']}"))
     choose(screen, "Repertoire coverage (Enter or Esc to return)", items)
 
