@@ -266,6 +266,18 @@ MIGRATIONS = (
     );
     CREATE INDEX instructional_review_revision ON instructional_review(revision_id,id);
     """,
+    """
+    CREATE TABLE instructional_access (
+        session_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        revision_id INTEGER NOT NULL REFERENCES instructional_revision(id),
+        phase TEXT NOT NULL CHECK(phase IN ('before','after')),
+        accessed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(session_id,position,revision_id,phase),
+        FOREIGN KEY(session_id,position) REFERENCES exam_question(session_id,position)
+            ON DELETE CASCADE
+    );
+    """,
 )
 
 def connect(path):

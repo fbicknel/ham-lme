@@ -242,7 +242,7 @@ def _mastery_report(db, sid):
         return {status.value: sum(state(r) == status for r in group) for status in Status}
     baseline_known = all(r["entry_status"] is not None for r in initial)
     answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
-    qualifying = db.execute("SELECT count(*) FROM attempt WHERE session_id=? AND correct=1 AND confidence IN ('C','R')", (sid,)).fetchone()[0]
+    qualifying = db.execute("SELECT count(*) FROM attempt a WHERE session_id=? AND correct=1 AND confidence IN ('C','R') AND NOT EXISTS (SELECT 1 FROM instructional_access i WHERE i.session_id=a.session_id AND i.position=a.position AND i.phase='before')", (sid,)).fetchone()[0]
     policy = mastery_store.session_policy(db, sid)
     classes = {c: {"population": 0, "mastered": 0} for c in "TGE"}
     for r in initial:
