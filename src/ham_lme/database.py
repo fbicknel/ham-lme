@@ -254,6 +254,18 @@ MIGRATIONS = (
     );
     CREATE INDEX instructional_by_question ON instructional_question(question_id);
     """,
+    """
+    CREATE TABLE instructional_review (
+        id INTEGER PRIMARY KEY,
+        revision_id INTEGER NOT NULL REFERENCES instructional_revision(id),
+        status TEXT NOT NULL CHECK(status IN
+            ('draft','validated','reviewed','approved','disputed','superseded')),
+        reviewer TEXT NOT NULL,
+        notes TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX instructional_review_revision ON instructional_review(revision_id,id);
+    """,
 )
 
 def connect(path):

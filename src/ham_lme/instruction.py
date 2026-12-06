@@ -74,3 +74,51 @@ def articles_for_question(path, question_id):
                    SELECT MAX(revision) FROM instructional_revision
                    WHERE article_id=r.article_id)
                ORDER BY r.title, r.article_id""", (question_id,))]
+
+
+REVIEW_STATUSES = frozenset(("draft", "validated", "reviewed", "approved",
+                             "disputed", "superseded"))
+
+
+def record_review(path, article_id, revision, status, reviewer, notes):
+    """Append a local review decision against one exact article revision."""
+    if status not in REVIEW_STATUSES:
+        raise ValueError("Unknown review status")
+    if not isinstance(reviewer, str) or not reviewer.strip():
+        raise ValueError("Reviewer identity is required")
+    if not isinstance(notes, str) or not notes.strip():
+        raise ValueError("Review notes are required")
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT id FROM instructional_revision WHERE article_id=? AND revision=?",
+            (article_id, revision)).fetchone()
+        if row is None:
+            raise ValueError("Unknown instructional revision")
+        return db.execute(
+            """INSERT INTO instructional_review(revision_id,status,reviewer,notes)
+               VALUES (?,?,?,?)""",
+            (row["id"], status, reviewer.strip(), notes)).lastrowid
+
+
+def review_history(path, article_id, revision):
+    with closing(connect(path)) as db:
+        return [dict(row) for row in db.execute(
+            """SELECT v.* FROM instructional_review v
+               JOIN instructional_revision r ON r.id=v.revision_id
+               WHERE r.article_id=? AND r.revision=? ORDER BY v.id""",
+            (article_id, revision))]
+
+
+def list_articles(path):
+    """Latest revisions with local review status; absence of review means draft."""
+    with closing(connect(path)) as db:
+        return [dict(row) for row in db.execute(
+            """SELECT r.article_id,r.revision,r.title,
+               COALESCE((SELECT v.status FROM instructional_review v
+                         WHERE v.revision_id=r.id ORDER BY v.id DESC LIMIT 1),
+                        'draft') AS status
+               FROM instructional_revision r
+               WHERE r.revision=(SELECT MAX(revision) FROM instructional_revision
+                                 WHERE article_id=r.article_id)
+               ORDER BY r.title,r.article_id""")]
