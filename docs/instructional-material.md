@@ -70,3 +70,14 @@ Answers remain scored for correctness, but cannot qualify for mastery or retenti
 Their elapsed response time is marked interrupted rather than measured,
 so reading time cannot distort difficulty and retention timing summaries.
 Post-answer access leaves earned mastery and timing unchanged.
+
+
+### Local association review
+
+Run `ham-lme instruction pending-reviews` to list unresolved changed, ambiguous
+and missing associations as JSON. Inspect the article and destination question
+before deciding. Use `ham-lme instruction resolve-association REVISION_ID OLD_QUESTION_ID POOL_ID --target QUESTION_ID --reviewer NAME --notes NOTES`
+to explicitly associate an active destination question, or replace
+`--target QUESTION_ID` with `--reject` to decline. Decisions are recorded
+once per reconciliation entry; historical links and article review status
+remain unchanged. Withdrawn questions retain historical links only.
