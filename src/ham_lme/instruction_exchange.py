@@ -16,12 +16,15 @@ def fingerprint(db, qid):
         "SELECT letter,wording FROM choice WHERE question_id=? ORDER BY letter", (qid,))]
     figure = None
     if row["figure"]:
-        image = db.execute(
-            "SELECT image FROM pool_figure WHERE pool_id=? AND figure_id=?",
-            (row["pool_id"], row["figure"])).fetchone()
-        if image is None:
-            raise ValueError("Missing question figure")
-        figure = hashlib.sha256(image[0]).hexdigest()
+        digests = []
+        for ref in row["figure"].split(","):
+            image = db.execute(
+                "SELECT image FROM pool_figure WHERE pool_id=? AND figure_id=?",
+                (row["pool_id"], ref)).fetchone()
+            if image is None:
+                raise ValueError("Missing question figure")
+            digests.append(hashlib.sha256(image[0]).hexdigest())
+        figure = digests[0] if len(digests) == 1 else digests
     content = [row["wording"], choices, row["correct_choice"], figure]
     return hashlib.sha256(json.dumps(content, ensure_ascii=False,
                                     separators=(",", ":")).encode("utf-8")).hexdigest()

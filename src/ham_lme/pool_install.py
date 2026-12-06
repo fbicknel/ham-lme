@@ -67,4 +67,6 @@ def install_pool(path, pool, *, revision, effective_from, effective_to, source, 
                            [(qid, letter, wording) for letter, wording in q.choices])
             db.execute("INSERT INTO question_provenance VALUES(?,?,?)",
                        (qid,digest,q.citation))
+        from .instruction_reconcile import reconcile
+        reconcile(db, pid)
         return pid

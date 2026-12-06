@@ -278,6 +278,16 @@ MIGRATIONS = (
             ON DELETE CASCADE
     );
     """,
+    """
+    CREATE TABLE instructional_reconciliation (
+        revision_id INTEGER NOT NULL REFERENCES instructional_revision(id),
+        old_question_id INTEGER NOT NULL REFERENCES question(id),
+        pool_id INTEGER NOT NULL REFERENCES pool(id),
+        status TEXT NOT NULL CHECK(status IN ('carried','changed','ambiguous','withdrawn','missing')),
+        new_question_id INTEGER REFERENCES question(id),
+        PRIMARY KEY(revision_id,old_question_id,pool_id)
+    );
+    """,
 )
 
 def connect(path):
