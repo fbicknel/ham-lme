@@ -33,3 +33,36 @@ def test_instruction_atomic_associations(sample_db):
     with pytest.raises(ValueError):
         save_revision(sample_db, "Lesson", "Duplicate", [qid, qid],
                       provenance="Local", license="Private")
+
+
+def test_review_is_revision_specific(sample_db):
+    from ham_lme.instruction import record_review, review_history, list_articles
+    qid = select_questions(sample_db, 1, "T", synthetic=True)[0].id
+    aid, _ = save_revision(sample_db, "Lesson", "Original", [qid],
+                           provenance="Local", license="Private")
+    assert list_articles(sample_db)[0]["status"] == "draft"
+    record_review(sample_db, aid, 1, "reviewed", "Reviewer", "Checked")
+    record_review(sample_db, aid, 1, "approved", "Approver", "Accepted")
+    assert list_articles(sample_db)[0]["status"] == "approved"
+    save_revision(sample_db, "Lesson", "Edited", [qid], provenance="Local",
+                  license="Private", article_id=aid, expected_revision=1)
+    assert list_articles(sample_db)[0]["status"] == "draft"
+    assert [r["status"] for r in review_history(sample_db, aid, 1)] == [
+        "reviewed", "approved"]
+    assert review_history(sample_db, aid, 2) == []
+
+
+def test_review_validation(sample_db):
+    from ham_lme.instruction import record_review, review_history
+    qid = select_questions(sample_db, 1, "T", synthetic=True)[0].id
+    aid, _ = save_revision(sample_db, "Lesson", "Original", [qid],
+                           provenance="Local", license="Private")
+    for revision, status, reviewer, notes in [
+        (2, "approved", "Reviewer", "Checked"),
+        (1, "unknown", "Reviewer", "Checked"),
+        (1, "approved", "", "Checked"),
+        (1, "approved", "Reviewer", ""),
+    ]:
+        with pytest.raises(ValueError):
+            record_review(sample_db, aid, revision, status, reviewer, notes)
+    assert review_history(sample_db, aid, 1) == []
