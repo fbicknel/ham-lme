@@ -7,12 +7,15 @@ PYTHON ?= python
 SIGNING_KEY ?= BF3D477CBF25853AC9AB77FFE3776DA97E689D63
 export SIGNING_KEY
 
-.PHONY: help test audit clean build checksum verify bundle release publish
+.PHONY: help test audit clean build checksum verify bundle release publish testduration
 help:
 	@printf '%s\n' 'test      Run regression tests' 'audit     Run dependency and source security checks' 'clean     Remove generated release artifacts' 'build     Build wheel and sdist' 'checksum  Sign manifest checksums' 'verify    Verify signed checksums' 'bundle    Verify, archive and sign distribution' 'release   Clean, test, audit, build, sign and verify locally' 'publish   Prepare and verify GitHub draft (never publish)' 'Overrides: PYTHON, SIGNING_KEY'
 
 test:
 	$(PYTHON) -m pytest -q
+
+testduration:
+	$(PYTHON) -m pytest -q --durations=15
 
 audit:
 	$(PYTHON) -m pip_audit --skip-editable
