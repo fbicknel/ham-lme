@@ -4,7 +4,7 @@ from ham_lme.instruction import save_revision
 from ham_lme.instruction_reconcile import reconcile
 
 
-@pytest.mark.parametrize("outcome", ["carried", "changed", "ambiguous", "withdrawn", "missing"])
+@pytest.mark.parametrize("outcome", ["carried", "changed", "ambiguous", "withdrawn", "missing", "source_duplicate"])
 def test_reconciliation(tmp_path, outcome):
     path = tmp_path / "test.db"
     migrate(path)
@@ -16,10 +16,12 @@ def test_reconciliation(tmp_path, outcome):
         return qid
     with connect(path) as db:
         old = question(db,pool(db,"old"),"T1A01","Original")
+        if outcome == "source_duplicate":
+            question(db,1,"T1A03","Original")
     save_revision(path,"Lesson","Body",[old],provenance="test",license="test")
     with connect(path) as db:
         pid = pool(db,"new")
-        if outcome == "carried":
+        if outcome in ("carried", "source_duplicate"):
             question(db,pid,"T1A02","Original")
         elif outcome == "changed":
             question(db,pid,"T1A01","Changed")
@@ -31,7 +33,7 @@ def test_reconciliation(tmp_path, outcome):
         else:
             question(db,pid,"T1A02","Unrelated")
         reconcile(db,pid)
-        assert db.execute("SELECT status FROM instructional_reconciliation").fetchone()[0] == outcome
+        assert db.execute("SELECT status FROM instructional_reconciliation").fetchone()[0] == ("ambiguous" if outcome == "source_duplicate" else outcome)
         ids = [r[0] for r in db.execute("SELECT question_id FROM instructional_question")]
         assert old in ids
         assert len(ids) == (2 if outcome == "carried" else 1)
