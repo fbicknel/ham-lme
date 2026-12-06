@@ -19,29 +19,36 @@ def _decode(snapshot):
 
 def create_session(path, questions, *, mastery_policy=None, adaptive=False,
                    wider=(), shuffle_answers=True, name=None, presentation_options=None):
+    with closing(connect(path)) as db, db:
+        return _create_session(db, questions, mastery_policy=mastery_policy, adaptive=adaptive,
+                               wider=wider, shuffle_answers=shuffle_answers, name=name,
+                               presentation_options=presentation_options)
+
+
+def _create_session(db, questions, *, mastery_policy=None, adaptive=False,
+                    wider=(), shuffle_answers=True, name=None, presentation_options=None):
     telemetry = getattr(questions, 'telemetry', None)
     questions = list(questions)
     if not questions:
         raise ValueError("An exam requires questions")
-    with closing(connect(path)) as db, db:
-        label, key = _name(name)
-        sid = db.execute("INSERT INTO exam_session(name,name_key,presentation_options) VALUES (?,?,?)",
-                         (label,key,json.dumps(presentation_options) if presentation_options is not None else None)).lastrowid
-        if telemetry is not None:
-            db.execute("UPDATE exam_session SET selection_telemetry=? WHERE id=?",
-                       (json.dumps(telemetry), sid))
-        if mastery_policy is not None:
-            mastery_store.configure(db, sid, mastery_policy)
-        if adaptive:
-            if mastery_policy is None:
-                from .mastery import Policy
-                mastery_store.configure(db, sid, Policy())
-            scheduler.configure(db, sid, questions, wider, shuffle_answers)
-            scheduler.schedule(db, sid)
-            return sid
-        db.executemany("INSERT INTO exam_question VALUES (?,?,?,?)",
-            [(sid, i, q.id, json.dumps(asdict(q))) for i,q in enumerate(questions)])
+    label, key = _name(name)
+    sid = db.execute("INSERT INTO exam_session(name,name_key,presentation_options) VALUES (?,?,?)",
+                     (label,key,json.dumps(presentation_options) if presentation_options is not None else None)).lastrowid
+    if telemetry is not None:
+        db.execute("UPDATE exam_session SET selection_telemetry=? WHERE id=?",
+                   (json.dumps(telemetry), sid))
+    if mastery_policy is not None:
+        mastery_store.configure(db, sid, mastery_policy)
+    if adaptive:
+        if mastery_policy is None:
+            from .mastery import Policy
+            mastery_store.configure(db, sid, Policy())
+        scheduler.configure(db, sid, questions, wider, shuffle_answers)
+        scheduler.schedule(db, sid)
         return sid
+    db.executemany("INSERT INTO exam_question VALUES (?,?,?,?)",
+        [(sid, i, q.id, json.dumps(asdict(q))) for i,q in enumerate(questions)])
+    return sid
 
 def presentation_options(path, sid):
     with closing(connect(path)) as db:

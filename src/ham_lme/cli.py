@@ -27,6 +27,18 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("menu", help="Interactive examination selector")
     commands.add_parser("init")
+    group = commands.add_parser("group", help="Examination groups")
+    group_commands = group.add_subparsers(dest="group_command", required=True)
+    group_create = group_commands.add_parser("create", help="Generate a complete coverage group")
+    group_create.add_argument("--name", required=True)
+    group_create.add_argument("--questions", type=int, required=True, help="Maximum initial questions per examination")
+    group_create.add_argument("--classes", default="T,G,E")
+    group_create.add_argument("--coverage", choices=["full","unallocated"], default="full")
+    group_create.add_argument("--synthetic", action="store_true")
+    group_create.add_argument("--seed", type=int)
+    group_mode = group_create.add_mutually_exclusive_group()
+    group_mode.add_argument("--adaptive", dest="adaptive", action="store_true", default=True)
+    group_mode.add_argument("--conventional", dest="adaptive", action="store_false")
     uninstall = commands.add_parser("uninstall", help="Remove the installed application")
     uninstall.add_argument("--realclean", action="store_true", help="Also permanently remove application data, configuration and cache")
     setup = commands.add_parser("setup", help="Initialize and acquire missing official pools")
@@ -186,6 +198,15 @@ def main(argv=None):
             if args.command in (None, "menu"):
                 from .menu import launch
                 launch(args.db)
+                return
+            if args.command == "group":
+                from .groups import generate_group, group_details
+                gid = generate_group(args.db, args.name, args.questions,
+                    args.classes.upper().split(","), coverage=args.coverage,
+                    adaptive=args.adaptive, synthetic=args.synthetic, seed=args.seed,
+                    mastery_policy=load_config().policy if args.adaptive else None)
+                details = group_details(args.db, gid)
+                print(f"Group {gid}: {details['name']} — {len(details['session_ids'])} examinations, {len(details['target_ids'])} questions")
                 return
             if args.command == "pool":
                 pool_cli.execute(args)
