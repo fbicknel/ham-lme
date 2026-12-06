@@ -17,6 +17,19 @@ def reconcile(db, pool_id):
         SELECT a.revision_id,q.id,q.official_id FROM instructional_question a
         JOIN question q ON q.id=a.question_id WHERE q.pool_id=?
     """, (previous[0],)).fetchall()
+    # An unresolved association must survive a further pool replacement.
+    pending = db.execute("""
+        SELECT c.revision_id,q.id,q.official_id
+        FROM instructional_reconciliation c
+        JOIN question q ON q.id=c.old_question_id
+        LEFT JOIN instructional_association_review v
+          ON v.revision_id=c.revision_id AND v.old_question_id=c.old_question_id
+          AND v.pool_id=c.pool_id
+        WHERE c.pool_id=? AND c.status IN ('changed','ambiguous','missing')
+          AND v.id IS NULL
+    """, (previous[0],)).fetchall()
+    pending_keys = {(r[0],r[1]) for r in pending}
+    links = list(dict.fromkeys(tuple(r) for r in [*links,*pending]))
     if not links:
         return
     matches = defaultdict(list)
@@ -31,6 +44,8 @@ def reconcile(db, pool_id):
         target = None
         if official in withdrawn:
             status = "withdrawn"
+        elif len(candidates) == 1 and (revision,old) in pending_keys:
+            status, target = "changed", candidates[0]
         elif len(candidates) == 1:
             status, target = "carried", candidates[0]
             db.execute("INSERT OR IGNORE INTO instructional_question VALUES (?,?)", (revision,target))
