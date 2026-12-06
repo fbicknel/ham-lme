@@ -230,6 +230,30 @@ MIGRATIONS = (
         PRIMARY KEY(group_id, ordinal)
     );
     """,
+    """
+    CREATE TABLE instructional_article (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE instructional_revision (
+        id INTEGER PRIMARY KEY,
+        article_id TEXT NOT NULL REFERENCES instructional_article(id),
+        revision INTEGER NOT NULL CHECK(revision > 0),
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        provenance TEXT NOT NULL,
+        license TEXT NOT NULL,
+        references_json TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(article_id, revision)
+    );
+    CREATE TABLE instructional_question (
+        revision_id INTEGER NOT NULL REFERENCES instructional_revision(id),
+        question_id INTEGER NOT NULL REFERENCES question(id),
+        PRIMARY KEY(revision_id, question_id)
+    );
+    CREATE INDEX instructional_by_question ON instructional_question(question_id);
+    """,
 )
 
 def connect(path):
