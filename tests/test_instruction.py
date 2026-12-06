@@ -104,7 +104,7 @@ def test_assisted_latency_and_replay(sample_db):
     first = create_session(sample_db, [q])
     pos, shown = next_question(sample_db, first)
     assert access_instruction(sample_db, first, pos)
-    correct = next(letter for letter, answer in shown.choices
+    correct = next(letter for letter, answer in zip("ABCD", shown.choices)
                    if answer[0] == shown.correct_choice)
     result = submit(sample_db, first, pos, correct + "C", 30)
     assert result.correct and result.confidence == "C"
@@ -137,7 +137,7 @@ def test_post_answer_instruction_does_not_change_latency(sample_db):
                   provenance="Local", license="Private")
     sid = create_session(sample_db, [q])
     pos, shown = next_question(sample_db, sid)
-    correct = next(letter for letter, answer in shown.choices
+    correct = next(letter for letter, answer in zip("ABCD", shown.choices)
                    if answer[0] == shown.correct_choice)
     submit(sample_db, sid, pos, correct + "C", 12)
     assert access_instruction(sample_db, sid, pos, after=True)
