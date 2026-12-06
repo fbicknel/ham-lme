@@ -31,7 +31,7 @@ def picker_items(rows, operation):
 
 
 def grouped_picker(path, rows, operation):
-    from .groups import list_groups, group_details
+    from .groups import list_groups, group_details, group_progress
     from dataclasses import replace
     items = picker_items(rows, operation)
     by_key = {i.key: i for i in items}
@@ -43,7 +43,11 @@ def grouped_picker(path, rows, operation):
         if not keys or group["archived_at"]:
             continue
         key = f"group:{group['id']}"
-        result.append(Item(key, group["name"], f"{len(keys)} eligible examinations", folded=bool(group["folded"])))
+        progress = group_progress(path, group["id"])
+        result.append(Item(key, group["name"],
+                           f"{progress['completed']}/{progress['members']} completed | "
+                           f"{progress['practiced']}/{progress['target']} practiced | {len(keys)} eligible",
+                           folded=bool(group["folded"])))
         result.extend(replace(by_key[k], parent=key) for k in keys)
     result.extend(i for i in items if i.key not in assigned)
     return result
@@ -193,7 +197,7 @@ def new_group(screen, path):
 
 
 def manage_groups(screen, path):
-    from .groups import list_groups, group_details, rename_group, archive_group
+    from .groups import list_groups, group_details, rename_group, archive_group, group_progress
     while True:
         groups = list_groups(path, include_archived=True)
         if not groups:
@@ -212,6 +216,7 @@ def manage_groups(screen, path):
         action = choose(screen, group["name"], [
             Item("next", "Resume next unfinished examination", enabled=bool(unfinished) and not group["archived_at"]),
             Item("members", "View members", f"{sum(bool(r['completed']) for r in rows)}/{len(rows)} completed"),
+            Item("results", "Collective progress and results"),
             Item("rename", "Rename group"),
             Item("restore" if group["archived_at"] else "archive",
                  "Restore group" if group["archived_at"] else "Archive group"),
@@ -226,6 +231,16 @@ def manage_groups(screen, path):
                 Item(str(r["id"]), r["name"] or "(unnamed)",
                      "Archived" if r["archived"] else "Completed" if r["completed"] else "Unfinished")
                 for r in rows] or [Item("back", "Back")])
+        elif action == "results":
+            report = group_progress(path, gid)
+            accuracy = "n/a" if report["accuracy"] is None else f"{report['accuracy']:.1%}"
+            choose(screen, group["name"] + " | Collective results", [
+                Item("completed", "Examinations completed", f"{report['completed']}/{report['members']}"),
+                Item("archived", "Archived members", str(report["archived"])),
+                Item("allocated", "Target allocated", f"{report['allocated']}/{report['target']}"),
+                Item("practiced", "Target practiced in group", f"{report['practiced']}/{report['target']}"),
+                Item("mastered", "Target mastered (all examinations)", f"{report['globally_mastered']}/{report['target']}"),
+                Item("accuracy", "Group attempt accuracy (includes fillers)", f"{report['correct']}/{report['attempts']} ({accuracy})")])
         elif action == "rename":
             name = prompt(screen, "Group name", group["name"])
             if name is not None:
