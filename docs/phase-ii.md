@@ -314,3 +314,7 @@ C8a: read-only verification compares retained initial allocations against frozen
 C8b: append repair examinations for missing frozen target revisions atomically, preserving retained members and target. Refuse archived groups, withdrawn revisions, duplicates and unexpected allocations. Repair mode and maximum chosen explicitly; adaptive wider candidates are missing revisions only. Tree presentation uses > and v, four-space child indentation, reverse-video cursor, za toggle and compact completion counts.
 
 Public-facing selector controls prioritize arrows, Space on group headers, + expand all and - collapse all; Vim aliases remain available. Review interval display rounds to tenths without changing scheduling precision; unchanged state with a future deadline shows remaining time at display time.
+
+### Phase IIb release candidate
+
+The implemented local Phase IIb scope is summarized in [release 1.2.0](release-1.2.0.md). The owner reported 445 passing local tests following instructional reconciliation acceptance. Release acceptance, signed packaging and publication remain pending. Deferred capabilities and limitations are recorded in the release notes; Phase III development does not begin as part of this release.
