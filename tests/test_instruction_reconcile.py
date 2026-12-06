@@ -35,3 +35,33 @@ def test_reconciliation(tmp_path, outcome):
         ids = [r[0] for r in db.execute("SELECT question_id FROM instructional_question")]
         assert old in ids
         assert len(ids) == (2 if outcome == "carried" else 1)
+
+
+@pytest.mark.parametrize("accept", [True, False])
+def test_association_review(tmp_path, accept):
+    from ham_lme.instruction_reconcile import pending_reviews, resolve_review
+    from ham_lme.instruction import record_review, review_history
+    path = tmp_path / "review.db"
+    migrate(path)
+    with connect(path) as db:
+        for pid in (1,2):
+            db.execute("INSERT INTO pool VALUES (?, 'T', ?, '2026-07-01', '2030-06-30', 'test', 0)", (pid,str(pid)))
+            db.execute("INSERT INTO question(id,pool_id,official_id,wording,correct_choice) VALUES (?,?,'T1A01',?,'A')", (pid,pid,str(pid)))
+            db.executemany("INSERT INTO choice VALUES (?,?,?)", [(pid,c,c) for c in "ABCD"])
+    aid, rev = save_revision(path,"Lesson","Body",[1],provenance="test",license="test")
+    record_review(path,aid,rev,"approved","Reviewer","Article approved")
+    with connect(path) as db:
+        reconcile(db,2)
+    pending = pending_reviews(path)
+    assert len(pending) == 1
+    key = (pending[0]["revision_id"],1,2)
+    with pytest.raises(ValueError):
+        resolve_review(path,*key,target_question_id=1,reviewer="R",notes="Wrong pool")
+    assert len(pending_reviews(path)) == 1
+    resolve_review(path,*key,target_question_id=2 if accept else None,reviewer="R",notes="Reviewed")
+    assert pending_reviews(path) == []
+    assert review_history(path,aid,rev)[0]["status"] == "approved"
+    with connect(path) as db:
+        assert db.execute("SELECT COUNT(*) FROM instructional_question").fetchone()[0] == (2 if accept else 1)
+    with pytest.raises(ValueError):
+        resolve_review(path,*key,reviewer="R",notes="Duplicate")

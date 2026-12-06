@@ -288,6 +288,21 @@ MIGRATIONS = (
         PRIMARY KEY(revision_id,old_question_id,pool_id)
     );
     """,
+    """
+    CREATE TABLE instructional_association_review (
+        id INTEGER PRIMARY KEY,
+        revision_id INTEGER NOT NULL,
+        old_question_id INTEGER NOT NULL,
+        pool_id INTEGER NOT NULL,
+        target_question_id INTEGER REFERENCES question(id),
+        reviewer TEXT NOT NULL,
+        notes TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(revision_id,old_question_id,pool_id),
+        FOREIGN KEY(revision_id,old_question_id,pool_id)
+            REFERENCES instructional_reconciliation(revision_id,old_question_id,pool_id)
+    );
+    """,
 )
 
 def connect(path):

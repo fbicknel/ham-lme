@@ -99,6 +99,16 @@ def main(argv=None):
     instruction_import = instruction_commands.add_parser("import")
     instruction_import.add_argument("source", type=Path)
     instruction_commands.add_parser("list")
+    instruction_commands.add_parser("pending-reviews")
+    association = instruction_commands.add_parser("resolve-association")
+    association.add_argument("revision_id", type=int)
+    association.add_argument("old_question_id", type=int)
+    association.add_argument("pool_id", type=int)
+    decision = association.add_mutually_exclusive_group(required=True)
+    decision.add_argument("--target", type=int)
+    decision.add_argument("--reject", action="store_true")
+    association.add_argument("--reviewer", required=True)
+    association.add_argument("--notes", required=True)
     subset = commands.add_parser("save-subset",help="Save initial membership of an examination")
     subset.add_argument("session")
     subset.add_argument("output",type=Path)
@@ -299,6 +309,15 @@ def main(argv=None):
                 elif args.instruction_command == "import":
                     aid, revision = import_article(args.db, args.source)
                     print(f"Imported article {aid} revision {revision}")
+                elif args.instruction_command == "pending-reviews":
+                    from .instruction_reconcile import pending_reviews
+                    print(json.dumps(pending_reviews(args.db), indent=2))
+                elif args.instruction_command == "resolve-association":
+                    from .instruction_reconcile import resolve_review
+                    resolve_review(args.db, args.revision_id, args.old_question_id,
+                                   args.pool_id, target_question_id=args.target,
+                                   reviewer=args.reviewer, notes=args.notes)
+                    print("Association review recorded")
                 else:
                     for article in list_articles(args.db):
                         print(f"{article['article_id']} r{article['revision']} [{article['status']}] {article['title']}")
