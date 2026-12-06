@@ -109,3 +109,15 @@ def test_group_folding_and_search():
     assert [i.key for i in state.visible] == ["g", "a", "b", "s"]
     state.fold(True, all_groups=True)
     assert [i.key for i in state.visible] == ["g", "s"]
+
+
+@pytest.mark.parametrize("keys,expected", [
+    ([" ", "j", "\n"], [("g", False)]),
+    (["+", "-", "\n"], [("g", False), ("g", True)]),
+    (["z", "a", "z", "M", "\n"], [("g", False), ("g", True)]),
+])
+def test_group_keyboard_aliases(keys, expected):
+    items = [Item("g", "Group", folded=True), Item("a", "Alpha", parent="g")]
+    events = []
+    choose(Screen(keys), "Groups", items, on_fold=lambda group, folded: events.append((group, folded)))
+    assert events == expected

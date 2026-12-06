@@ -149,18 +149,24 @@ def history_line(info, *, width=None):
     return f"History: {symbols} {stats}"
 
 
-def retention_lines(states):
+def retention_lines(states, *, now=None):
+    from datetime import datetime, timezone
     if states is None:
         return []
     before, after = states
     if after is None:
         return []
-    interval = f"{after.interval_days:g} days"
+    interval = f"{after.interval_days:.1f} days"
     if before is not None:
-        interval = (f"{before.interval_days:g} -> {interval}"
+        interval = (f"{before.interval_days:.1f} -> {interval}"
                     if before.interval_days != after.interval_days else interval + " (unchanged)")
-    return ["Review interval: " + interval,
-            "Next review: " + after.due_at.strftime("%Y-%m-%d %H:%M UTC")]
+    lines = ["Review interval: " + interval,
+             "Next review: " + after.due_at.strftime("%Y-%m-%d %H:%M UTC")]
+    now = now if now is not None else datetime.now(timezone.utc)
+    if before is not None and before == after and now < after.due_at:
+        remaining = (after.due_at - now).total_seconds() / 86400
+        lines.append(f"Review not yet due: {remaining:.1f} days remaining")
+    return lines
 
 
 def wrap_lines(lines, width):

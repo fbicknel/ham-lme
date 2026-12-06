@@ -187,6 +187,8 @@ Transition to Test Foundry when generalized functionality is ready; preserve exi
 
 ## Phase IV: Collaborative instructional content ecosystem
 
+Consider optional Vim navigation mode with an Obsidian-style competency challenge: ask how to write the current file and exit Vim, accepting legitimate equivalents such as :wq, :x or ZZ. Standard keyboard navigation remains the default; exact challenge and configuration design deferred.
+
 Develop distributed review work packages, volunteer review and correction workflows, public review website, contributor governance, publication and distribution, and error reporting and withdrawal. See [instructional material design](instructional-material.md). Small-scale human review may begin in IIb without public infrastructure.
 
 
@@ -312,3 +314,5 @@ C7c: group headers display completed member and distinct target practice counts.
 C8a: read-only verification compares retained initial allocations against frozen target revisions, reporting missing, unexpected and duplicate allocations with member IDs for duplicates. Archived members count; incidental fillers do not. Repair follows in C8b.
 
 C8b: append repair examinations for missing frozen target revisions atomically, preserving retained members and target. Refuse archived groups, withdrawn revisions, duplicates and unexpected allocations. Repair mode and maximum chosen explicitly; adaptive wider candidates are missing revisions only. Tree presentation uses > and v, four-space child indentation, reverse-video cursor, za toggle and compact completion counts.
+
+Public-facing selector controls prioritize arrows, Space on group headers, + expand all and - collapse all; Vim aliases remain available. Review interval display rounds to tenths without changing scheduling precision; unchanged state with a future deadline shows remaining time at display time.

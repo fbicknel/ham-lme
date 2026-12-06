@@ -133,7 +133,9 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None):
         line(height - 3, f"{len(state.visible)}/{len(state.items)} items" +
              (f" | {len(state.selected)} selected" if multiple else ""))
         line(height - 2, "Type to filter | Enter: finish search | Esc: undo search" if searching
-             else "j/k or arrows | / search | Enter accept | Esc back" + (" | za toggle | h/l fold/unfold | zM/zR all" if parents else ""))
+             else "Up/Down navigate | / search | Enter select | Esc back")
+        if parents and not multiple and not searching:
+            line(height - 1, "Left/Right fold/expand | Space toggle | + expand all | - collapse all")
         if multiple and not searching:
             line(height - 1, "Space toggle | a select visible | A clear visible")
         screen.refresh()
@@ -153,7 +155,8 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None):
             continue
         if key in ("\x1b", "q", "Q"):
             return None
-        if parents and z_pending and key == "a":
+        if parents and ((z_pending and key == "a") or
+                        (key == " " and not multiple and state.current and state.current.key in parents)):
             current = state.current
             if current:
                 folded = (current.parent or current.key) not in state.folded
@@ -162,9 +165,9 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None):
                         on_fold(group, folded)
             z_pending = False
             continue
-        if parents and (key in ("h", "l", curses.KEY_LEFT, curses.KEY_RIGHT) or (z_pending and key in ("M", "R"))):
-            folded = key in ("h", curses.KEY_LEFT, "M")
-            for group in state.fold(folded, all_groups=z_pending and key in ("M", "R")):
+        if parents and (key in ("h", "l", curses.KEY_LEFT, curses.KEY_RIGHT, "+", "-") or (z_pending and key in ("M", "R"))):
+            folded = key in ("h", curses.KEY_LEFT, "M", "-")
+            for group in state.fold(folded, all_groups=key in ("+", "-") or (z_pending and key in ("M", "R"))):
                 if on_fold:
                     on_fold(group, folded)
             z_pending = False
