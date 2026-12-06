@@ -32,6 +32,9 @@ def reconcile(db, pool_id):
     links = list(dict.fromkeys(tuple(r) for r in [*links,*pending]))
     if not links:
         return
+    source_counts = defaultdict(int)
+    for q in db.execute("SELECT id FROM question WHERE pool_id=? AND withdrawn=0", (previous[0],)):
+        source_counts[fingerprint(db,q["id"])] += 1
     matches = defaultdict(list)
     by_id = {}
     for q in db.execute("SELECT id,official_id FROM question WHERE pool_id=? AND withdrawn=0", (pool_id,)):
@@ -40,10 +43,13 @@ def reconcile(db, pool_id):
     withdrawn = {r[0] for r in db.execute(
         "SELECT official_id FROM withdrawn_question WHERE pool_id=?", (pool_id,))}
     for revision, old, official in links:
-        candidates = matches[fingerprint(db,old)]
+        digest = fingerprint(db,old)
+        candidates = matches[digest]
         target = None
         if official in withdrawn:
             status = "withdrawn"
+        elif candidates and source_counts[digest] > 1:
+            status = "ambiguous"
         elif len(candidates) == 1 and (revision,old) in pending_keys:
             status, target = "changed", candidates[0]
         elif len(candidates) == 1:
