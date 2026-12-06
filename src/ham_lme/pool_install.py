@@ -43,6 +43,17 @@ def install_pool(path, pool, *, revision, effective_from, effective_to, source, 
             if tuple(old)[1:] != metadata:
                 raise ValueError("Source already installed with different metadata")
             return old["id"]
+        # Historical insertion must not silently bypass an existing review chain.
+        if db.execute("""
+            SELECT 1 FROM pool p
+            JOIN question q ON q.pool_id=p.id
+            JOIN instructional_question a ON a.question_id=q.id
+            WHERE p.license_class=? AND p.synthetic=0
+        """, (pool.license_class,)).fetchone() and db.execute("""
+            SELECT 1 FROM pool WHERE license_class=? AND synthetic=0
+            AND effective_from>?
+        """, (pool.license_class,start.isoformat())).fetchone():
+            raise ValueError("Install official pool revisions chronologically when instructional associations exist")
         pid = db.execute("""
             INSERT INTO pool(license_class,revision,effective_from,effective_to,source,synthetic)
             VALUES(?,?,?,?,?,0)

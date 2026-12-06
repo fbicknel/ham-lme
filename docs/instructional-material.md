@@ -91,3 +91,11 @@ available for historical decisions; resolving one does not resolve later entries
 Automatic carry-forward requires a unique active content fingerprint in both
 the source and destination pools. Duplicate source content requires association
 review even when the destination has only one matching question.
+
+### Installation ordering limitation
+
+Once official instructional associations exist for a class, installing a new
+revision with an earlier effective start than an installed revision is rejected
+transactionally. Identical reinstalls remain no-ops. Historical insertion with
+review-chain reconstruction is deferred; equal effective dates retain installation
+order. This avoids silently bypassing review decisions.
