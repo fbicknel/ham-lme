@@ -197,7 +197,7 @@ def new_group(screen, path):
 
 
 def manage_groups(screen, path):
-    from .groups import list_groups, group_details, rename_group, archive_group, group_progress
+    from .groups import list_groups, group_details, rename_group, archive_group, group_progress, verify_group
     while True:
         groups = list_groups(path, include_archived=True)
         if not groups:
@@ -217,6 +217,7 @@ def manage_groups(screen, path):
             Item("next", "Resume next unfinished examination", enabled=bool(unfinished) and not group["archived_at"]),
             Item("members", "View members", f"{sum(bool(r['completed']) for r in rows)}/{len(rows)} completed"),
             Item("results", "Collective progress and results"),
+            Item("verify", "Verify group allocation"),
             Item("rename", "Rename group"),
             Item("restore" if group["archived_at"] else "archive",
                  "Restore group" if group["archived_at"] else "Archive group"),
@@ -231,6 +232,16 @@ def manage_groups(screen, path):
                 Item(str(r["id"]), r["name"] or "(unnamed)",
                      "Archived" if r["archived"] else "Completed" if r["completed"] else "Unfinished")
                 for r in rows] or [Item("back", "Back")])
+        elif action == "verify":
+            report = verify_group(path, gid)
+            items = [Item("summary", "Allocation valid" if report["valid"] else "Allocation discrepancies",
+                          f"{report['allocated']}/{report['target']} target revisions allocated")]
+            for kind in ("missing", "unexpected", "duplicates"):
+                for qid in report[kind]:
+                    detail = (", ".join(map(str, report[kind][qid]))
+                              if kind == "duplicates" else "")
+                    items.append(Item(f"{kind}:{qid}", f"{kind.title()} revision {qid}", detail))
+            choose(screen, group["name"] + " | Allocation verification", items)
         elif action == "results":
             report = group_progress(path, gid)
             accuracy = "n/a" if report["accuracy"] is None else f"{report['accuracy']:.1%}"

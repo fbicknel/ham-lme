@@ -161,3 +161,32 @@ def group_progress(path, gid):
         result = dict(counts) | dict(coverage) | dict(attempts)
         return dict(id=gid, name=group["name"], **result,
                     accuracy=result["correct"]/result["attempts"] if result["attempts"] else None)
+
+
+def verify_group(path, gid):
+    """Compare initial allocations, not incidental presentations, to the frozen target."""
+    with closing(connect(path)) as db:
+        db.execute("BEGIN")
+        _require(db, gid)
+        target = {r[0] for r in db.execute(
+            "SELECT question_id FROM exam_group_target WHERE group_id=?", (gid,))}
+        allocations = {}
+        for row in db.execute("""
+            WITH members AS (
+                SELECT session_id FROM exam_group_member WHERE group_id=?
+            )
+            SELECT c.question_id, c.session_id FROM adaptive_candidate c
+                JOIN members m ON m.session_id=c.session_id WHERE c.initial=1
+            UNION ALL
+            SELECT DISTINCT e.question_id, e.session_id FROM exam_question e
+                JOIN members m ON m.session_id=e.session_id WHERE NOT EXISTS (
+                    SELECT 1 FROM adaptive_exam a WHERE a.session_id=e.session_id)
+        """, (gid,)):
+            allocations.setdefault(row[0], []).append(row[1])
+        missing = sorted(target - allocations.keys())
+        unexpected = sorted(allocations.keys() - target)
+        duplicates = {qid: sorted(sids) for qid, sids in sorted(allocations.items())
+                      if len(sids) > 1}
+        return dict(target=len(target), allocated=len(target & allocations.keys()),
+                    missing=missing, unexpected=unexpected, duplicates=duplicates,
+                    valid=not (missing or unexpected or duplicates))

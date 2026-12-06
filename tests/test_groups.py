@@ -103,3 +103,31 @@ def test_group_progress(sample_db):
     discard_session(sample_db, second)
     report = group_progress(sample_db, gid)
     assert (report["target"], report["allocated"], report["members"]) == (10,9,9)
+
+
+def test_verify_group(sample_db):
+    from ham_lme.groups import generate_group, verify_group
+    gid = generate_group(sample_db, "Verify", 4, "T", synthetic=True)
+    assert verify_group(sample_db, gid)["valid"]
+    sid = group_details(sample_db, gid)["session_ids"][0]
+    discard_session(sample_db, sid)
+    report = verify_group(sample_db, gid)
+    assert not report["valid"]
+    assert len(report["missing"]) == 4
+    assert report["allocated"] == 6
+    assert not report["duplicates"] and not report["unexpected"]
+
+
+def test_verify_duplicate_and_unexpected(sample_db):
+    from ham_lme.groups import verify_group
+    questions = select_questions(sample_db, 3, "T", synthetic=True)
+    gid = create_group(sample_db, "Discrepancies", [questions[0].id, questions[1].id])
+    first = create_session(sample_db, questions[:1])
+    second = create_session(sample_db, [questions[0], questions[2]])
+    add_member(sample_db, gid, first)
+    add_member(sample_db, gid, second)
+    report = verify_group(sample_db, gid)
+    assert not report["valid"]
+    assert report["missing"] == [questions[1].id]
+    assert report["unexpected"] == [questions[2].id]
+    assert report["duplicates"] == {questions[0].id: [first, second]}
