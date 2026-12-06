@@ -69,7 +69,20 @@ def prepare():
     version, entries = manifest()
     tag = "v" + version
     head = run("git", "rev-parse", "HEAD", capture=True).strip()
-    if run("git", "rev-parse", tag + "^{commit}", capture=True).strip() != head:
+    ref = "refs/tags/" + tag
+    result = subprocess.run(
+        ["git", "show-ref", "--verify", "--quiet", ref], cwd=ROOT)
+    if result.returncode == 1:
+        raise SystemExit(
+            f"Release preparation failed: local release tag {tag} is missing.\n\n"
+            "Create and verify the signed tag, then push it to origin:\n"
+            f'  git tag -s {tag} -m "Release {tag}"\n'
+            f"  git tag -v {tag}\n"
+            f"  git push origin {tag}\n\n"
+            "Wait for Release packages CI to complete before retrying make publish."
+        )
+    result.check_returncode()
+    if run("git", "rev-parse", ref + "^{commit}", capture=True).strip() != head:
         raise ValueError("Release tag must identify HEAD")
     remote = run("git", "ls-remote", "--tags", "https://github.com/" + REPO + ".git",
                  "refs/tags/" + tag, capture=True).split()
