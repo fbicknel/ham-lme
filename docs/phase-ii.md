@@ -143,6 +143,18 @@ rendering, terminal UI and installation are replaceable platform adapters.
 Evaluate Windows, macOS, mobile and web frontends separately; current Linux
 support does not imply certification on other platforms.
 
+### Learner-first experience and progressive disclosure (early Phase III)
+
+Design around learner objectives rather than implementation algorithms. Test Foundry should be simple to use without being simplistic in its capabilities. Preserve advanced controls and CLI functionality, but reveal complexity only as needed. These commitments do not expand Phase II scope.
+
+- **Learner-oriented main menu (early):** Study; Refresh my memory; Practice difficult questions; Take a practice test; Continue studying; View my progress; Advanced options. Use plain-language descriptions and sensible defaults. Move examination/group management and specialist controls behind advanced options. Preserve access to existing functionality.
+- **Learner progress dashboard (early):** Show practiced material, mastered material, mastery not yet due for review, questions due, questions not yet practiced, recent conventional practice scores and a suggested next step. Distinguish actual practice from allocated examination coverage; do not imply guaranteed recall or exam readiness. Scope metrics to the selected current repertoire and learner. Exact presentation and recommendation rules remain to be designed.
+- **Documentation architecture (Phase III foundation):** Getting Started (approximately five minutes, ordinary learner, minimal terminology); User Guide (study workflows, groups, targeted practice and customization); Technical Reference (algorithms, configuration, analytics, architecture). Maintain these layers as features evolve. Begin with the learner's goals: learn, remember, pass. Keep instructions aligned with implemented behavior.
+
+### Intelligent guided study (mid-to-late Phase III)
+
+A learner selects Study and indicates available time; Test Foundry recommends or assembles an appropriate session balancing new material, overdue reviews, weak questions and recent reinforcement. Hide algorithmic choices by default while retaining advanced manual controls. Avoid starvation of either new material or overdue reviews, preserve reinforcement spacing and time-budget/resume semantics, and validate the balancing policy before adoption. This is a key product differentiator; exact policy and interaction design remain open.
+
 ### II-01: Generalized examination support
 
 Expand beyond amateur radio to other examination and practice pools (e.g., CISSP). YAML configuration should identify question sources and appropriate import adapters. Source-specific parsing may be necessary; avoid assuming a universal format. Distinguish official examination pools from third-party practice questions and respect source licensing and access restrictions.
