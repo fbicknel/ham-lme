@@ -279,3 +279,6 @@ C2: `ham-lme exam --adaptive --unseen --classes T,G,E --questions 50 --instant` 
 
 ### Minor display improvements
 - Format review interval feedback to one decimal place in days (e.g. `Review interval: 2.0 -> 5.8 days`), preserving full internal precision and scheduling behavior.
+
+- Accept q/Q as aliases for Escape in navigation menus: return to parent or initiate existing main-menu quit action. Update keyboard hints; preserve text entry and existing confirmation safeguards.
+- Explain unchanged review intervals when review is not yet due, including remaining time rounded to tenths of days.
