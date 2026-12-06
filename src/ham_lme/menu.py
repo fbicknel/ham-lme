@@ -132,6 +132,17 @@ def new_exam(screen, path):
         **study_options(values.get("minutes", ""))))
 
 
+def show_coverage(screen, path):
+    from .coverage import coverage_report
+    report = coverage_report(path)
+    items = []
+    for label, row in [("Total", report), *report["classes"].items()]:
+        total = row["population"]
+        items.append(Item("back", f"{label}: {total} questions",
+                          f"Allocated {row['allocated']} | Practiced {row['answered']} | Unexammed {row['unexammed']}"))
+    choose(screen, "Repertoire coverage (Enter or Esc to return)", items)
+
+
 def select_action(screen, path):
     while True:
         action = choose(screen, "ham-lme | Examination Selector",
@@ -141,10 +152,14 @@ def select_action(screen, path):
                          Item("library", "Manage subset library", "Start, save, rename or delete managed subsets"),
                          Item("resume", "Resume examination", "Continue unfinished examination"),
                          Item("review", "Review examination", "Create from completed examination"),
+                         Item("coverage", "Repertoire coverage", "Allocated and practiced questions"),
                          Item("manage", "Manage examinations", "Rename, archive, restore or delete"), Item("quit", "Quit")])
         if action in (None, "quit"):
             return None
         try:
+            if action == "coverage":
+                show_coverage(screen, path)
+                continue
             if action == "library":
                 result = subset_library(screen, path)
                 if result is not None:
