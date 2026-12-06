@@ -109,3 +109,28 @@ def test_coverage_menu_unique_keys(sample_db, monkeypatch):
         return "Total"
     monkeypatch.setattr(menu, "choose", choose)
     menu.show_coverage(None, sample_db)
+
+
+def test_new_group_menu(sample_db, monkeypatch):
+    from ham_lme import groups
+    choices = iter([("T",), "unallocated", "conventional", "back"])
+    prompts = iter(["Study", "4"])
+    monkeypatch.setattr(menu, "choose", lambda *a, **k: next(choices))
+    monkeypatch.setattr(menu, "prompt", lambda *a, **k: next(prompts))
+    calls = []
+    monkeypatch.setattr(groups, "generate_group", lambda *a, **k: calls.append((a,k)) or 1)
+    monkeypatch.setattr(groups, "group_details", lambda *a: dict(session_ids=[1,2],target_ids=[1,2,3]))
+    menu.new_group(None, sample_db)
+    assert calls[0][0] == (sample_db, "Study", 4, ("T",))
+    assert calls[0][1]["coverage"] == "unallocated"
+    assert calls[0][1]["adaptive"] is False
+
+
+def test_group_resume_next(sample_db, monkeypatch):
+    from ham_lme.groups import generate_group, group_details
+    gid = generate_group(sample_db, "Study", 4, "T", synthetic=True, adaptive=False)
+    first = group_details(sample_db, gid)["session_ids"][0]
+    choices = iter([str(gid), "next"])
+    monkeypatch.setattr(menu, "choose", lambda *a, **k: next(choices))
+    monkeypatch.setattr(menu, "prompt", lambda *a, **k: "")
+    assert menu.manage_groups(None, sample_db) == (first, {"instant": True})
