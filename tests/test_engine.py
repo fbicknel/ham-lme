@@ -80,3 +80,16 @@ def test_selection_telemetry_persisted(sample_db):
     assert len(data["eligible"]) == 10
     assert all(weight == 1 for _, weight in data["eligible"])
     assert data["selected"] == [q.id for q in questions]
+
+
+def test_coverage_first(sample_db):
+    from ham_lme.session import create_session
+    old = select(sample_db, 8, "T", seed=42)
+    create_session(sample_db, old)
+    fresh = select(sample_db, 3, "T", seed=42, coverage_first=True)
+    old_ids = {q.id for q in old}
+    assert len({q.id for q in fresh} - old_ids) == 2
+    assert fresh.telemetry["mode"] == "coverage-first"
+    assert set(fresh.telemetry["priority"]) == {q.id for q in fresh} - old_ids
+    create_session(sample_db, fresh)
+    assert len(select(sample_db, 3, "T", coverage_first=True)) == 3

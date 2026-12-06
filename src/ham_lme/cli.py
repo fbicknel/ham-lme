@@ -77,6 +77,7 @@ def main(argv=None):
     exam.add_argument("--synthetic",action="store_true")
     exam.add_argument("--seed",type=int)
     exam.add_argument("--plan",type=Path)
+    exam.add_argument("--weighted", action="store_true", help="Use weighted adaptive selection without coverage priority")
     exam.add_argument("--unseen", action="store_true", help="Select questions not allocated to an examination or answered")
     exam.add_argument("--subset",type=Path,help="Use exact fixed question membership")
     subset = commands.add_parser("save-subset",help="Save initial membership of an examination")
@@ -286,6 +287,7 @@ def main(argv=None):
                     shuffle_answers=plan.randomize_answers if plan else True,
                     include=plan.include if plan else (), quotas=plan.quotas if plan else None,
                     weak=args.weak, due=args.due, unseen=args.unseen,
+                    coverage_first=adaptive and not (args.weighted or args.weak or args.due or args.unseen),
                     retention_at=datetime.now(timezone.utc) if adaptive else None,
                     **({'retention_policy': config.retention} if config else {}))
                 if adaptive:

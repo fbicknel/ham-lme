@@ -282,3 +282,5 @@ C2: `ham-lme exam --adaptive --unseen --classes T,G,E --questions 50 --instant` 
 
 - Accept q/Q as aliases for Escape in navigation menus: return to parent or initiate existing main-menu quit action. Update keyboard hints; preserve text entry and existing confirmation safeguards.
 - Explain unchanged review intervals when review is not yet due, including remaining time rounded to tenths of days.
+
+C3 implementation: ordinary adaptive CLI and menu selection prioritizes unallocated/unanswered revisions uniformly, then fills remaining slots by retention weight. Explicit focus and fixed subsets retain their existing semantics. Required IDs and class quotas are honored before coverage priority. CLI `--weighted` bypasses coverage priority. Selection telemetry records the priority stratum for replay.
