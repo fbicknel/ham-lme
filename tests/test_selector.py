@@ -94,3 +94,18 @@ def test_disabled_multiple():
     state = Selection(items, multiple=True, selected=["a"])
     state.select_all()
     assert state.result() == ("b",)
+
+
+def test_group_folding_and_search():
+    from ham_lme.selector import Item, Selection
+    state = Selection([Item("g", "Group", folded=True),
+                       Item("a", "Alpha", parent="g"), Item("b", "Beta", parent="g"),
+                       Item("s", "Standalone")])
+    assert [i.key for i in state.visible] == ["g", "s"]
+    state.search("Beta")
+    assert state.current.key == "b"
+    state.search("")
+    state.fold(False, all_groups=True)
+    assert [i.key for i in state.visible] == ["g", "a", "b", "s"]
+    state.fold(True, all_groups=True)
+    assert [i.key for i in state.visible] == ["g", "s"]

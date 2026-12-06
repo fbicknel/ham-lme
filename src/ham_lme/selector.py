@@ -9,6 +9,8 @@ class Item:
     label: str
     detail: str = ""
     enabled: bool = True
+    parent: str | None = None
+    folded: bool = False
 
 
 class Selection:
@@ -17,6 +19,7 @@ class Selection:
         keys = {item.key for item in self.items}
         if len(keys) != len(self.items):
             raise ValueError("Duplicate selection keys")
+        self.folded = {i.key for i in self.items if i.folded}
         self.multiple = multiple
         self.selected = set(selected) & {i.key for i in self.items if i.enabled}
         self.query = ""
@@ -28,7 +31,8 @@ class Selection:
     def visible(self):
         query = self.query.casefold()
         return tuple(i for i in self.items
-                     if query in f"{i.key} {i.label} {i.detail}".casefold())
+                     if (query or i.parent not in self.folded) and
+                     query in f"{i.key} {i.label} {i.detail}".casefold())
 
     @property
     def current(self):
@@ -54,6 +58,18 @@ class Selection:
             self.index = choices[max(0, len(choices)+delta)] if choices else enabled[0]
         elif self.index not in enabled:
             self.index = enabled[0]
+
+    def fold(self, folded, all_groups=False):
+        parents = {i.parent for i in self.items if i.parent is not None}
+        current = self.current
+        keys = parents if all_groups else ({current.parent or current.key} & parents if current else set())
+        if folded:
+            self.folded.update(keys)
+        else:
+            self.folded.difference_update(keys)
+        self.index = next((n for n,i in enumerate(self.visible) if current and i.key == (current.parent if folded and current.parent in keys else current.key)), 0)
+        self.move(0)
+        return keys
 
     def toggle(self):
         if self.multiple and self.current and self.current.enabled:
@@ -86,10 +102,12 @@ class Selection:
         return self.current.key if self.current and self.current.enabled else None
 
 
-def choose(screen, title, items, *, multiple=False, selected=()):
+def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None):
     """Return a key or tuple of keys; None means cancelled."""
     state = Selection(items, multiple=multiple, selected=selected)
     searching = False
+    z_pending = False
+    parents = {i.parent for i in state.items if i.parent is not None}
     original_query = ""
     screen.keypad(True)
     while True:
@@ -107,7 +125,7 @@ def choose(screen, title, items, *, multiple=False, selected=()):
             for n, item in enumerate(state.window(page)):
                 active = state.offset + n == state.index
                 prefix = ("[x] " if item.key in state.selected else "[ ] ") if multiple else ""
-                line(n + 2, ("> " if active else "  ") + prefix + item.label +
+                line(n + 2, ("> " if active else "  ") + prefix + ("  " if item.parent else ("[+] " if item.key in state.folded else "[-] ") if item.key in parents else "") + item.label +
                      ("  " + item.detail if item.detail else ""),
                      curses.A_DIM if not item.enabled else curses.A_REVERSE if active else 0)
             if not state.visible:
@@ -115,7 +133,7 @@ def choose(screen, title, items, *, multiple=False, selected=()):
         line(height - 3, f"{len(state.visible)}/{len(state.items)} items" +
              (f" | {len(state.selected)} selected" if multiple else ""))
         line(height - 2, "Type to filter | Enter: finish search | Esc: undo search" if searching
-             else "j/k or arrows | / search | Enter accept | Esc back")
+             else "j/k or arrows | / search | Enter accept | Esc back" + (" | h/l fold/unfold | zM/zR all" if parents else ""))
         if multiple and not searching:
             line(height - 1, "Space toggle | a select visible | A clear visible")
         screen.refresh()
@@ -133,8 +151,19 @@ def choose(screen, title, items, *, multiple=False, selected=()):
             elif isinstance(key, str) and key.isprintable():
                 state.search(state.query + key)
             continue
-        if key == "\x1b":
+        if key in ("\x1b", "q", "Q"):
             return None
+        if parents and (key in ("h", "l", curses.KEY_LEFT, curses.KEY_RIGHT) or (z_pending and key in ("M", "R"))):
+            folded = key in ("h", curses.KEY_LEFT, "M")
+            for group in state.fold(folded, all_groups=z_pending and key in ("M", "R")):
+                if on_fold:
+                    on_fold(group, folded)
+            z_pending = False
+            continue
+        if parents and key == "z":
+            z_pending = True
+            continue
+        z_pending = False
         if key in ("\n", "\r", curses.KEY_ENTER):
             result = state.result()
             if result is not None:
