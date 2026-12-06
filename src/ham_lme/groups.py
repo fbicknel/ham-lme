@@ -83,3 +83,36 @@ def fold_group(path, gid, folded=True):
     with closing(connect(path)) as db, db:
         _require(db, gid)
         db.execute("UPDATE exam_group SET folded=? WHERE id=?", (int(bool(folded)),gid))
+
+
+def generate_group(path, name, maximum, classes=("T","G","E"), *,
+                   coverage="full", adaptive=True, synthetic=False, seed=None,
+                   mastery_policy=None):
+    """Allocate a shuffled target exactly once, committing all members together."""
+    from .engine import select_questions, allocated_ids
+    from .session import _create_session
+    if type(maximum) is not int or maximum < 1:
+        raise ValueError("Maximum questions must be positive")
+    if coverage not in ("full", "unallocated"):
+        raise ValueError("Invalid group coverage mode")
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        population = select_questions(path, None, classes, synthetic=synthetic, seed=seed)
+        if coverage == "unallocated":
+            excluded = allocated_ids(db)
+            population = [q for q in population if q.id not in excluded]
+        if not population:
+            raise ValueError("No questions remain for group generation")
+        gid = _create_group(db, name, [q.id for q in population])
+        label = _require(db, gid)["name"]
+        count = (len(population) + maximum - 1) // maximum
+        width = len(str(count))
+        for index, offset in enumerate(range(0, len(population), maximum), 1):
+            chunk = population[offset:offset+maximum]
+            sid = _create_session(db, chunk, adaptive=adaptive,
+                                  mastery_policy=mastery_policy if adaptive else None,
+                                  wider=population if adaptive else (),
+                                  name=f"{label} [{index:0{width}d}/{count}]",
+                                  presentation_options={"instant": True})
+            _add_member(db, gid, sid)
+        return gid

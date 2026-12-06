@@ -48,3 +48,39 @@ def test_group_constraints_and_deletion(sample_db):
     assert group_details(sample_db, gid)["session_ids"] == []
     assert group_details(sample_db, gid)["target_ids"] == sorted(ids)
     assert len(list_groups(sample_db)) == 2
+
+
+def test_generate_group_partition(sample_db):
+    from ham_lme.groups import generate_group
+    from ham_lme.database import connect
+    from contextlib import closing
+    gid = generate_group(sample_db, "All Tech", 4, "T", synthetic=True, seed=42)
+    details = group_details(sample_db, gid)
+    assert len(details["target_ids"]) == 10
+    assert len(details["session_ids"]) == 3
+    with closing(connect(sample_db)) as db:
+        chunks = [[r[0] for r in db.execute(
+            "SELECT question_id FROM adaptive_candidate WHERE session_id=? AND initial=1",
+            (sid,))] for sid in details["session_ids"]]
+    assert list(map(len,chunks)) == [4,4,2]
+    assert sorted(q for chunk in chunks for q in chunk) == details["target_ids"]
+
+
+def test_generate_unallocated_and_rollback(sample_db):
+    from ham_lme.groups import generate_group
+    from ham_lme.session import list_sessions
+    questions = select_questions(sample_db, 2, "T", synthetic=True)
+    create_session(sample_db, questions)
+    create_session(sample_db, questions, name="Collision [2/2]")
+    before = list_sessions(sample_db)
+    with pytest.raises(sqlite3.IntegrityError):
+        generate_group(sample_db, "Collision", 4, "T", synthetic=True,
+                       coverage="unallocated", adaptive=False)
+    assert list_groups(sample_db) == []
+    assert list_sessions(sample_db) == before
+    gid = generate_group(sample_db, "Remaining", 4, "T", synthetic=True,
+                         coverage="unallocated", adaptive=False)
+    details = group_details(sample_db, gid)
+    assert len(details["target_ids"]) == 8
+    assert not set(details["target_ids"]) & {q.id for q in questions}
+    assert len(details["session_ids"]) == 2
