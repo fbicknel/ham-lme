@@ -276,3 +276,6 @@ C2: `ham-lme exam --adaptive --unseen --classes T,G,E --questions 50 --instant` 
 - C6: atomic full-repertoire or unallocated-only group generation, shuffle once and partition into disjoint initial populations bounded by user-specified maximum; name group and members, no immediate quiz launch.
 - C7: group management, next unfinished resume, rename/archive, collective results. Collapsible tree, initially folded, persistent fold state, aggregate progress on header, standalone exams, search inside folded groups. Vi and arrow navigation, h/left fold, l/right unfold, zM/zR fold/unfold all. No nested groups.
 - C8: verify completeness and uniqueness against frozen target revisions; identify gaps and repair. Distinguish initial allocation from actual answers and incidental fillers. Group creation all-or-nothing. Preserve historical revisions and report current repertoire separately.
+
+### Minor display improvements
+- Format review interval feedback to one decimal place in days (e.g. `Review interval: 2.0 -> 5.8 days`), preserving full internal precision and scheduling behavior.
