@@ -8,7 +8,9 @@ from ham_lme.instruction_exchange import fingerprint, import_article
 
 
 def test_import_article(sample_db, tmp_path):
-    q = select_questions(sample_db, 1, "T", synthetic=True)[0]
+    # The synthetic figure fixture has no embedded image; select a complete item.
+    q = next(q for q in select_questions(sample_db, None, "T", synthetic=True)
+             if not q.figure)
     with closing(connect(sample_db)) as db:
         digest = fingerprint(db, q.id)
     data = dict(version=1, title="Lesson", body="Explanation", provenance="Local",
