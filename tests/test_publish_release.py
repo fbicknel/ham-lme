@@ -52,3 +52,26 @@ def test_signature_identity_and_status(monkeypatch):
     for bad in (status.replace(key, "C"*40), status + "\n[GNUPG:] EXPKEYSIG bad", status.replace("22 8", "22 10")):
         with pytest.raises(ValueError):
             publish.require_signature(bad, sha256=True)
+
+
+def test_missing_release_tag(tmp_path, monkeypatch):
+    import subprocess
+
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.setattr(publish, "ROOT", tmp_path)
+    monkeypatch.setattr(publish, "preflight", lambda: None)
+    monkeypatch.setattr(publish, "manifest", lambda: ("1.2.0", []))
+
+    def local_run(*args, **kwargs):
+        assert args == ("git", "rev-parse", "HEAD")
+        return "a" * 40
+
+    monkeypatch.setattr(publish, "run", local_run)
+    with pytest.raises(SystemExit) as exc:
+        publish.prepare()
+    message = str(exc.value)
+    assert "local release tag v1.2.0 is missing" in message
+    assert "git tag -s v1.2.0" in message
+    assert "git tag -v v1.2.0" in message
+    assert "git push origin v1.2.0" in message
+    assert "make publish" in message
