@@ -65,3 +65,33 @@ def test_association_review(tmp_path, accept):
         assert db.execute("SELECT COUNT(*) FROM instructional_question").fetchone()[0] == (2 if accept else 1)
     with pytest.raises(ValueError):
         resolve_review(path,*key,reviewer="R",notes="Duplicate")
+
+
+@pytest.mark.parametrize("decision", ["pending", "reject", "accept"])
+def test_successive_pool_revisions(tmp_path, decision):
+    from ham_lme.instruction_reconcile import pending_reviews, resolve_review
+    path = tmp_path / "successive.db"
+    migrate(path)
+    with connect(path) as db:
+        for pid, wording in [(1,"Original"), (2,"Changed"), (3,"Original")]:
+            db.execute("INSERT INTO pool VALUES (?, 'T', ?, '2026-07-01', '2030-06-30', 'test', 0)", (pid,str(pid)))
+            db.execute("INSERT INTO question(id,pool_id,official_id,wording,correct_choice) VALUES (?,?,'T1A01',?,'A')", (pid,pid,wording))
+            db.executemany("INSERT INTO choice VALUES (?,?,?)", [(pid,c,c) for c in "ABCD"])
+    save_revision(path,"Lesson","Body",[1],provenance="test",license="test")
+    with connect(path) as db:
+        reconcile(db,2)
+    first = pending_reviews(path)[0]
+    if decision != "pending":
+        resolve_review(path,first["revision_id"],1,2,
+                       target_question_id=2 if decision == "accept" else None,
+                       reviewer="R",notes="Reviewed")
+    with connect(path) as db:
+        reconcile(db,3)
+        assert not db.execute("SELECT 1 FROM instructional_question WHERE question_id=3").fetchone()
+    latest = [r for r in pending_reviews(path) if r["pool_id"] == 3]
+    if decision == "reject":
+        assert latest == []
+    else:
+        assert len(latest) == 1
+        assert latest[0]["old_question_id"] == (2 if decision == "accept" else 1)
+        assert latest[0]["new_question_id"] == 3
