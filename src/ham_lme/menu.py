@@ -45,8 +45,7 @@ def grouped_picker(path, rows, operation):
         key = f"group:{group['id']}"
         progress = group_progress(path, group["id"])
         result.append(Item(key, group["name"],
-                           f"{progress['completed']}/{progress['members']} completed | "
-                           f"{progress['practiced']}/{progress['target']} practiced | {len(keys)} eligible",
+                           f"{progress['completed']}/{progress['members']} completed",
                            folded=bool(group["folded"])))
         result.extend(replace(by_key[k], parent=key) for k in keys)
     result.extend(i for i in items if i.key not in assigned)
@@ -197,7 +196,7 @@ def new_group(screen, path):
 
 
 def manage_groups(screen, path):
-    from .groups import list_groups, group_details, rename_group, archive_group, group_progress, verify_group
+    from .groups import list_groups, group_details, rename_group, archive_group, group_progress, verify_group, repair_group
     while True:
         groups = list_groups(path, include_archived=True)
         if not groups:
@@ -218,6 +217,7 @@ def manage_groups(screen, path):
             Item("members", "View members", f"{sum(bool(r['completed']) for r in rows)}/{len(rows)} completed"),
             Item("results", "Collective progress and results"),
             Item("verify", "Verify group allocation"),
+            Item("repair", "Repair missing allocations", enabled=not group["archived_at"]),
             Item("rename", "Rename group"),
             Item("restore" if group["archived_at"] else "archive",
                  "Restore group" if group["archived_at"] else "Archive group"),
@@ -232,6 +232,18 @@ def manage_groups(screen, path):
                 Item(str(r["id"]), r["name"] or "(unnamed)",
                      "Archived" if r["archived"] else "Completed" if r["completed"] else "Unfinished")
                 for r in rows] or [Item("back", "Back")])
+        elif action == "repair":
+            maximum = prompt(screen, "Maximum questions per repair examination", "50")
+            if maximum is not None:
+                if not maximum.isdecimal() or int(maximum) < 1:
+                    raise ValueError("Maximum questions must be positive")
+                mode = choose(screen, "Repair examination mode", [
+                    Item("adaptive", "Adaptive"), Item("conventional", "Conventional")])
+                if mode is not None:
+                    created = repair_group(path, gid, int(maximum),
+                        adaptive=mode == "adaptive", mastery_policy=load_config().policy)
+                    choose(screen, "Allocation repair", [
+                        Item("back", f"{len(created)} repair examinations created")])
         elif action == "verify":
             report = verify_group(path, gid)
             items = [Item("summary", "Allocation valid" if report["valid"] else "Allocation discrepancies",

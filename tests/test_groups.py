@@ -131,3 +131,16 @@ def test_verify_duplicate_and_unexpected(sample_db):
     assert report["missing"] == [questions[1].id]
     assert report["unexpected"] == [questions[2].id]
     assert report["duplicates"] == {questions[0].id: [first, second]}
+
+
+def test_repair_group(sample_db):
+    from ham_lme.groups import generate_group, verify_group, repair_group
+    gid = generate_group(sample_db, "Repair", 4, "T", synthetic=True)
+    original = group_details(sample_db, gid)
+    discard_session(sample_db, original["session_ids"][0])
+    created = repair_group(sample_db, gid, 3, adaptive=False)
+    assert len(created) == 2
+    assert verify_group(sample_db, gid)["valid"]
+    assert group_details(sample_db, gid)["session_ids"] == original["session_ids"][1:] + created
+    assert group_details(sample_db, gid)["target_ids"] == original["target_ids"]
+    assert repair_group(sample_db, gid, 3) == []

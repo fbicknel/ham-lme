@@ -125,7 +125,7 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None):
             for n, item in enumerate(state.window(page)):
                 active = state.offset + n == state.index
                 prefix = ("[x] " if item.key in state.selected else "[ ] ") if multiple else ""
-                line(n + 2, ("> " if active else "  ") + prefix + ("  " if item.parent else ("[+] " if item.key in state.folded else "[-] ") if item.key in parents else "") + item.label +
+                line(n + 2, prefix + ("    " if item.parent else ("> " if item.key in state.folded else "v ") if item.key in parents else "  ") + item.label +
                      ("  " + item.detail if item.detail else ""),
                      curses.A_DIM if not item.enabled else curses.A_REVERSE if active else 0)
             if not state.visible:
@@ -133,7 +133,7 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None):
         line(height - 3, f"{len(state.visible)}/{len(state.items)} items" +
              (f" | {len(state.selected)} selected" if multiple else ""))
         line(height - 2, "Type to filter | Enter: finish search | Esc: undo search" if searching
-             else "j/k or arrows | / search | Enter accept | Esc back" + (" | h/l fold/unfold | zM/zR all" if parents else ""))
+             else "j/k or arrows | / search | Enter accept | Esc back" + (" | za toggle | h/l fold/unfold | zM/zR all" if parents else ""))
         if multiple and not searching:
             line(height - 1, "Space toggle | a select visible | A clear visible")
         screen.refresh()
@@ -153,6 +153,15 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None):
             continue
         if key in ("\x1b", "q", "Q"):
             return None
+        if parents and z_pending and key == "a":
+            current = state.current
+            if current:
+                folded = (current.parent or current.key) not in state.folded
+                for group in state.fold(folded):
+                    if on_fold:
+                        on_fold(group, folded)
+            z_pending = False
+            continue
         if parents and (key in ("h", "l", curses.KEY_LEFT, curses.KEY_RIGHT) or (z_pending and key in ("M", "R"))):
             folded = key in ("h", curses.KEY_LEFT, "M")
             for group in state.fold(folded, all_groups=z_pending and key in ("M", "R")):

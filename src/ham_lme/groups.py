@@ -167,6 +167,10 @@ def verify_group(path, gid):
     """Compare initial allocations, not incidental presentations, to the frozen target."""
     with closing(connect(path)) as db:
         db.execute("BEGIN")
+        return _verify_group(db, gid)
+
+
+def _verify_group(db, gid):
         _require(db, gid)
         target = {r[0] for r in db.execute(
             "SELECT question_id FROM exam_group_target WHERE group_id=?", (gid,))}
@@ -190,3 +194,44 @@ def verify_group(path, gid):
         return dict(target=len(target), allocated=len(target & allocations.keys()),
                     missing=missing, unexpected=unexpected, duplicates=duplicates,
                     valid=not (missing or unexpected or duplicates))
+
+
+def repair_group(path, gid, maximum, *, adaptive=True, mastery_policy=None):
+    """Append missing initial allocations atomically; never alter retained members."""
+    from .engine import Question
+    from .session import _create_session
+    if type(maximum) is not int or maximum < 1:
+        raise ValueError("Maximum questions must be positive")
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        group = _require(db, gid)
+        if group["archived_at"]:
+            raise ValueError("Restore the group before repairing it")
+        report = _verify_group(db, gid)
+        if report["duplicates"] or report["unexpected"]:
+            raise ValueError("Resolve duplicate or unexpected allocations before gap repair")
+        questions = []
+        for qid in report["missing"]:
+            row = db.execute("""SELECT q.*,p.license_class,p.revision FROM question q
+                JOIN pool p ON p.id=q.pool_id WHERE q.id=? AND q.withdrawn=0""",
+                (qid,)).fetchone()
+            if row is None:
+                raise ValueError(f"Unavailable target revision {qid}")
+            choices = tuple(tuple(c) for c in db.execute(
+                "SELECT letter,wording FROM choice WHERE question_id=? ORDER BY letter", (qid,)))
+            if len(choices) != 4:
+                raise ValueError(f"Invalid choices for target revision {qid}")
+            questions.append(Question(qid,row["official_id"],row["license_class"],
+                row["revision"],row["wording"],choices,row["correct_choice"],row["figure"]))
+        created = []
+        for offset in range(0,len(questions),maximum):
+            ordinal = db.execute("SELECT coalesce(max(ordinal)+1,0) FROM exam_group_member WHERE group_id=?",
+                                 (gid,)).fetchone()[0]
+            sid = _create_session(db, questions[offset:offset+maximum],
+                adaptive=adaptive, mastery_policy=mastery_policy if adaptive else None,
+                wider=questions if adaptive else (),
+                name=f"{group['name']} [repair {ordinal+1}]",
+                presentation_options={"instant": True})
+            _add_member(db,gid,sid)
+            created.append(sid)
+        return created
