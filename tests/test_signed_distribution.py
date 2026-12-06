@@ -13,8 +13,9 @@ pytestmark = pytest.mark.skipif(not shutil.which("gpg"), reason="GPG unavailable
 def run(*args, cwd, env):
     return subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True)
 
-@pytest.fixture(params=["rsa-primary", "ed25519-primary", "ed25519-subkey"])
-def signed(tmp_path, request):
+@pytest.fixture(scope="module", params=["rsa-primary", "ed25519-primary", "ed25519-subkey"])
+def signing_identity(tmp_path_factory, request):
+    tmp_path = tmp_path_factory.mktemp(request.param)
     home = tmp_path / "keys"
     home.mkdir(mode=0o700)
     env = dict(os.environ, GNUPGHOME=str(home), LC_ALL="C")
@@ -55,9 +56,23 @@ def signed(tmp_path, request):
         assert "sec#" in listing
         assert "ssb" in listing
 
-    (tmp_path / "SIGNING-KEY.asc").write_text(
-        gpg("--armor", "--export", fingerprint)
-    )
+    public = gpg("--armor", "--export", fingerprint)
+    secret = gpg("--armor", "--export-secret-subkeys" if architecture == "ed25519-subkey" else "--export-secret-keys", fingerprint)
+    if shutil.which("gpgconf"):
+        run("gpgconf", "--kill", "all", cwd=tmp_path, env=env)
+    return fingerprint, public, secret
+
+
+@pytest.fixture
+def signed(tmp_path, signing_identity):
+    fingerprint, public, secret = signing_identity
+    home = tmp_path / "keys"
+    home.mkdir(mode=0o700)
+    env = dict(os.environ, GNUPGHOME=str(home), LC_ALL="C")
+    result = subprocess.run(["gpg", "--batch", "--import"], input=secret,
+                            cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    (tmp_path / "SIGNING-KEY.asc").write_text(public)
     (tmp_path / "payload.txt").write_text("original\n")
     (tmp_path / "MANIFEST").write_text(
         "MANIFEST\nSIGNING-KEY.asc\npayload.txt\n"
