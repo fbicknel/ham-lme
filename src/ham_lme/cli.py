@@ -310,7 +310,6 @@ def main(argv=None):
                     aid, revision = import_article(args.db, args.source)
                     print(f"Imported article {aid} revision {revision}")
                 elif args.instruction_command == "pending-reviews":
-                    import json
                     from .instruction_reconcile import pending_reviews
                     print(json.dumps(pending_reviews(args.db), indent=2))
                 elif args.instruction_command == "resolve-association":
