@@ -87,3 +87,7 @@ Even if the original content reappears, an unresolved association requires expli
 review in the new destination pool. Rejected associations do not propagate;
 accepted associations follow the accepted target. Earlier review entries remain
 available for historical decisions; resolving one does not resolve later entries.
+
+Automatic carry-forward requires a unique active content fingerprint in both
+the source and destination pools. Duplicate source content requires association
+review even when the destination has only one matching question.
