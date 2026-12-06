@@ -118,6 +118,13 @@ def submit(path, sid, position, value, elapsed_seconds, *, timing_quality="measu
         if row is None or row["position"] != position:
             raise ValueError("Question is not the next unanswered question")
         result = evaluate(_decode(row["snapshot"]), value)
+        # Reading an article during the presentation is not measured
+        # independent response time, even if the caller did not mark a pause.
+        assisted = db.execute("""SELECT 1 FROM instructional_access
+            WHERE session_id=? AND position=? AND phase='before'""",
+            (sid, position)).fetchone() is not None
+        if assisted and timing_quality == "measured":
+            timing_quality = "interrupted"
         policy = mastery_store.session_policy(db, sid)
         prior = mastery_store.current_state(db, sid, row["question_id"]) if policy else None
         db.execute("""INSERT INTO attempt

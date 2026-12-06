@@ -61,3 +61,12 @@ Local article review decisions are append-only and revision-specific. A new revi
 ### Initial local exchange contract
 
 `ham-lme instruction export-questions questions.json` exports the current official repertoire with wording, choices, correct answer, figure identifier and SHA-256 content fingerprint (including figure bytes in the hash). Figure images are not embedded in this initial JSON format. `ham-lme instruction import lesson.json` imports one new draft article; `ham-lme instruction list` lists latest articles. Version 1 JSON fields: version (integer 1), title, body (Markdown text), provenance, license, references (array of strings), questions (nonempty array of objects containing license_class, revision, official_id, fingerprint copied from export). No learner data is exported. Imports require exact matching local question content and reject ambiguous or withdrawn references. This is a minimal local exchange format, not the full proposed ZIP QPP/IMP standard. Repeated imports create separate draft articles; portable article revision identity and multi-article packages remain future work.
+
+
+### Instruction-assisted timing evidence
+
+Pre-answer instructional access is persisted independently of reported CREG confidence.
+Answers remain scored for correctness, but cannot qualify for mastery or retention.
+Their elapsed response time is marked interrupted rather than measured,
+so reading time cannot distort difficulty and retention timing summaries.
+Post-answer access leaves earned mastery and timing unchanged.
