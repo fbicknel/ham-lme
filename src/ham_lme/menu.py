@@ -192,7 +192,7 @@ def manage_groups(screen, path):
         unfinished = [r for r in rows if not r["completed"] and not r["archived"]]
         action = choose(screen, group["name"], [
             Item("next", "Resume next unfinished examination", enabled=bool(unfinished) and not group["archived_at"]),
-            Item("members", "View members", f"{sum(r['completed'] for r in rows)}/{len(rows)} completed"),
+            Item("members", "View members", f"{sum(bool(r['completed']) for r in rows)}/{len(rows)} completed"),
             Item("rename", "Rename group"),
             Item("restore" if group["archived_at"] else "archive",
                  "Restore group" if group["archived_at"] else "Archive group"),
