@@ -88,3 +88,60 @@ def test_assisted_presentation(sample_db):
         assert evidence.correct and evidence.confidence == "C"
         assert evidence.assisted and not evidence.qualifies
         assert db.execute("SELECT status FROM question_mastery WHERE question_id=?", (q.id,)).fetchone()[0] == "reinforcing"
+
+
+def test_assisted_latency_and_replay(sample_db):
+    from contextlib import closing
+    from ham_lme.database import connect
+    from ham_lme.difficulty import summarize
+    from ham_lme.instruction import access_instruction
+    from ham_lme.retention import history
+    from ham_lme.session import create_session, next_question, submit, discard_session
+    q = next(q for q in select_questions(sample_db, None, "T", synthetic=True)
+             if not q.figure)
+    save_revision(sample_db, "A lesson", "Instruction text", [q.id],
+                  provenance="Local", license="Private")
+    first = create_session(sample_db, [q])
+    pos, shown = next_question(sample_db, first)
+    assert access_instruction(sample_db, first, pos)
+    correct = next(letter for letter, answer in zip("ABCD", shown.choices)
+                   if answer[0] == shown.correct_choice)
+    result = submit(sample_db, first, pos, correct + "C", 30)
+    assert result.correct and result.confidence == "C"
+    with closing(connect(sample_db)) as db:
+        row = db.execute("SELECT confidence,timing_quality,elapsed_seconds FROM attempt "
+                         "WHERE session_id=? AND position=?", (first,pos)).fetchone()
+        assert tuple(row) == ("C", "interrupted", 30)
+        evidence = history(db,q.id)
+        assert not evidence[-1].qualifies
+        stats = summarize(evidence)
+        assert stats["first_nonqualifying"] == 1
+        assert stats["measured_first_attempts"] == 0
+    discard_session(sample_db, first)
+    with closing(connect(sample_db)) as db:
+        assert db.execute("SELECT 1 FROM question_mastery WHERE question_id=?",
+                          (q.id,)).fetchone() is None
+        assert db.execute("SELECT 1 FROM instructional_access WHERE session_id=?",
+                          (first,)).fetchone() is None
+
+
+def test_post_answer_instruction_does_not_change_latency(sample_db):
+    from contextlib import closing
+    from ham_lme.database import connect
+    from ham_lme.instruction import access_instruction
+    from ham_lme.retention import history
+    from ham_lme.session import create_session, next_question, submit
+    q = next(q for q in select_questions(sample_db, None, "T", synthetic=True)
+             if not q.figure)
+    save_revision(sample_db, "A lesson", "Instruction text", [q.id],
+                  provenance="Local", license="Private")
+    sid = create_session(sample_db, [q])
+    pos, shown = next_question(sample_db, sid)
+    correct = next(letter for letter, answer in zip("ABCD", shown.choices)
+                   if answer[0] == shown.correct_choice)
+    submit(sample_db, sid, pos, correct + "C", 12)
+    assert access_instruction(sample_db, sid, pos, after=True)
+    with closing(connect(sample_db)) as db:
+        e = history(db, q.id)[-1]
+        assert e.qualifies and not e.assisted
+        assert e.timing_quality == "measured"
