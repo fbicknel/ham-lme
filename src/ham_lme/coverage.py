@@ -68,4 +68,4 @@ def print_coverage(report, format, stream):
         for label,row in [("Total",report),*report["classes"].items()]:
             pct = "n/a" if row["coverage"] is None else f"{row['coverage']:.1%}"
             apct = 'n/a' if row['allocated_coverage'] is None else f"{row['allocated_coverage']:.1%}"
-            print(f"{label}: {row['answered']}/{row['population']} answered ({pct}); {row['unseen']} unpracticed; {row['allocated']}/{row['population']} allocated ({apct}); {row['unexammed']} unexammed",file=stream)
+            print(f"{label}: {row['answered']}/{row['population']} answered ({pct}); {row['unseen']} unpracticed; {row['allocated']}/{row['population']} allocated ({apct}); {row['unexammed']} unexamined",file=stream)

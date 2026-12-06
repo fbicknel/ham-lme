@@ -139,8 +139,80 @@ def show_coverage(screen, path):
     for label, row in [("Total", report), *report["classes"].items()]:
         total = row["population"]
         items.append(Item(label, f"{label}: {total} questions",
-                          f"Allocated {row['allocated']} | Practiced {row['answered']} | Unexammed {row['unexammed']}"))
+                          f"Allocated {row['allocated']} | Practiced {row['answered']} | Unexamined {row['unexammed']}"))
     choose(screen, "Repertoire coverage (Enter or Esc to return)", items)
+
+
+def new_group(screen, path):
+    from .groups import generate_group, group_details
+    pools = choose(screen, "Select group question pools", POOLS, multiple=True,
+                   selected=tuple(p.key for p in POOLS))
+    if not pools:
+        return
+    coverage = choose(screen, "Group coverage", [
+        Item("full", "Entire repertoire"), Item("unallocated", "Unexamined questions only")])
+    if coverage is None:
+        return
+    mode = choose(screen, "Group examination type", [
+        Item("adaptive", "Adaptive"), Item("conventional", "Conventional")])
+    if mode is None:
+        return
+    name = prompt(screen, "Group name")
+    if not name:
+        return
+    maximum = prompt(screen, "Maximum questions per examination", "50")
+    if maximum is None:
+        return
+    if not maximum.isdecimal() or int(maximum) < 1:
+        raise ValueError("Maximum questions must be positive")
+    gid = generate_group(path, name, int(maximum), pools, coverage=coverage,
+                         adaptive=mode == "adaptive",
+                         mastery_policy=load_config().policy if mode == "adaptive" else None)
+    details = group_details(path, gid)
+    choose(screen, f"Saved {len(details['session_ids'])} examinations, {len(details['target_ids'])} questions",
+           [Item("back", "Back")])
+
+
+def manage_groups(screen, path):
+    from .groups import list_groups, group_details, rename_group, archive_group
+    while True:
+        groups = list_groups(path, include_archived=True)
+        if not groups:
+            choose(screen, "No examination groups", [Item("back", "Back")])
+            return None
+        key = choose(screen, "Manage examination groups", [
+            Item(str(g["id"]), g["name"], "Archived" if g["archived_at"] else "")
+            for g in groups])
+        if key is None:
+            return None
+        gid = int(key)
+        group = group_details(path, gid)
+        members = {r["id"]: r for r in list_sessions(path, include_archived=True)}
+        rows = [members[sid] for sid in group["session_ids"] if sid in members]
+        unfinished = [r for r in rows if not r["completed"] and not r["archived"]]
+        action = choose(screen, group["name"], [
+            Item("next", "Resume next unfinished examination", enabled=bool(unfinished) and not group["archived_at"]),
+            Item("members", "View members", f"{sum(r['completed'] for r in rows)}/{len(rows)} completed"),
+            Item("rename", "Rename group"),
+            Item("restore" if group["archived_at"] else "archive",
+                 "Restore group" if group["archived_at"] else "Archive group"),
+            Item("back", "Back")])
+        if action == "next":
+            minutes = prompt(screen, "Study minutes (blank = unlimited)")
+            if minutes is not None:
+                sid = unfinished[0]["id"]
+                return sid, dict(presentation_options(path, sid), **study_options(minutes))
+        elif action == "members":
+            choose(screen, group["name"], [
+                Item(str(r["id"]), r["name"] or "(unnamed)",
+                     "Archived" if r["archived"] else "Completed" if r["completed"] else "Unfinished")
+                for r in rows] or [Item("back", "Back")])
+        elif action == "rename":
+            name = prompt(screen, "Group name", group["name"])
+            if name is not None:
+                rename_group(path, gid, name)
+        elif action in ("archive", "restore"):
+            archive_group(path, gid, action == "archive")
 
 
 def select_action(screen, path):
@@ -152,11 +224,21 @@ def select_action(screen, path):
                          Item("library", "Manage subset library", "Start, save, rename or delete managed subsets"),
                          Item("resume", "Resume examination", "Continue unfinished examination"),
                          Item("review", "Review examination", "Create from completed examination"),
+                         Item("new-group", "Create coverage group", "Save a complete set of examinations"),
+                         Item("groups", "Manage examination groups", "Resume next, rename or archive"),
                          Item("coverage", "Repertoire coverage", "Allocated and practiced questions"),
                          Item("manage", "Manage examinations", "Rename, archive, restore or delete"), Item("quit", "Quit")])
         if action in (None, "quit"):
             return None
         try:
+            if action == "new-group":
+                new_group(screen, path)
+                continue
+            if action == "groups":
+                result = manage_groups(screen, path)
+                if result is not None:
+                    return result
+                continue
             if action == "coverage":
                 show_coverage(screen, path)
                 continue
