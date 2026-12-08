@@ -9,7 +9,7 @@ from .config import load_config
 from .figure_viewer import FigureManager
 from .desktop_viewer import DesktopViewer
 from .export import export_session
-from .session import next_question, submit, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback, question_history, visual_question_history, retention_feedback
+from .session import next_question, submit, pending_mixer, decide_mixer, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback, question_history, visual_question_history, retention_feedback
 
 def choice_labels(q):
     return "ABCD"[:len(q.choices)]
@@ -350,6 +350,40 @@ def evaluation_border(screen, x, width, height, attr):
         screen.addstr(y,right,vertical,attr)
 
 
+def reinforcement_choice(screen):
+    """Exclusive modal; return False on Escape or default confirmation."""
+    reinforce = False
+    while True:
+        h, w = screen.getmaxyx()
+        width = min(52, w - 2)
+        if width >= 4 and h >= 7:
+            x, y = (w - width) // 2, (h - 7) // 2
+            screen.addnstr(y, x, "+" + "-" * (width - 2) + "+", width)
+            for offset in range(1, 6):
+                screen.addnstr(y + offset, x, "|" + " " * (width - 2) + "|", width)
+            screen.addnstr(y + 6, x, "+" + "-" * (width - 2) + "+", width)
+            screen.addnstr(y + 1, x + 2, "Incorrect supplementary question", width - 4, curses.A_BOLD)
+            screen.addnstr(y + 2, x + 2, "Reinforce it in this examination?", width - 4)
+            if width >= 38:
+                screen.addnstr(y + 4, x + 2, "Yes - Reinforce", 15, curses.A_REVERSE if reinforce else 0)
+                screen.addnstr(y + 4, x + 20, "No - Defer", 10, 0 if reinforce else curses.A_REVERSE)
+            else:
+                screen.addnstr(y + 4, x + 2, "Yes" if reinforce else "No (defer)", width - 4, curses.A_REVERSE)
+            screen.addnstr(y + 5, x + 2, "Left/Right | Enter | Esc: defer", width - 4)
+        screen.refresh()
+        key = screen.getch()
+        if key == curses.KEY_LEFT:
+            reinforce = True
+        elif key == curses.KEY_RIGHT:
+            reinforce = False
+        elif key in (10, 13, curses.KEY_ENTER):
+            return reinforce
+        elif key == 27:
+            return False
+        elif key == curses.KEY_RESIZE:
+            screen.erase()
+
+
 def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False,idle_timeout_seconds=0,minutes=None,text_mastery=False):
     from .study_timer import StudyTimer
     timer = StudyTimer(minutes, time.monotonic())
@@ -388,12 +422,21 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
     last_activity = started
     timing_quality = "measured"
     current = next_question(path,sid)
+    pending = pending_mixer(path,sid) if current is None and path is not None else None
     export_message = None
     while True:
         if current and timer.expired(time.monotonic()):
             return "time_expired"
         screen.erase()
         h,w = screen.getmaxyx()
+        if (h < 12 or w < 64) and pending is not None:
+            reinforce = reinforcement_choice(screen)
+            decide_mixer(path,sid,pending,reinforce)
+            timer.exclude(time.monotonic()-started)
+            current = next_question(path,sid)
+            pending = None
+            started = last_activity = time.monotonic()
+            continue
         if h < 12 or w < 64:
             screen.addnstr(0,0,"Resize to at least 64 columns x 12 rows; Q quits.",max(0,w-1))
             screen.refresh()
@@ -439,6 +482,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             elif show_active_mastery:
                 right += [history_line(visual_question_history(path, current[1].id), width=aw), ""]
             right += question_lines(current[1])
+        elif pending is not None:
+            right = ["SUPPLEMENTARY QUESTION", "", "Choose whether to reinforce or defer."]
         else:
             if export_message is None:
                 try:
@@ -491,7 +536,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         py = h-3-len(legend) if error or warning or len(wrapped)>capacity else min(h-3-len(legend),visible+1)
         if error:
             screen.addnstr(py-1,ax,error,aw)
-        prompt = (("Answer: " if instant else "Answer (e.g. CC): ")+entry) if current else "Q: exit"
+        prompt = (("Answer: " if instant else "Answer (e.g. CC): ")+entry) if current else "" if pending is not None else "Q: exit"
         if command is not None:
             prompt = ":"+command
         if confirm:
@@ -511,6 +556,14 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             screen.addnstr(h-1,0,f"{timer.label(time.monotonic()) if current else ''}Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | Ctrl-R/T: instruction | F2/F3: figures | Q: quit",w-1)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
+        if pending is not None:
+            reinforce = reinforcement_choice(screen)
+            decide_mixer(path,sid,pending,reinforce)
+            timer.exclude(time.monotonic()-started)
+            current = next_question(path,sid)
+            pending = None
+            started = last_activity = time.monotonic()
+            continue
         now = time.monotonic()
         idle_deadline = last_activity + idle_timeout_seconds if current and idle_timeout_seconds and help_started is None and not confirm and command is None and not z_pending else None
         deadlines = [d for d in (help_flash_until, warning_until, idle_deadline) if d is not None]
@@ -696,6 +749,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 error = str(exc)
             else:
                 current = next_question(path,sid)
+                pending = pending_mixer(path,sid) if current is None and path is not None else None
                 entry,error = "",""
                 warning, warning_until = "", None
                 offsets = [0,0]
