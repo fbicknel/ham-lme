@@ -473,7 +473,7 @@ def subset_exam(screen, path, source=None):
               Field("minutes", "Study minutes (blank = unlimited)", ""),
               Field("instant", "Instant answers", True),
               Field("active_right", "Active question on right", False),
-              Field("show_active_mastery", "Show active mastery", False)]
+              Field("show_active_mastery", "Show active mastery", config.show_active_mastery)]
     result = edit_form(screen, "Fixed subset examination", fields, validate_study)
     if result is None:
         return None
