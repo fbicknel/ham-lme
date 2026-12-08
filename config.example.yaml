@@ -5,7 +5,20 @@
 # show_active_mastery: false
 
 # mastery:
-  # Intervening presentations between reinforcement levels; positive integers.
+  # Intervening answered presentations between reinforcement levels.
+  # Each value must be a positive integer; the list length sets the level count.
+  #
+  # Example schedules (choose one, or define your own):
+  # Standard (4):      [1, 2, 4, 8]
+  # Wider spacing (4): [2, 4, 8, 16]
+  # Extended (5):      [1, 2, 4, 8, 16]
+  # Gradual (6):       [1, 2, 3, 5, 8, 13]
+  # Intensive (6):     [1, 2, 4, 8, 16, 32]
+  # Uniform (4):       [4, 4, 4, 4]
+  #
+  # These are illustrative strategies, not scientifically established optima.
+  # Longer schedules require more presentations to complete reinforcement.
+  # Time-based retention reviews are configured separately.
   # backoff: [1, 2, 4, 8]
   # Maximum cycles per question per examination; positive integer or null (unlimited).
   # max_cycles: 2
