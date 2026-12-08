@@ -369,17 +369,19 @@ def reinforcement_choice(screen):
                 screen.addnstr(y + 4, x + 20, "No - Defer", 10, 0 if reinforce else curses.A_REVERSE)
             else:
                 screen.addnstr(y + 4, x + 2, "Yes" if reinforce else "No (defer)", width - 4, curses.A_REVERSE)
-            screen.addnstr(y + 5, x + 2, "Left/Right | Enter | Esc: defer", width - 4)
+            screen.addnstr(y + 5, x + 2, "Y/N | Left/Right + Enter | Esc: defer", width - 4)
         screen.refresh()
         key = screen.getch()
         if key == curses.KEY_LEFT:
             reinforce = True
         elif key == curses.KEY_RIGHT:
             reinforce = False
+        elif key in (ord("y"), ord("Y")):
+            return True
+        elif key in (ord("n"), ord("N"), 27):
+            return False
         elif key in (10, 13, curses.KEY_ENTER):
             return reinforce
-        elif key == 27:
-            return False
         elif key == curses.KEY_RESIZE:
             screen.erase()
 
