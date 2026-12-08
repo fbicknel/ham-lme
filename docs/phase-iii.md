@@ -21,12 +21,16 @@ Simplify learner navigation and terminology without losing existing capabilities
 - #159: group review histories under originating examinations, preserving lineage, historical evidence and resumability; resolve multi-generation lineage and review population semantics before implementation.
 - Proposed acceptance: regression tests for each change, manual learner workflow verification, no loss of historical records.
 
+- IIIa acceptance refinement: Repertoire Coverage offers scoped weak/due study actions. Keep actionable statistics limited to this screen for now.
+
 ## IIIb — Generalized examination architecture
 
 Proposed scope: decouple amateur-radio-specific assumptions from the examination engine; support generalized pools, import adapters, answer inputs and command namespaces.
 Proposed acceptance: demonstrate a non-radio pool alongside existing pools without regressions or data loss.
 
 ## IIIc — Instructional content and topics
+
+Owner-approved deferred feature: full-text question search.
 
 Proposed scope: question authoring, instructional associations, topic navigation and reconciliation across pool revisions.
 Proposed acceptance: demonstrate authoring/import, topic-based learning and preservation or explicit reconciliation of associations on revision.
@@ -45,6 +49,10 @@ Proposed acceptance: verify learner isolation, authorization and policy enforcem
 
 Proposed scope: branding, packaging, migration and documentation for Test Foundry (v2.0.0 target).
 Proposed acceptance: tested upgrade from ham-lme, preserved learner data, release and installation verification.
+
+## Later Phase III UI usability recap
+
+Owner-approved deferred work: review where selector search is useful and hide it where unnecessary; assess other opportunities for actionable statistics selectively, without making every statistic an action. Do not implement these in IIIa.
 
 ## Cross-cutting requirements
 
