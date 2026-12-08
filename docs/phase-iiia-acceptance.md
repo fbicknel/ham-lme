@@ -1,6 +1,6 @@
 # Phase IIIa acceptance — v1.3.0
 
-Automated baseline: 464 passing locally, PR #166 accepted. Manual checks below remain pending. Use a disposable database or a copy of existing learner data; do not delete production records.
+Automated baseline: 477 passing locally, PR #168 accepted. Owner manually verified mixer deferral (successful retry) and promotion; remaining checks and the shortcut follow-up are pending. Use a disposable database or a copy of existing learner data; do not delete production records.
 
 | Check | Procedure | Expected result |
 | --- | --- | --- |
@@ -15,7 +15,8 @@ Automated baseline: 464 passing locally, PR #166 accepted. Manual checks below r
 | Nested groups | Review an examination belonging to a coverage group; fold and expand both levels | No orphaned or duplicate entries; group and family independently navigable |
 | History | Inspect original and review records before and after checks | Historical attempts and statistics retained |
 | Focused spacing | Start a focused weak-question study with a single target and a sufficiently large selected repertoire; answer the target incorrectly, then qualify on subsequent answers | Progressive spacing of 1, 2, 4, 8 intervening presentations; distinct supplementary questions until repertoire exhaustion; no out-of-scope questions or unnecessary mixers |
-| Elective reinforcement | Miss a supplementary question; choose No (default) or Escape, then repeat with Yes | Centered exclusive-focus dialog; deferred failure remains weak in repertoire but is not a target; Yes adds target obligation; suspend/resume preserves decision; study budget excludes dialog time |
-| Regression | Run pytest locally | At least 464 passing, no failures |
+| Elective reinforcement | Miss a supplementary question; choose No (default) or Escape, then repeat with Yes; also verify immediate y/Y and n/N | Centered exclusive-focus dialog; deferred failure remains weak in repertoire but is not a target; Yes adds target obligation; suspend/resume preserves decision; study budget excludes dialog time; Y/N does not require Enter |
+| Correct nonqualifying mixer | Answer a previously mastered supplementary question correctly with E or G confidence | Correct score credit, mastery reset to level zero, no dialog or new target obligation; weak for future study |
+| Regression | Run pytest locally | At least 477 passing, no failures |
 
 Record failures as issues and correct before release. Manual verification is not implied by automated test acceptance. Release v1.3.0 only after owner acceptance of these checks and package/install verification.
