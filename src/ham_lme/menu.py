@@ -154,14 +154,23 @@ def new_exam(screen, path):
         **study_options(values.get("minutes", ""))))
 
 
+def coverage_percent(count, total):
+    """Display whole percentages without rounding incomplete coverage to 100."""
+    if not total:
+        return "n/a"
+    percent = (100 * count + total // 2) // total
+    return f"{min(99, percent) if count < total else 100}%"
+
+
 def show_coverage(screen, path):
     from .coverage import coverage_report
     report = coverage_report(path)
     items = []
     for label, row in [("Total", report), *report["classes"].items()]:
         total = row["population"]
-        items.append(Item(label, f"{label}: {total} questions",
-                          f"Allocated {row['allocated']} | Practiced {row['answered']} | Unexamined {row['unexammed']}"))
+        practiced = coverage_percent(row["answered"], total)
+        allocated = coverage_percent(row["allocated"], total)
+        items.append(Item(label, f"{label}: Practiced: {practiced} | Exam coverage: {allocated}"))
     choose(screen, "Repertoire coverage (Enter or Esc to return)", items)
 
 
