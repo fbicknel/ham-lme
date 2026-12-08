@@ -49,3 +49,14 @@ def test_expiration_duration(monkeypatch, key, action):
     screen.getch.side_effect = [key, ord("0"), 10, 127, ord("5"), 10]
     monkeypatch.setattr(tui, "expiration_lines", lambda *args: ["TIME EXPIRED"])
     assert tui.expiration_choice(screen, None, 1, False) == (action, 5)
+
+
+def test_expiration_restart_label(monkeypatch):
+    from ham_lme import tui
+    monkeypatch.setattr(tui, "session_status", lambda *args: {"answered": 2, "total": 5})
+    monkeypatch.setattr(tui, "session_statistics", lambda *args: {})
+    monkeypatch.setattr(tui, "score_lines", lambda stats: [])
+    lines = tui.expiration_lines("test.db", 42, True)
+    assert "E: extend | U: continue untimed | R: restart timed exam" in lines
+    assert "Examination #42 retained" in lines
+    assert "Resume examination > #42" in lines
