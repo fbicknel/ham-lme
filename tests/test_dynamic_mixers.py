@@ -146,6 +146,12 @@ def test_deferred_mixer_not_repeated_while_fresh_exists(sample_db):
     ([curses.KEY_LEFT, 10], True),
     ([curses.KEY_LEFT, curses.KEY_RIGHT, 10], False),
     ([curses.KEY_LEFT, 27], False),
+    ([ord("y")], True),
+    ([ord("Y")], True),
+    ([ord("n")], False),
+    ([ord("N")], False),
+    ([curses.KEY_LEFT, ord("n")], False),
+    ([curses.KEY_RIGHT, ord("Y")], True),
 ])
 def test_modal_exclusive_keys(keys, expected):
     from ham_lme import tui
@@ -153,6 +159,7 @@ def test_modal_exclusive_keys(keys, expected):
     screen.getmaxyx.return_value = (24, 80)
     screen.getch.side_effect = keys
     assert tui.reinforcement_choice(screen) is expected
+    assert screen.getch.call_count == len(keys)
     assert any("Incorrect supplementary question" in str(call)
                for call in screen.addnstr.call_args_list)
 
@@ -182,3 +189,24 @@ def test_resume_modal_excludes_elapsed_time(sample_db, monkeypatch, tmp_path):
     assert tui._run(screen, sample_db, sid, instant=True, minutes=1) is None
     assert session_status(sample_db, sid)["completed"]
     assert pending_mixer(sample_db, sid) is None
+
+
+@pytest.mark.parametrize("confidence", ["E", "G"])
+def test_correct_nonqualifying_mixer_revokes_mastery_without_modal(sample_db, confidence):
+    questions = population(sample_db, 2)
+    target, mixer = questions
+    prior = create_session(sample_db, [mixer])
+    respond(sample_db, prior)
+    sid = focused(sample_db, questions, Policy((1,)))
+    assert respond(sample_db, sid, False) == target.id
+    position, q = next_question(sample_db, sid)
+    assert q.id == mixer.id
+    letter = next(d for d, c in zip("ABCD", q.choices) if c[0] == q.correct_choice)
+    assert submit(sample_db, sid, position, letter + confidence, 1).correct
+    assert pending_mixer(sample_db, sid) is None
+    assert respond(sample_db, sid) == target.id
+    assert session_status(sample_db, sid)["completed"]
+    assert mastery_report(sample_db, sid)["outcome"] == "mastered"
+    with closing(connect(sample_db)) as db:
+        assert db.execute("SELECT status,level FROM question_mastery WHERE question_id=?",
+                          (mixer.id,)).fetchone()[:] == ("reinforcing", 0)
