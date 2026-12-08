@@ -32,7 +32,7 @@ Proposed acceptance: demonstrate a non-radio pool alongside existing pools witho
 
 ## IIIc — Instructional content and topics
 
-Owner-approved deferred feature: full-text question search.
+Owner-approved deferred feature: full-text question search. Issue #169: show learner history, mastery and retention within the question editor; no standalone inspector or special read-only mode required. Viewing must not mutate evidence; question edits require explicit save. Revisit access permissions in IIIe.
 
 Proposed scope: question authoring, instructional associations, topic navigation and reconciliation across pool revisions.
 Proposed acceptance: demonstrate authoring/import, topic-based learning and preservation or explicit reconciliation of associations on revision.
