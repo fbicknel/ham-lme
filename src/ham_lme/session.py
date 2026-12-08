@@ -276,6 +276,9 @@ def discard_session(path, sid):
             pending = _next(db, other)
             if pending is None:
                 continue
+            if db.execute("SELECT 1 FROM adaptive_mixer WHERE session_id=? AND position=?",
+                          (other, pending["position"])).fetchone():
+                continue
             state = mastery_store.current_state(db, other, pending["question_id"])
             if state.status == Status.DEFERRED or (
                     state.due is not None and pending["position"] + 1 < state.due):
