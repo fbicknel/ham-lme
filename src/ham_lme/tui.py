@@ -340,8 +340,10 @@ def expiration_choice(screen, path, sid, menu):
             action = "extend" if chr(key).lower() == "e" else "retake"
 
 
-def run(path, sid, *, instant=False, active_right=False, show_active_mastery=False, new_examination=False, minutes=None, text_mastery=False, menu=False):
+def run(path, sid, *, instant=False, active_right=False, show_active_mastery=None, new_examination=False, minutes=None, text_mastery=False, menu=False):
     from .session import retake_session
+    if show_active_mastery is None:
+        show_active_mastery = load_config().show_active_mastery
     while True:
         checkpoint = session_checkpoint(path, sid)
         with DesktopViewer() as backend:
