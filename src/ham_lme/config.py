@@ -1,4 +1,4 @@
-"""Persistent user defaults for new adaptive examinations."""
+"""Persistent user defaults for examinations."""
 from dataclasses import dataclass
 from pathlib import Path
 import os
@@ -13,6 +13,7 @@ class Config:
     policy: Policy = Policy()
     idle_timeout_seconds: int = 120
     retention: RetentionPolicy = RetentionPolicy()
+    show_active_mastery: bool = False
 
 def config_path():
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ham-lme" / "config.yaml"
@@ -27,7 +28,7 @@ def load_config(path=None):
         raise ValueError(f"Invalid configuration YAML: {exc}") from exc
     if data is None:
         return Config()
-    if not isinstance(data, dict) or set(data) - {"mastery", "timing", "retention"}:
+    if not isinstance(data, dict) or set(data) - {"mastery", "timing", "retention", "show_active_mastery"}:
         raise ValueError("Unsupported configuration fields")
     settings = data.get("mastery")
     if settings is None:
@@ -53,7 +54,11 @@ def load_config(path=None):
         retention = {}
     if not isinstance(retention, dict) or set(retention) - set(vars(RetentionPolicy())):
         raise ValueError("Unsupported retention configuration fields")
-    return Config(Policy(tuple(backoff), cycles), idle, RetentionPolicy(**retention))
+    show_active_mastery = data.get("show_active_mastery", False)
+    if type(show_active_mastery) is not bool:
+        raise ValueError("show_active_mastery must be true or false")
+    return Config(Policy(tuple(backoff), cycles), idle, RetentionPolicy(**retention),
+                  show_active_mastery)
 
 
 def initialize_config(path=None):

@@ -29,3 +29,18 @@ def test_required_order_preserved(sample_db):
     ids = tuple(q.official_id for q in reversed(questions))
     selected = select_questions(sample_db, 3, "TGE", include=ids, **kwargs)
     assert tuple(q.official_id for q in selected) == ids
+
+
+@pytest.mark.parametrize("value,expected", [("true", True), ("false", False)])
+def test_active_mastery_config(tmp_path, value, expected):
+    path = tmp_path / "config.yaml"
+    path.write_text("show_active_mastery: " + value)
+    assert load_config(path).show_active_mastery is expected
+
+
+@pytest.mark.parametrize("value", ["null", "1", "'true'", "[]"])
+def test_active_mastery_config_invalid(tmp_path, value):
+    path = tmp_path / "config.yaml"
+    path.write_text("show_active_mastery: " + value)
+    with pytest.raises(ValueError, match="show_active_mastery"):
+        load_config(path)

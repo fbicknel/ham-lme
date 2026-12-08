@@ -60,7 +60,7 @@ A correct supplementary answer with E or G confidence still counts as correct fo
 
 ## Terminal controls
 
-The active question is on the left by default. The evaluation pane shows the preceding answer, running score and adaptive mastery information. Its border is green for correct and red for incorrect when terminal colors are supported. Correct C/R answers are qualifying; the border alone does not indicate mastery.
+The active question is on the left by default. The evaluation pane shows the preceding answer, running score and adaptive mastery information. Its border is green for correct and red for incorrect when terminal colors are supported. Correct C/R answers are qualifying; the border alone does not indicate mastery. Mastery progress bars in both panes use blue for unseen questions, red for zero earned reinforcement stages, orange for early progress, yellow for middle progress, lime green for late progress, and green for mastery. With the default four stages, the intermediate colors correspond to one, two and three earned stages respectively. Custom stage counts use the same proportional thresholds (below 50%, 50% to below 75%, and 75% to below 100%). Basic-color terminals substitute yellow for orange and green for lime; monochrome terminals retain the exact numeric and textual status.
 
 | Control | Action |
 |---|---|
@@ -75,7 +75,7 @@ The active question is on the left by default. The evaluation pane shows the pre
 | :quit! | Discard current session without confirmation |
 | ZZ / ZQ / Ctrl-Q | Quit and retain |
 
-Colon commands require Enter. On completion Q exits. Use --active-right to reverse panes, or --show-active-mastery to show individual mastery before answering. Both options are available on exam, resume and review. Figures use an external viewer; see [figure viewer](figure-viewer.md). The minimum terminal size is 64 columns by 12 rows; a larger terminal is recommended.
+Colon commands require Enter. On completion Q exits. Use --active-right to reverse panes, or --show-active-mastery to show individual mastery before answering. Both options are available on exam, resume and review. Set the top-level configuration option show_active_mastery: true to enable the display by default, or use --no-show-active-mastery to override it for an invocation. Figures use an external viewer; see [figure viewer](figure-viewer.md). The minimum terminal size is 64 columns by 12 rows; a larger terminal is recommended.
 
 ### When a timed examination expires
 

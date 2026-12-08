@@ -157,3 +157,21 @@ def test_mastery_toggle_preserves_entry_and_initial_preference(monkeypatch):
         tui._run(Screen(),None,1,instant=True,show_active_mastery=initial)
         assert submitted == ["AC"]
         assert ["ACTIVE MASTERY DETAIL" in frame for frame in frames[:4]] == [initial,initial,not initial,initial]
+
+
+def test_active_mastery_config_applies_only_without_explicit_preference(monkeypatch):
+    from unittest.mock import MagicMock
+    from ham_lme import tui
+    from ham_lme.config import Config
+    monkeypatch.setattr(tui, "load_config", lambda: Config(show_active_mastery=True))
+    monkeypatch.setattr(tui, "session_checkpoint", lambda *a: None)
+    monkeypatch.setattr(tui, "DesktopViewer", MagicMock())
+    monkeypatch.setattr(tui, "FigureManager", MagicMock())
+    calls = []
+    def wrapper(fn, *args):
+        assert fn is tui._run
+        calls.append(args[5])
+    monkeypatch.setattr(tui.curses, "wrapper", wrapper)
+    tui.run(None, 1)
+    tui.run(None, 1, show_active_mastery=False)
+    assert calls == [True, False]

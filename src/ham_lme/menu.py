@@ -160,7 +160,7 @@ def new_exam(screen, path, *, pools=None, coverage=False):
               Field("minutes", "Study minutes (blank = unlimited)", "")]
     fields += [Field("instant", "Instant answers", True),
                Field("active_right", "Active question on right", False),
-               Field("show_active_mastery", "Show active mastery", False)]
+               Field("show_active_mastery", "Show active mastery", config.show_active_mastery)]
 
     def validate(values):
         count = values["count"]
@@ -468,11 +468,12 @@ def subset_exam(screen, path, source=None):
                    Item("conventional", "Conventional examination")])
     if mode is None:
         return None
+    config = load_config()
     fields = [Field("name", "Name (optional)", Path(source).stem),
               Field("minutes", "Study minutes (blank = unlimited)", ""),
               Field("instant", "Instant answers", True),
               Field("active_right", "Active question on right", False),
-              Field("show_active_mastery", "Show active mastery", False)]
+              Field("show_active_mastery", "Show active mastery", config.show_active_mastery)]
     result = edit_form(screen, "Fixed subset examination", fields, validate_study)
     if result is None:
         return None
@@ -480,7 +481,7 @@ def subset_exam(screen, path, source=None):
     options = {k: values[k] for k in ("instant", "active_right", "show_active_mastery")}
     kwargs = dict(name=values["name"].strip() or None, presentation_options=options)
     if mode == "adaptive":
-        kwargs.update(adaptive=True, mastery_policy=load_config().policy, wider=[])
+        kwargs.update(adaptive=True, mastery_policy=config.policy, wider=[])
     sid = create_session(path, questions, **kwargs)
     return None if action == "save" else (sid, dict(new_examination=True, **options,
         **study_options(values.get("minutes", ""))))

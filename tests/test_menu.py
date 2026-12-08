@@ -1,3 +1,4 @@
+import pytest
 from ham_lme import menu, cli
 from ham_lme.database import migrate
 
@@ -27,7 +28,8 @@ def test_new_exam_cancel(monkeypatch):
     assert menu.new_exam(None, None) is None
 
 
-def test_new_exam_options(monkeypatch, tmp_path):
+@pytest.mark.parametrize("default", [False, True])
+def test_new_exam_options(monkeypatch, tmp_path, default):
     from types import SimpleNamespace
     path = tmp_path / "menu.db"
     migrate(path)
@@ -35,7 +37,10 @@ def test_new_exam_options(monkeypatch, tmp_path):
         values = dict(name="Practice", mode="adaptive", count="10",
                       pool_T=True, pool_G=True, pool_E=False, instant=True,
                       active_right=False, show_active_mastery=False)
-        monkeypatch.setattr(menu, "edit_form", lambda *a: (action, values))
+        def form(screen, title, fields, validate):
+            assert next(f.value for f in fields if f.key == "show_active_mastery") is default
+            return action, values
+        monkeypatch.setattr(menu, "edit_form", form)
         calls = []
         created = []
         choices = iter([("T", "G"), "adaptive"])
@@ -43,7 +48,7 @@ def test_new_exam_options(monkeypatch, tmp_path):
         monkeypatch.setattr(menu, "select_questions", lambda *a, **k: calls.append((a,k)) or [SimpleNamespace(id=1)])
         monkeypatch.setattr(menu, "create_session", lambda *a, **k: created.append(k) or 42)
         from ham_lme.config import Config
-        monkeypatch.setattr(menu, "load_config", Config)
+        monkeypatch.setattr(menu, "load_config", lambda: Config(show_active_mastery=default))
         options = dict(instant=True, active_right=False, show_active_mastery=False)
         assert menu.new_exam(None, path) == ((42, dict(new_examination=True, **options)) if action == "start" else None)
         assert calls[0][0] == (path, None, ("T", "G"))
