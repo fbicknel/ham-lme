@@ -1,6 +1,6 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #156.
+- Last owner-accepted PR: #160.
 - Last owner-reported local test count: 446 passing.
 - Release baseline: v1.2.0.
 - Current milestone: IIIa, learner-first experience.
@@ -9,9 +9,9 @@
 
 ## Pending work
 
-This documentation PR is proposed, not yet accepted. No runtime changes are included.
+Proposed slice: #158, simplify menu coverage indicators. Preserve detailed CLI reports and coverage calculations. Expected local count: 453.
 
-After owner acceptance of this PR, inspect the existing menu architecture and issues #157–#159, then prepare the first narrowly scoped IIIa implementation PR. Proposed initial slice: #158, coverage indicators, subject to code inspection and dependencies.
+After acceptance, inspect #157 timed conclusion and continuation behavior; resolve time-budget semantics before implementation.
 
 ## Recovery
 
