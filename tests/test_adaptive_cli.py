@@ -36,3 +36,24 @@ def test_invalid_mastery_plan(tmp_path):
     path.write_text("version: 1\nexam: {questions: 2, classes: [T]}\nmastery: {max_cycles: 0}\n")
     with pytest.raises(ValueError):
         load_plan(path)
+
+
+@pytest.mark.parametrize("flag,expected", [
+    ("--show-active-mastery", True), ("--no-show-active-mastery", False),
+])
+def test_active_mastery_cli_override(sample_db, monkeypatch, flag, expected):
+    calls = []
+    monkeypatch.setattr(cli, "run", lambda *a, **kw: calls.append(kw))
+    main(["--db", str(sample_db), "exam", "--synthetic", "--questions", "2", flag])
+    assert calls[0]["show_active_mastery"] is expected
+
+
+def test_cli_resume_preserves_explicit_mastery_display(sample_db, monkeypatch):
+    from ham_lme.engine import select_questions
+    from ham_lme.session import create_session
+    sid = create_session(sample_db, select_questions(sample_db, 2, "T", synthetic=True),
+                         presentation_options={"show_active_mastery": False})
+    calls = []
+    monkeypatch.setattr(cli, "run", lambda *a, **kw: calls.append(kw))
+    main(["--db", str(sample_db), "resume", str(sid)])
+    assert calls[0]["show_active_mastery"] is False
