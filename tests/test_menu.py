@@ -1,3 +1,4 @@
+import pytest
 from ham_lme import menu, cli
 from ham_lme.database import migrate
 
