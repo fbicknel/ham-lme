@@ -52,6 +52,12 @@ Due reinforcement takes priority; other initial questions and mastered filler pr
 
 Conventional answers can establish initial mastery or revoke it, but cannot advance reinforcement levels. Retained reinforcement progress carries into later adaptive examinations, with a renewed cycle budget. The configured outstanding percentage reserves initial selection for outstanding questions when available; it does not force them to appear first.
 
+### Supplementary questions in focused examinations
+
+When a focused adaptive examination needs intervening questions for reinforcement spacing, it draws supplementary questions from the selected repertoire. An incorrect supplementary answer opens a centered dialog: Yes — Reinforce adds the question as a target in this examination; No — Defer (the default) leaves it weak for future study. Use Left/Right and Enter, press Y or N in either case to choose immediately, or press Esc to defer. The study timer is paused during the dialog.
+
+A correct supplementary answer with E or G confidence still counts as correct for scoring but resets its mastery progression to zero. No dialog appears, and the question does not become a reinforcement target in the current examination. Initial and promoted targets continue under the normal reinforcement rules.
+
 ## Terminal controls
 
 The active question is on the left by default. The evaluation pane shows the preceding answer, running score and adaptive mastery information. Its border is green for correct and red for incorrect when terminal colors are supported. Correct C/R answers are qualifying; the border alone does not indicate mastery.
