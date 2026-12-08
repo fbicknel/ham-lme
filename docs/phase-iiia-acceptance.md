@@ -1,0 +1,19 @@
+# Phase IIIa acceptance — v1.3.0
+
+Automated baseline: 460 passing locally, PR #163 accepted. Manual checks below remain pending. Use a disposable database or a copy of existing learner data; do not delete production records.
+
+| Check | Procedure | Expected result |
+| --- | --- | --- |
+| Coverage | Open Repertoire coverage before and after answering questions | Practiced and Exam coverage are distinct, percentages never prematurely reach 100%, empty pools show n/a |
+| Expiration | Start a short timed examination, answer a question and allow expiry | Dedicated expiration screen, statistics, correct resume instructions, retained attempt |
+| Extension | Choose E and enter a positive duration | Same session and answers retained; new time budget |
+| Untimed continuation | Allow expiry again and choose U | Same session, no timer |
+| Retake | Expire another timed examination and choose R | New attempt, original retained, original question population, correct session ID in resume instructions |
+| Exit | Expire and choose Q or Esc; resume from menu and CLI | Retained attempt, correct resume target |
+| Review lineage | Complete an examination, create a review and a review of that review | One collapsed family, original and both reviews individually accessible; new reviews use original population |
+| Resume review | Leave a review unfinished and select Resume examination | Correct unfinished review accessible, original unchanged |
+| Nested groups | Review an examination belonging to a coverage group; fold and expand both levels | No orphaned or duplicate entries; group and family independently navigable |
+| History | Inspect original and review records before and after checks | Historical attempts and statistics retained |
+| Regression | Run pytest locally | At least 460 passing, no failures |
+
+Record failures as issues and correct before release. Manual verification is not implied by automated test acceptance. Release v1.3.0 only after owner acceptance of these checks and package/install verification.
