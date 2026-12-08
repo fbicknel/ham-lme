@@ -75,7 +75,7 @@ The active question is on the left by default. The evaluation pane shows the pre
 | :quit! | Discard current session without confirmation |
 | ZZ / ZQ / Ctrl-Q | Quit and retain |
 
-Colon commands require Enter. On completion Q exits. Use --active-right to reverse panes, or --show-active-mastery to show individual mastery before answering. Both options are available on exam, resume and review. Figures use an external viewer; see [figure viewer](figure-viewer.md). The minimum terminal size is 64 columns by 12 rows; a larger terminal is recommended.
+Colon commands require Enter. On completion Q exits. Use --active-right to reverse panes, or --show-active-mastery to show individual mastery before answering. Both options are available on exam, resume and review. Set the top-level configuration option show_active_mastery: true to enable the display by default, or use --no-show-active-mastery to override it for an invocation. Figures use an external viewer; see [figure viewer](figure-viewer.md). The minimum terminal size is 64 columns by 12 rows; a larger terminal is recommended.
 
 ### When a timed examination expires
 
