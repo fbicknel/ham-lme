@@ -23,6 +23,8 @@ Simplify learner navigation and terminology without losing existing capabilities
 
 - IIIa acceptance refinement: Repertoire Coverage offers scoped weak/due study actions. Keep actionable statistics limited to this screen for now.
 
+- #167 (owner-approved): eliminate focused adaptive starvation through distinct scoped mixers, elective reinforcement after incorrect supplementary answers, and durable decisions. Resume IIIa manual acceptance after the implementation is accepted.
+
 ## IIIb — Generalized examination architecture
 
 Proposed scope: decouple amateur-radio-specific assumptions from the examination engine; support generalized pools, import adapters, answer inputs and command namespaces.
