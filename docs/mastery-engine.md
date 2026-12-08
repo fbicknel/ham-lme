@@ -30,6 +30,14 @@ Other due unmastered questions count toward intervening presentations. Do not in
 
 Complete when all required initial questions have been presented and all active reinforcement obligations are mastered or deferred. If pending obligations exist but no eligible presentation can satisfy spacing, finish gracefully with a spacing-blocked outcome. Never spin or shorten intervals, even in unlimited mode. Zero mastery is a valid outcome.
 
+### Focused adaptive examinations (Issue #167)
+
+New weak, due, unseen and outstanding-focused adaptive sessions draw supplementary mixers prospectively from the selected repertoire when spacing is needed. Initial selected questions remain targets. Prefer distinct unpresented eligible candidates, including unmastered and unseen questions; after exhaustion, reuse eligible candidates with the fewest presentations, avoiding immediate repetition when possible. A target awaiting its due position is never borrowed as a mixer. Other modes and historical sessions retain their original scheduling semantics.
+
+An incorrect supplementary presentation records normal repertoire weakness immediately and pauses scheduling until the learner selects Yes — Reinforce or No — Defer (default). Left/right select, Enter confirms, and Escape defers. The centered modal exclusively captures input and excludes its duration from study time. Promotion creates a target obligation; deferral leaves the repertoire evidence intact without extending the current session. Correct nonqualifying mixer responses still record weak evidence, without creating an automatic target. Repeated early supplementary answers cannot earn premature reinforcement credit. The session ends as soon as target obligations are satisfied or cycle-limited, without consuming unnecessary mixers.
+
+Mixer role and decisions are stored by presentation, independently of mastery evidence. An unanswered decision survives suspension; retain/discard and rollback preserve their respective boundaries. Diagnostic exports identify supplementary presentations and their decisions. Schema migration adds the focused-session flag and mixer table without rewriting historical attempts or snapshots.
+
 ## Configuration
 
 Proposed CLI: --max-mastery-cycles N (default 2, positive integer), --until-mastered (unlimited cycles). Reject conflicting explicit options. Proposed YAML mastery keys: backoff, max_cycles, until_mastered. Backoff must be a nonempty sequence of positive integers. Persist effective configuration with the session. Focused mode and pool-level configuration are future extensions.
