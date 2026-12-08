@@ -18,16 +18,18 @@ def _decode(snapshot):
     return Question(**data)
 
 def create_session(path, questions, *, mastery_policy=None, adaptive=False,
-                   wider=(), shuffle_answers=True, name=None, presentation_options=None):
+                   wider=(), shuffle_answers=True, name=None, presentation_options=None, focused=None):
     with closing(connect(path)) as db, db:
         return _create_session(db, questions, mastery_policy=mastery_policy, adaptive=adaptive,
                                wider=wider, shuffle_answers=shuffle_answers, name=name,
-                               presentation_options=presentation_options)
+                               presentation_options=presentation_options, focused=focused)
 
 
 def _create_session(db, questions, *, mastery_policy=None, adaptive=False,
-                    wider=(), shuffle_answers=True, name=None, presentation_options=None):
+                    wider=(), shuffle_answers=True, name=None, presentation_options=None, focused=None):
     telemetry = getattr(questions, 'telemetry', None)
+    if focused is None:
+        focused = bool(telemetry and any(telemetry.get(k) for k in ('weak', 'due', 'unseen')))
     questions = list(questions)
     if not questions:
         raise ValueError("An exam requires questions")
@@ -43,7 +45,7 @@ def _create_session(db, questions, *, mastery_policy=None, adaptive=False,
         if mastery_policy is None:
             from .mastery import Policy
             mastery_store.configure(db, sid, Policy())
-        scheduler.configure(db, sid, questions, wider, shuffle_answers)
+        scheduler.configure(db, sid, questions, wider, shuffle_answers, focused=focused)
         scheduler.schedule(db, sid)
         return sid
     db.executemany("INSERT INTO exam_question VALUES (?,?,?,?)",
@@ -61,7 +63,8 @@ def retake_session(path, sid):
             return _create_session(db, [_decode(r["snapshot"]) for r in candidates if r["initial"]],
                 adaptive=True, mastery_policy=mastery_store.session_policy(db, sid),
                 wider=[_decode(r["snapshot"]) for r in candidates if not r["initial"]],
-                shuffle_answers=bool(adaptive["shuffle_answers"]), presentation_options=options)
+                shuffle_answers=bool(adaptive["shuffle_answers"]), presentation_options=options,
+                focused=bool(adaptive["focused"]))
         questions = db.execute("SELECT snapshot FROM exam_question WHERE session_id=? ORDER BY position", (sid,)).fetchall()
         return _create_session(db, [_decode(r["snapshot"]) for r in questions],
                                presentation_options=options)
@@ -123,6 +126,42 @@ def next_question(path, sid):
         row = _next(db, sid)
         return (row["position"], _decode(row["snapshot"])) if row else None
 
+def _pending_mixer(db, sid):
+    row = db.execute("SELECT position FROM adaptive_mixer WHERE session_id=? AND decision='pending'",
+                     (sid,)).fetchone()
+    return row[0] if row else None
+
+
+def pending_mixer(path, sid):
+    """Position of an answered mixer awaiting a persistent learner decision."""
+    with closing(connect(path)) as db:
+        _require(db, sid)
+        return _pending_mixer(db, sid)
+
+
+def _advance(db, sid):
+    if _pending_mixer(db, sid) is not None:
+        return
+    if _next(db, sid) is None and not scheduler.schedule(db, sid):
+        db.execute("UPDATE exam_session SET completed_at=CURRENT_TIMESTAMP WHERE id=?", (sid,))
+        report = _mastery_report(db, sid)
+        if report is not None:
+            db.execute("UPDATE adaptive_exam SET final_report=? WHERE session_id=?",
+                       (json.dumps(report), sid))
+
+
+def decide_mixer(path, sid, position, reinforce=False):
+    """Commit the choice and next presentation in one transaction."""
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        _require(db, sid)
+        if _pending_mixer(db, sid) != position or position is None:
+            raise ValueError("No pending mixer decision at this position")
+        db.execute("UPDATE adaptive_mixer SET decision=? WHERE session_id=? AND position=?",
+                   ("reinforce" if reinforce else "defer", sid, position))
+        _advance(db, sid)
+
+
 def submit(path, sid, position, value, elapsed_seconds, *, timing_quality="measured"):
     if timing_quality not in ("unknown", "measured", "interrupted"):
         raise ValueError("Invalid timing quality")
@@ -150,11 +189,10 @@ def submit(path, sid, position, value, elapsed_seconds, *, timing_quality="measu
             (sid, position, result.displayed_choice, result.original_choice,
              result.confidence, int(result.correct), elapsed_seconds, timing_quality))
         mastery_store.record(db, sid, position, row['question_id'], result, policy, prior)
-        if _next(db, sid) is None and not scheduler.schedule(db, sid):
-            db.execute("UPDATE exam_session SET completed_at=CURRENT_TIMESTAMP WHERE id=?", (sid,))
-            report = _mastery_report(db, sid)
-            if report is not None:
-                db.execute("UPDATE adaptive_exam SET final_report=? WHERE session_id=?", (json.dumps(report), sid))
+        if not result.correct:
+            db.execute("UPDATE adaptive_mixer SET decision='pending' WHERE session_id=? AND position=?",
+                       (sid, position))
+        _advance(db, sid)
         return result
 
 def load_attempts(path, sid):
@@ -192,18 +230,24 @@ def session_checkpoint(path, sid):
         answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
         total = db.execute("SELECT count(*) FROM exam_question WHERE session_id=?", (sid,)).fetchone()[0]
         adaptive = db.execute("SELECT outcome,final_report FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
-        return (answered, total, row["completed_at"], tuple(adaptive) if adaptive else None)
+        return (answered, total, row["completed_at"], tuple(adaptive) if adaptive else None,
+                _pending_mixer(db, sid))
 
 
 def rollback_session(path, sid, checkpoint):
     """Undo only this sitting's committed answers and appended presentations."""
-    answered, total, completed, adaptive = checkpoint
+    answered, total, completed, adaptive, pending = checkpoint
     with closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         _require(db, sid)
         ids = [r[0] for r in db.execute("""SELECT DISTINCT q.question_id FROM exam_question q
             JOIN attempt a ON a.session_id=q.session_id AND a.position=q.position
             WHERE q.session_id=? AND q.position>=?""", (sid, answered))]
+        db.execute("UPDATE adaptive_mixer SET decision=NULL WHERE session_id=? AND position>=?",
+                   (sid, answered))
+        if pending is not None:
+            db.execute("UPDATE adaptive_mixer SET decision='pending' WHERE session_id=? AND position=?",
+                       (sid, pending))
         db.execute("DELETE FROM mastery_event WHERE session_id=? AND position>=?", (sid, answered))
         db.execute("DELETE FROM attempt WHERE session_id=? AND position>=?", (sid, answered))
         db.execute("DELETE FROM exam_question WHERE session_id=? AND position>=?", (sid, total))
@@ -251,7 +295,7 @@ def mastery_report(path, sid):
 
 def _mastery_report(db, sid):
     from .mastery import Status
-    config = db.execute("SELECT outcome,final_report FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
+    config = db.execute("SELECT outcome,final_report,focused FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
     if config is None:
         return None
     if config["final_report"] is not None:
@@ -278,8 +322,9 @@ def _mastery_report(db, sid):
     seen = {r[0] for r in db.execute("""SELECT q.question_id FROM exam_question q
         JOIN attempt a ON a.session_id=q.session_id AND a.position=q.position
         WHERE q.session_id=?""", (sid,))}
+    obligations = scheduler.obligations(db, sid, rows, config['focused'], presented)
     mandatory = longest = 0
-    for r in initial + external:
+    for r in obligations:
         st = mastery_store.current_state(db, sid, r["question_id"])
         if st.status == Status.DEFERRED:
             continue
@@ -294,7 +339,7 @@ def _mastery_report(db, sid):
     if config["outcome"]:
         remaining = 0
     outstanding = []
-    for r in initial + external:
+    for r in obligations:
         status = state(r)
         if status == Status.MASTERED:
             continue
@@ -444,7 +489,7 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
             if not ranked:
                 raise NoEligibleQuestions('No eligible weak or due questions in source examination')
             by_revision = {q.id: q for q in questions}
-            wider = [q for q in questions if q.id not in ranked]
+            wider = wider + [q for q in questions if q.id not in ranked]
             questions = [by_revision[qid] for qid in ranked]
         if outstanding:
             # Keep excluded mastered source questions available as spacing filler.
@@ -474,7 +519,7 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
         db.execute('UPDATE exam_session SET selection_telemetry=? WHERE id=?',
                    (json.dumps(telemetry), sid))
         mastery_store.configure(db, sid, mastery_store.session_policy(db, source) or Policy())
-        scheduler.configure(db, sid, questions, wider, True)
+        scheduler.configure(db, sid, questions, wider, True, focused=weak or due or outstanding)
         scheduler.schedule(db, sid)
         return sid
 
