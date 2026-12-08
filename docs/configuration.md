@@ -7,6 +7,32 @@ New adaptive exams reserve 30% of initial slots by default (rounded to nearest i
 The user policy applies when a plan does not specify a mastery policy. Explicit CLI cycle options override either policy. Review inherits its source policy; resume retains its saved policy. Conventional exams are unaffected.
 
 
+## Reinforcement schedules
+
+The `mastery.backoff` list specifies the minimum number of intervening answered presentations between successive qualifying reinforcement answers. Its length determines the number of stages; every value must be a positive integer. The default remains four stages, `[1, 2, 4, 8]`.
+
+| Strategy | Backoff | Earliest mastery presentation |
+| --- | --- | ---: |
+| Standard (4) | `[1, 2, 4, 8]` | 20 |
+| Wider spacing (4) | `[2, 4, 8, 16]` | 35 |
+| Extended (5) | `[1, 2, 4, 8, 16]` | 37 |
+| Gradual (6) | `[1, 2, 3, 5, 8, 13]` | 39 |
+| Intensive (6) | `[1, 2, 4, 8, 16, 32]` | 70 |
+| Uniform (4) | `[4, 4, 4, 4]` | 21 |
+
+The last column assumes an initial nonqualifying answer at presentation 1 and each subsequent reinforcement answer qualifying at its earliest eligible position. Multiple targets can share intervening presentations. Actual examination lengths depend on answers, available spacing questions and cycle limits.
+
+These are illustrative learning strategies, not empirically validated optimal schedules. Spaced retrieval does not require exponentially expanding intervals. The gradual six-stage example offers an additional qualifying retrieval compared with the extended five-stage example at nearly the same minimum presentation cost. The intensive example may be impractical for ordinary study. Prefer the standard schedule initially and evaluate alternatives using learner evidence. The separate time-based retention policy schedules reviews after mastery; backoff values are not units of elapsed time.
+
+To try the gradual example, edit your personal configuration (not the repository template):
+
+```yaml
+mastery:
+  backoff: [1, 2, 3, 5, 8, 13]
+```
+
+Existing examinations retain their saved policy when resumed; reviews and timed restarts inherit the source policy. Changing the personal configuration does not revoke previously earned repertoire mastery or retroactively recalculate completed attempts. Outstanding reinforcement carries its earned level into new examinations when that level is valid under the new policy; if it is outside the new stage count, reinforcement starts at level zero. A previously unseen question answered correctly with C or R still earns immediate mastery, regardless of the configured stage count.
+
 ## Active mastery display
 
 Set the top-level boolean (not under mastery):
