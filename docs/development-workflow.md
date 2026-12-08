@@ -11,3 +11,5 @@
 Each development PR should update development-status.md with the last owner-confirmed acceptance, the proposed changes and the exact next action. Do not record a proposed PR as accepted. Carry newly reported acceptance into the next PR. Keep the roadmap and issue references synchronized. Distinguish proposed design decisions from owner-approved requirements.
 
 When starting a replacement chat, request: Resume Test Foundry development from the repository checkpoint.
+
+Record substantive approved decisions in GitHub before or alongside implementation; never leave them exclusively in chat. Record unresolved questions and dependencies. On recovery reconcile the checkpoint with merged and outstanding PRs, issues and CI; never infer owner acceptance from CI. Proceed immediately after acceptance unless a substantive decision or blocker requires owner input. Record acceptance independently where practical.
