@@ -139,8 +139,9 @@ def focus_items(db, questions, at, policy, *, review=False):
     return items
 
 
-def new_exam(screen, path):
-    pools = choose(screen, "Select question pools", POOLS, multiple=True,
+def new_exam(screen, path, *, pools=None, coverage=False):
+    if pools is None:
+        pools = choose(screen, "Select question pools", POOLS, multiple=True,
                    selected=tuple(p.key for p in POOLS))
     if not pools:
         return None
@@ -149,7 +150,9 @@ def new_exam(screen, path):
     population = select_questions(path, None, pools, shuffle_questions=False, shuffle_answers=False)
     with closing(connect(path)) as db:
         items = focus_items(db, population, at, config.retention)
-    mode = choose(screen, "Select examination type", items)
+    if coverage:
+        items = [i for i in items if i.key in ("weak", "due", "both")]
+    mode = choose(screen, "Study options" if coverage else "Select examination type", items)
     if mode is None:
         return None
     fields = [Field("name", "Name (optional)", ""),
@@ -201,8 +204,14 @@ def show_coverage(screen, path):
         total = row["population"]
         practiced = coverage_percent(row["answered"], total)
         allocated = coverage_percent(row["allocated"], total)
-        items.append(Item(label, f"{label}: Practiced: {practiced} | Exam coverage: {allocated}"))
-    choose(screen, "Repertoire coverage", items, informational=True)
+        items.append(Item(label, f"{label}: Practiced: {practiced} | Exam coverage: {allocated}", enabled=bool(total)))
+    selected = choose(screen, "Repertoire coverage", items)
+    if selected is None:
+        return None
+    pools = tuple(k for k, row in report["classes"].items() if row["population"] and (selected == "Total" or selected == k))
+    if pools:
+        return new_exam(screen, path, pools=pools, coverage=True)
+    return None
 
 
 def new_group(screen, path):
@@ -337,7 +346,9 @@ def select_action(screen, path):
                     return result
                 continue
             if action == "coverage":
-                show_coverage(screen, path)
+                result = show_coverage(screen, path)
+                if result is not None:
+                    return result
                 continue
             if action == "library":
                 result = subset_library(screen, path)
