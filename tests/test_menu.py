@@ -158,3 +158,22 @@ def test_coverage_menu_summary(monkeypatch):
         ]
     monkeypatch.setattr(menu, "choose", choose)
     menu.show_coverage(None, "db")
+
+
+def test_review_lineage_picker(sample_db):
+    rows = [dict(id=i, name="Original" if i == 1 else None, created="2026-12-08",
+                 answered=2, mastered=2, population=2, completed=True, archived=False,
+                 source_session_id=parent) for i, parent in [(3,2),(2,1),(1,None)]]
+    items = menu.grouped_picker(sample_db, rows, "review")
+    assert [i.key for i in items] == ["lineage:1", "1", "3", "2"]
+    assert items[0].folded
+    assert all(i.parent == "lineage:1" for i in items[1:])
+
+
+def test_unfinished_review_reachable(sample_db):
+    rows = [dict(id=i, name=None, created="2026-12-08", answered=1, mastered=1,
+                 population=2, completed=done, archived=False, source_session_id=parent)
+            for i, done, parent in [(2,False,1),(1,True,None)]]
+    items = menu.grouped_picker(sample_db, rows, "resume")
+    assert [i.key for i in items] == ["lineage:1", "2"]
+    assert items[1].enabled
