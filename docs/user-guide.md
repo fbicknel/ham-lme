@@ -60,7 +60,7 @@ A correct supplementary answer with E or G confidence still counts as correct fo
 
 ## Terminal controls
 
-The active question is on the left by default. The evaluation pane shows the preceding answer, running score and adaptive mastery information. Its border is green for correct and red for incorrect when terminal colors are supported. Correct C/R answers are qualifying; the border alone does not indicate mastery.
+The active question is on the left by default. The evaluation pane shows the preceding answer, running score and adaptive mastery information. Its border is green for correct and red for incorrect when terminal colors are supported. Correct C/R answers are qualifying; the border alone does not indicate mastery. Mastery progress bars in both panes use blue for unseen questions, red for zero earned reinforcement stages, orange for early progress, yellow for middle progress, lime green for late progress, and green for mastery. With the default four stages, the intermediate colors correspond to one, two and three earned stages respectively. Custom stage counts use the same proportional thresholds (below 50%, 50% to below 75%, and 75% to below 100%). Basic-color terminals substitute yellow for orange and green for lime; monochrome terminals retain the exact numeric and textual status.
 
 | Control | Action |
 |---|---|
