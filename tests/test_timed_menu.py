@@ -32,7 +32,7 @@ def test_timed_subset(monkeypatch):
 def test_timed_resume(monkeypatch):
     choices = iter(["resume","7"])
     monkeypatch.setattr(menu,"choose",lambda *a, **kw: next(choices))
-    monkeypatch.setattr(menu,"list_sessions",lambda *a: [])
+    monkeypatch.setattr(menu,"list_sessions",lambda *a, include_archived=False: [])
     monkeypatch.setattr(menu,"grouped_picker",lambda *a: [menu.Item("7", "Test")])
     monkeypatch.setattr(menu,"prompt",lambda *a: "2.5")
     monkeypatch.setattr(menu,"presentation_options",lambda *a: {"instant":True})
