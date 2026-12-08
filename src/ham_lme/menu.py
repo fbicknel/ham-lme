@@ -202,7 +202,7 @@ def show_coverage(screen, path):
         practiced = coverage_percent(row["answered"], total)
         allocated = coverage_percent(row["allocated"], total)
         items.append(Item(label, f"{label}: Practiced: {practiced} | Exam coverage: {allocated}"))
-    choose(screen, "Repertoire coverage (Enter or Esc to return)", items)
+    choose(screen, "Repertoire coverage", items, informational=True)
 
 
 def new_group(screen, path):
