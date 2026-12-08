@@ -18,11 +18,12 @@ def export_session(path,sid,destination=None):
         rows = db.execute("""SELECT q.position,q.snapshot,p.synthetic,a.displayed_choice,
             a.original_choice,a.confidence,a.correct,a.elapsed_seconds,a.timing_quality,a.answered_at,
             m.prior_status,m.prior_level,m.status AS mastery_status,m.level AS mastery_level,
-            m.failed_cycles,m.due
+            m.failed_cycles,m.due, x.position AS mixer_position, x.decision AS mixer_decision
             FROM exam_question q JOIN question original ON original.id=q.question_id
             JOIN pool p ON p.id=original.pool_id
             LEFT JOIN attempt a ON a.session_id=q.session_id AND a.position=q.position
             LEFT JOIN mastery_event m ON m.session_id=q.session_id AND m.position=q.position
+            LEFT JOIN adaptive_mixer x ON x.session_id=q.session_id AND x.position=q.position
             WHERE q.session_id=? ORDER BY q.position""",(sid,)).fetchall()
         questions = []
         attempts = []
@@ -43,6 +44,9 @@ def export_session(path,sid,destination=None):
                 "status": row["mastery_status"], "level": row["mastery_level"],
                 "failed_cycles": row["failed_cycles"], "due_position": row["due"],
                 "intervening_questions": None if row["due"] is None else row["due"] - row["position"] - 2}
+            if row["mixer_position"] is not None:
+                item["supplementary"] = True
+                item["mixer_decision"] = row["mixer_decision"]
             questions.append(item)
             if item["attempt"] is not None:
                 attempts.append(Attempt(_decode(row["snapshot"]),row["displayed_choice"],row["original_choice"],row["confidence"],bool(row["correct"])))

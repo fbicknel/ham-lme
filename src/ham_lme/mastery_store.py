@@ -1,6 +1,6 @@
 """Transactional mastery storage; callers own the transaction."""
 import json
-from .mastery import Policy, State, Status, transition, new_exam
+from .mastery import Policy, State, Status, transition, new_exam, qualifies
 
 
 def configure(db, sid, policy):
@@ -28,6 +28,15 @@ def current_state(db, sid, qid):
     return state
 
 
+def mixer_transition(prior, correct, confidence, position, policy):
+    """Record supplemental evidence without consuming a target cycle budget."""
+    if not qualifies(correct, confidence):
+        return transition(State(), correct, confidence, position, policy)
+    if prior.status == Status.DEFERRED or (prior.due is not None and position < prior.due):
+        return prior
+    return transition(prior, correct, confidence, position, policy)
+
+
 def rebuild(db, qid, *, reconcile=False):
     """Reconstruct projection from surviving evidence in insertion order.
 
@@ -37,10 +46,12 @@ def rebuild(db, qid, *, reconcile=False):
     state = State()
     rows = db.execute("""SELECT a.session_id,a.position,a.correct,CASE WHEN EXISTS (SELECT 1 FROM instructional_access i
         WHERE i.session_id=a.session_id AND i.position=a.position AND i.phase='before')
-        THEN 'G' ELSE a.confidence END AS confidence,e.status,e.level,e.failed_cycles,e.due
+        THEN 'G' ELSE a.confidence END AS confidence,e.status,e.level,e.failed_cycles,e.due,
+        m.position AS mixer_position
         FROM attempt a JOIN exam_question q
         ON q.session_id=a.session_id AND q.position=a.position
         LEFT JOIN mastery_event e ON e.session_id=a.session_id AND e.position=a.position
+        LEFT JOIN adaptive_mixer m ON m.session_id=a.session_id AND m.position=a.position
         WHERE q.question_id=? ORDER BY a.rowid""", (qid,))
     sessions = {}
     for row in rows:
@@ -53,7 +64,9 @@ def rebuild(db, qid, *, reconcile=False):
             position = row["position"] + 1
             # Retained answers remain evidence, but cannot earn credit for
             # reinforcement that would have been ineligible after deletion.
-            if prior.status == Status.DEFERRED or (prior.due is not None and position < prior.due):
+            if row["mixer_position"] is not None:
+                earned = mixer_transition(prior, bool(row["correct"]), row["confidence"], position, policy)
+            elif prior.status == Status.DEFERRED or (prior.due is not None and position < prior.due):
                 if not row["correct"] or row["confidence"] not in ("C","R"):
                     prior = State(Status.REINFORCING, 0, prior.failed_cycles)
                 earned = prior
@@ -80,7 +93,10 @@ def record(db, sid, position, qid, result, policy, prior):
     if policy is not None:
         assisted = db.execute("""SELECT 1 FROM instructional_access
             WHERE session_id=? AND position=? AND phase='before'""", (sid,position)).fetchone()
-        state = transition(prior, result.correct, "G" if assisted else result.confidence, position + 1, policy)
+        mixer = db.execute("SELECT 1 FROM adaptive_mixer WHERE session_id=? AND position=?",
+                           (sid, position)).fetchone()
+        apply = mixer_transition if mixer else transition
+        state = apply(prior, result.correct, "G" if assisted else result.confidence, position + 1, policy)
         db.execute("INSERT INTO mastery_event (session_id,position,status,level,failed_cycles,due,prior_status,prior_level) VALUES (?,?,?,?,?,?,?,?)",
                    (sid, position, state.status.value, state.level, state.failed_cycles, state.due, prior.status.value, prior.level))
     rebuild(db, qid)
