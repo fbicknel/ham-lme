@@ -12,7 +12,7 @@ from .synthetic import seed
 from .engine import select_questions
 from .retention_selection import NoEligibleQuestions
 from datetime import datetime, timezone
-from .session import create_session, latest_unfinished, list_sessions, review_session, resolve_session, rename_session, archive_session, discard_session, session_status
+from .session import create_session, latest_unfinished, list_sessions, review_session, resolve_session, rename_session, archive_session, discard_session, session_status, presentation_options
 from .tui import run
 from .plan import load_plan
 from .mastery import Policy
@@ -137,7 +137,8 @@ def main(argv=None):
     for command in (exam, resume, review):
         command.add_argument("--minutes", type=float, help="Active study budget for this invocation")
         command.add_argument("--text-mastery", action="store_true", help="Suppress graphical mastery progress")
-        command.add_argument("--show-active-mastery", action="store_true", help="Show individual mastery before answering")
+        command.add_argument("--show-active-mastery", action=argparse.BooleanOptionalAction, default=None,
+                             help="Show or hide individual mastery before answering (default: configuration)")
     args = parser.parse_args(argv)
     try:
         if getattr(args,"minutes",None) is not None:
@@ -383,8 +384,12 @@ def main(argv=None):
                 options['active_right'] = True
             if args.text_mastery:
                 options['text_mastery'] = True
-            if args.show_active_mastery:
-                options['show_active_mastery'] = True
+            if args.show_active_mastery is not None:
+                options['show_active_mastery'] = args.show_active_mastery
+            elif args.command == "resume":
+                saved = presentation_options(args.db, sid)
+                if "show_active_mastery" in saved:
+                    options["show_active_mastery"] = saved["show_active_mastery"]
             if run(args.db,sid,**options) == 'discarded':
                 print(f'Session discarded (examination {sid})')
                 return
