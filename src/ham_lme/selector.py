@@ -30,8 +30,17 @@ class Selection:
     @property
     def visible(self):
         query = self.query.casefold()
+        by_key = {i.key: i for i in self.items}
+        def expanded(item):
+            seen = set()
+            while item.parent in by_key and item.parent not in seen:
+                if item.parent in self.folded:
+                    return False
+                seen.add(item.parent)
+                item = by_key[item.parent]
+            return True
         return tuple(i for i in self.items
-                     if (query or i.parent not in self.folded) and
+                     if (query or expanded(i)) and
                      query in f"{i.key} {i.label} {i.detail}".casefold())
 
     @property
@@ -62,7 +71,7 @@ class Selection:
     def fold(self, folded, all_groups=False):
         parents = {i.parent for i in self.items if i.parent is not None}
         current = self.current
-        keys = parents if all_groups else ({current.parent or current.key} & parents if current else set())
+        keys = parents if all_groups else ({current.key if current.key in parents else current.parent} & parents if current else set())
         if folded:
             self.folded.update(keys)
         else:
@@ -125,7 +134,7 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None):
             for n, item in enumerate(state.window(page)):
                 active = state.offset + n == state.index
                 prefix = ("[x] " if item.key in state.selected else "[ ] ") if multiple else ""
-                line(n + 2, prefix + ("    " if item.parent else ("> " if item.key in state.folded else "v ") if item.key in parents else "  ") + item.label +
+                line(n + 2, prefix + ("    " if item.parent else "  ") + (("> " if item.key in state.folded else "v ") if item.key in parents else "") + item.label +
                      ("  " + item.detail if item.detail else ""),
                      curses.A_DIM if not item.enabled else curses.A_REVERSE if active else 0)
             if not state.visible:
@@ -159,7 +168,7 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None):
                         (key == " " and not multiple and state.current and state.current.key in parents)):
             current = state.current
             if current:
-                folded = (current.parent or current.key) not in state.folded
+                folded = (current.key if current.key in parents else current.parent) not in state.folded
                 for group in state.fold(folded):
                     if on_fold:
                         on_fold(group, folded)
