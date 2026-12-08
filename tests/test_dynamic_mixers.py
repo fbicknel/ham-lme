@@ -172,6 +172,7 @@ def test_resume_modal_excludes_elapsed_time(sample_db, monkeypatch, tmp_path):
     keys = iter([(100.0, 10), (101.0, ord(answer)), (102.0, ord("R")), (103.0, 17)])
     screen = Mock()
     screen.getmaxyx.return_value = (30, 100)
+    screen.encoding = "utf-8"
 
     def key():
         clock[0], value = next(keys)
