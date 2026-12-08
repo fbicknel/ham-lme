@@ -77,6 +77,10 @@ The active question is on the left by default. The evaluation pane shows the pre
 
 Colon commands require Enter. On completion Q exits. Use --active-right to reverse panes, or --show-active-mastery to show individual mastery before answering. Both options are available on exam, resume and review. Figures use an external viewer; see [figure viewer](figure-viewer.md). The minimum terminal size is 64 columns by 12 rows; a larger terminal is recommended.
 
+### When a timed examination expires
+
+Expiration retains the examination and all submitted answers. Choose E to extend the same examination with additional time, U to continue the same examination untimed, or R to restart the timed examination with a fresh time allowance. Restart creates a new examination using the original question population, with no answers submitted in the new attempt. Previously earned repertoire mastery and the original examination history are retained. Subsequent answers affect mastery normally. Q or Esc leaves the expired examination available for later resumption.
+
 ## Sessions and review
 
 ```sh
