@@ -34,11 +34,38 @@ def grouped_picker(path, rows, operation):
     from .groups import list_groups, group_details, group_progress
     from dataclasses import replace
     items = picker_items(rows, operation)
+    by_id = {r["id"]: r for r in rows}
+    families = {}
+    for item in items:
+        sid = int(item.key)
+        root = sid
+        seen = {sid}
+        while by_id[root].get("source_session_id") in by_id:
+            parent = by_id[root]["source_session_id"]
+            if parent in seen:
+                break
+            seen.add(parent)
+            root = parent
+        families.setdefault(root, []).append(item)
+    family_items = {}
+    for root, members in families.items():
+        original = next((i for i in members if i.key == str(root)), None)
+        reviews = [i for i in members if i.key != str(root)]
+        if not reviews:
+            family_items[root] = members
+            continue
+        key = f"lineage:{root}"
+        label = by_id[root]["name"] or f"Examination #{root}"
+        header = Item(key, label, f"#{root} | {len(reviews)} eligible reviews", folded=True)
+        children = ([original] if original else []) + reviews
+        family_items[root] = [header, *(replace(i, parent=key,
+            label=("Original: " if i.key == str(root) else "Review: ") + i.label) for i in children)]
+    items = [i for members in family_items.values() for i in members]
     by_key = {i.key: i for i in items}
     result = []
     assigned = set()
     for group in list_groups(path, include_archived=True):
-        keys = [str(sid) for sid in group_details(path, group["id"])["session_ids"] if str(sid) in by_key]
+        keys = [key for sid in group_details(path, group["id"])["session_ids"] for key in (f"lineage:{sid}" if f"lineage:{sid}" in by_key else str(sid),) if key in by_key]
         assigned.update(keys)
         if not keys or group["archived_at"]:
             continue
@@ -47,7 +74,11 @@ def grouped_picker(path, rows, operation):
         result.append(Item(key, group["name"],
                            f"{progress['completed']}/{progress['members']} completed",
                            folded=bool(group["folded"])))
-        result.extend(replace(by_key[k], parent=key) for k in keys)
+        for k in keys:
+            result.append(replace(by_key[k], parent=key))
+            children = [i for i in items if i.parent == k]
+            result.extend(children)
+            assigned.update(i.key for i in children)
     result.extend(i for i in items if i.key not in assigned)
     return result
 
@@ -329,15 +360,17 @@ def select_action(screen, path):
                 if result is not None:
                     return result
                 continue
-            items = grouped_picker(path, list_sessions(path), action)
+            items = grouped_picker(path, list_sessions(path, include_archived=True), action)
             if not items:
                 choose(screen, "No eligible examinations", [Item("back", "Back")])
                 continue
             from .groups import fold_group
             sid = choose(screen, action.title() + " examination", items,
-                         on_fold=lambda key, folded: fold_group(path, int(key.split(":")[1]), folded))
+                         on_fold=lambda key, folded: fold_group(path, int(key.split(":")[1]), folded) if key.startswith("group:") else None)
             if sid and sid.startswith("group:"):
                 sid = next(i.key for i in items if i.parent == sid)
+            if sid and sid.startswith("lineage:"):
+                sid = choose(screen, "Examination history", [i for i in items if i.parent == sid])
             if sid is None:
                 continue
             if action == "resume":
@@ -353,9 +386,7 @@ def select_action(screen, path):
             mode = choose(screen, "Review population", items)
             if mode is None:
                 continue
-            name = prompt(screen, "Review examination name (optional)")
-            if name is None:
-                continue
+            name = ""
             minutes = prompt(screen, "Study minutes (blank = unlimited)")
             if minutes is None:
                 continue

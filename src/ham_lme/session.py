@@ -479,8 +479,21 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
         return sid
 
 
+def review_root(db, source):
+    """Resolve historical review chains without modifying their records."""
+    seen = set()
+    while source not in seen:
+        seen.add(source)
+        parent = _require(db, source)["source_session_id"]
+        if parent is None:
+            return source
+        source = parent
+    raise ValueError("Cyclic review lineage")
+
+
 def review_population(db, source):
     """Return original initial and wider snapshots for a source session."""
+    source = review_root(db, source)
     adaptive = db.execute("SELECT 1 FROM adaptive_exam WHERE session_id=?", (source,)).fetchone()
     wider = []
     if adaptive:

@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #161.
-- Last owner-reported local test count: 453 passing.
+- Last owner-accepted PR: #162.
+- Last owner-reported local test count: 458 passing.
 - Release baseline: v1.2.0.
 - Current milestone: IIIa, learner-first experience.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -9,9 +9,9 @@
 
 ## Pending work
 
-Proposed slice: #157, timed conclusion, continuation and independent retake.
+Proposed slice: #159, review lineage grouping and original population resolution.
 
-After acceptance, implement #159 review lineage grouping.
+After acceptance, assess IIIa completion and remaining release criteria before IIIb.
 
 ## Recovery
 
