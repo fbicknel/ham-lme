@@ -46,7 +46,7 @@ For example, BC means answer B, certain. With --instant the complete entry submi
 
 ## Adaptive mastery
 
-A previously unseen question answered correctly with C or R becomes mastered immediately. Other answers establish reinforcement. The default progression requires qualifying answers after at least 1, 2, 4 and 8 intervening presentations. A nonqualifying reinforcement response resets progression and consumes a cycle. The initial failure on an unseen question does not consume a cycle. The default limit is two cycles per question per examination. A mastered question can lose mastery after a nonqualifying answer.
+A previously unseen question answered correctly with C or R becomes mastered immediately. Other answers establish reinforcement. The default progression requires qualifying answers after at least 1, 2, 4 and 8 intervening presentations. The number of stages and intervals are configurable; see [reinforcement schedules](configuration.md#reinforcement-schedules) for alternative four-, five- and six-stage examples. A nonqualifying reinforcement response resets progression and consumes a cycle. The initial failure on an unseen question does not consume a cycle. The default limit is two cycles per question per examination. A mastered question can lose mastery after a nonqualifying answer.
 
 Due reinforcement takes priority; other initial questions and mastered filler provide spacing. The scheduler never deliberately shortens the required interval. A session may finish with all questions mastered, cycle limits reached, or insufficient eligible spacing. Unlimited cycles do not remove the spacing constraint.
 
