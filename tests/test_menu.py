@@ -103,7 +103,8 @@ def test_focus_counts(tmp_path):
 
 
 def test_coverage_menu_unique_keys(sample_db, monkeypatch):
-    def choose(screen, title, items):
+    def choose(screen, title, items, *, informational=False):
+        assert informational
         assert [item.key for item in items] == ["Total", "T", "G", "E"]
         assert all("Practiced:" in item.label and "Exam coverage:" in item.label for item in items)
         return None
@@ -150,7 +151,8 @@ def test_coverage_menu_summary(monkeypatch):
     empty = dict(population=0, answered=0, allocated=0)
     monkeypatch.setattr(coverage, "coverage_report",
                         lambda path: dict(row, classes={"T": row, "G": empty}))
-    def choose(screen, title, items):
+    def choose(screen, title, items, *, informational=False):
+        assert informational
         assert [i.label for i in items] == [
             "Total: Practiced: 35% | Exam coverage: 99%",
             "T: Practiced: 35% | Exam coverage: 99%",

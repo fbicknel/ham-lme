@@ -111,7 +111,7 @@ class Selection:
         return self.current.key if self.current and self.current.enabled else None
 
 
-def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None):
+def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, informational=False):
     """Return a key or tuple of keys; None means cancelled."""
     state = Selection(items, multiple=multiple, selected=selected)
     searching = False
@@ -142,6 +142,7 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None):
         line(height - 3, f"{len(state.visible)}/{len(state.items)} items" +
              (f" | {len(state.selected)} selected" if multiple else ""))
         line(height - 2, "Type to filter | Enter: finish search | Esc: undo search" if searching
+             else "Up/Down navigate | Enter or Esc back" if informational
              else "Up/Down navigate | / search | Enter select | Esc back")
         if parents and not multiple and not searching:
             line(height - 1, "Left/Right fold/expand | Space toggle | + expand all | - collapse all")
