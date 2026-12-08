@@ -303,6 +303,18 @@ MIGRATIONS = (
             REFERENCES instructional_reconciliation(revision_id,old_question_id,pool_id)
     );
     """,
+    """
+    ALTER TABLE adaptive_exam ADD COLUMN focused INTEGER NOT NULL DEFAULT 0
+        CHECK(focused IN (0,1));
+    CREATE TABLE adaptive_mixer (
+        session_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        decision TEXT CHECK(decision IN ('pending','reinforce','defer')),
+        PRIMARY KEY(session_id,position),
+        FOREIGN KEY(session_id,position) REFERENCES exam_question(session_id,position)
+            ON DELETE CASCADE
+    );
+    """,
 )
 
 def connect(path):
