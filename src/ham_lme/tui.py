@@ -264,7 +264,7 @@ def expiration_lines(path, sid, menu=False):
     return ["TIME EXPIRED", f"Examination #{sid} retained",
             f"Answered: {status['answered']}/{status['total']} scheduled",
             *score_lines(session_statistics(path, sid)), "",
-            "E: extend | U: continue untimed | R: timed retake",
+            "E: extend | U: continue untimed | R: restart timed exam",
             "Q / Esc: " + ("return to menu" if menu else "exit"),
             (f"Resume examination > #{sid}" if menu else f"ham-lme --db {path} resume {sid}")]
 
