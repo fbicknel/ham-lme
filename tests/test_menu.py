@@ -57,7 +57,7 @@ def test_launch_returns_to_menu(monkeypatch):
     calls = []
     monkeypatch.setattr(menu, "run", lambda *a, **k: calls.append((a,k)))
     menu.launch("db")
-    assert calls == [(("db",42), {"instant":True})]
+    assert calls == [(("db",42), {"instant":True, "menu":True})]
 
 
 import pytest

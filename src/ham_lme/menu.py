@@ -375,7 +375,7 @@ def launch(path):
         if result is None:
             return
         sid, options = result
-        run(path, sid, **options)
+        run(path, sid, menu=True, **options)
 
 
 def manage(screen, path):

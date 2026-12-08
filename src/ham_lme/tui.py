@@ -259,20 +259,75 @@ def pause_screen(screen):
 def instant_complete(entry):
     return re.fullmatch(r"[A-D]-?[CREG]", entry, re.I) is not None
 
-def run(path, sid, *, instant=False, active_right=False, show_active_mastery=False, new_examination=False, minutes=None, text_mastery=False):
-    checkpoint = session_checkpoint(path, sid)
-    with DesktopViewer() as backend:
-        backend.check_available()
-        with FigureManager(backend) as figures:
-            result = curses.wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery,load_config().idle_timeout_seconds,minutes,text_mastery)
-    if result == 'discarded':
+def expiration_lines(path, sid, menu=False):
+    status = session_status(path, sid)
+    return ["TIME EXPIRED", f"Examination #{sid} retained",
+            f"Answered: {status['answered']}/{status['total']} scheduled",
+            *score_lines(session_statistics(path, sid)), "",
+            "E: extend | U: continue untimed | R: timed retake",
+            "Q / Esc: " + ("return to menu" if menu else "exit"),
+            (f"Resume examination > #{sid}" if menu else f"ham-lme --db {path} resume {sid}")]
+
+
+def expiration_choice(screen, path, sid, menu):
+    import math
+    screen.keypad(True)
+    entry = ""
+    action = None
+    error = ""
+    while True:
+        screen.erase()
+        h, w = screen.getmaxyx()
+        lines = expiration_lines(path, sid, menu)
+        if action:
+            lines += [f"Minutes: {entry}", error]
+        for y, line in enumerate(lines[:h]):
+            screen.addnstr(y, 0, line, max(0, w-1))
+        screen.refresh()
+        key = screen.getch()
+        if key == 27 or key in (ord("q"), ord("Q")):
+            return None, None
+        if action:
+            if key in (10, 13, curses.KEY_ENTER):
+                try:
+                    minutes = float(entry)
+                    if not math.isfinite(minutes) or minutes <= 0:
+                        raise ValueError
+                    return action, minutes
+                except ValueError:
+                    error = "Enter a finite positive duration."
+            elif key in (curses.KEY_BACKSPACE, 127, 8):
+                entry = entry[:-1]
+            elif 0 <= key < 128 and chr(key) in "0123456789.":
+                entry += chr(key)
+        elif key in (ord("u"), ord("U")):
+            return "continue", None
+        elif key in (ord("e"), ord("E"), ord("r"), ord("R")):
+            action = "extend" if chr(key).lower() == "e" else "retake"
+
+
+def run(path, sid, *, instant=False, active_right=False, show_active_mastery=False, new_examination=False, minutes=None, text_mastery=False, menu=False):
+    from .session import retake_session
+    while True:
+        checkpoint = session_checkpoint(path, sid)
+        with DesktopViewer() as backend:
+            backend.check_available()
+            with FigureManager(backend) as figures:
+                result = curses.wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery,load_config().idle_timeout_seconds,minutes,text_mastery)
+        if result == "discarded":
+            if new_examination:
+                discard_session(path, sid)
+            else:
+                rollback_session(path, sid, checkpoint)
+        if result != "time_expired":
+            return result
+        action, minutes = curses.wrapper(expiration_choice, path, sid, menu)
+        if action is None:
+            return result
+        new_examination = action == "retake"
         if new_examination:
-            discard_session(path, sid)
-        else:
-            rollback_session(path, sid, checkpoint)
-    if result == "time_expired":
-        print("Study time expired; examination retained.")
-    return result
+            sid = retake_session(path, sid)
+
 
 def evaluation_border(screen, x, width, height, attr):
     """Frame the evaluation pane without occupying the status row."""

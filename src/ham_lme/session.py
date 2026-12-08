@@ -50,6 +50,23 @@ def _create_session(db, questions, *, mastery_policy=None, adaptive=False,
         [(sid, i, q.id, json.dumps(asdict(q))) for i,q in enumerate(questions)])
     return sid
 
+def retake_session(path, sid):
+    """Create a fresh attempt from the original immutable population."""
+    with closing(connect(path)) as db, db:
+        row = _require(db, sid)
+        adaptive = db.execute("SELECT * FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
+        options = json.loads(row["presentation_options"]) if row["presentation_options"] else None
+        if adaptive:
+            candidates = db.execute("SELECT * FROM adaptive_candidate WHERE session_id=? ORDER BY ordinal", (sid,)).fetchall()
+            return _create_session(db, [_decode(r["snapshot"]) for r in candidates if r["initial"]],
+                adaptive=True, mastery_policy=mastery_store.session_policy(db, sid),
+                wider=[_decode(r["snapshot"]) for r in candidates if not r["initial"]],
+                shuffle_answers=bool(adaptive["shuffle_answers"]), presentation_options=options)
+        questions = db.execute("SELECT snapshot FROM exam_question WHERE session_id=? ORDER BY position", (sid,)).fetchall()
+        return _create_session(db, [_decode(r["snapshot"]) for r in questions],
+                               presentation_options=options)
+
+
 def presentation_options(path, sid):
     with closing(connect(path)) as db:
         raw = _require(db, sid)["presentation_options"]

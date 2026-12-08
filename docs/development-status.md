@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #160.
-- Last owner-reported local test count: 446 passing.
+- Last owner-accepted PR: #161.
+- Last owner-reported local test count: 453 passing.
 - Release baseline: v1.2.0.
 - Current milestone: IIIa, learner-first experience.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -9,9 +9,9 @@
 
 ## Pending work
 
-Proposed slice: #158, simplify menu coverage indicators. Preserve detailed CLI reports and coverage calculations. Expected local count: 453.
+Proposed slice: #157, timed conclusion, continuation and independent retake.
 
-After acceptance, inspect #157 timed conclusion and continuation behavior; resolve time-budget semantics before implementation.
+After acceptance, implement #159 review lineage grouping.
 
 ## Recovery
 

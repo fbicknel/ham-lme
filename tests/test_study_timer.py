@@ -27,3 +27,25 @@ def test_invalid():
     for minutes in (0,-1,float("nan"),float("inf")):
         with pytest.raises(ValueError):
             StudyTimer(minutes,0)
+
+
+@pytest.mark.parametrize("key,expected", [(ord("u"), ("continue", None)), (27, (None, None)), (ord("q"), (None, None))])
+def test_expiration_choice(monkeypatch, key, expected):
+    from unittest.mock import Mock
+    from ham_lme import tui
+    screen = Mock()
+    screen.getmaxyx.return_value = (24, 80)
+    screen.getch.return_value = key
+    monkeypatch.setattr(tui, "expiration_lines", lambda *args: ["TIME EXPIRED"])
+    assert tui.expiration_choice(screen, None, 1, True) == expected
+
+
+@pytest.mark.parametrize("key,action", [(ord("e"), "extend"), (ord("r"), "retake")])
+def test_expiration_duration(monkeypatch, key, action):
+    from unittest.mock import Mock
+    from ham_lme import tui
+    screen = Mock()
+    screen.getmaxyx.return_value = (24, 80)
+    screen.getch.side_effect = [key, ord("0"), 10, 127, ord("5"), 10]
+    monkeypatch.setattr(tui, "expiration_lines", lambda *args: ["TIME EXPIRED"])
+    assert tui.expiration_choice(screen, None, 1, False) == (action, 5)
