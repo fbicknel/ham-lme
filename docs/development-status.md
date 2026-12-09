@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #184.
-- Last owner-reported local test count: 611 passing.
+- Last owner-accepted PR: #185.
+- Last owner-reported local test count: 629 passing.
 - Release baseline: v1.3.0 (published 2026-12-09).
 - Current milestone: IIIa.1, interface architecture (v1.4.0 target); IIIa complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -25,9 +25,11 @@ PR #182 accepted with 580 local passes; management, coverage and subset/export n
 
 PR #183 merged; owner requested localized palette panels and correction of the basic ANSI blue. PR #184 accepted with 611 local passes, covering the combined appearance and palette work. Owner confirms terminal advertises 256 colors; corrected visual appearance still needs explicit manual confirmation. First-letter navigation and Q cycling deferred; preserve Vim-style keys.
 
-Current proposed slice: #175 selectable cascading layout, with adjacent current/child preview panels or immediate parent/current panels. Render only one active input panel; fall back to centered menus when insufficient room. Save layout in appearance.yaml with centered default for existing users. Preview the actual draft cascading layout. Keep existing palette, spacing, keyboard and data-selector behavior.
+PR #185 accepted with 629 local passes; owner says cascading menus look OK, requests ASCII lineage and full Vim/arrow horizontal movement.
 
-Next: owner review, merge and local acceptance; verify wide/narrow terminal transitions, adjacent panel selection and preview/save/cancel. Complete selective search, then manual acceptance and signed v1.4.0 before IIIb.
+Current proposed slice: h/Left returns one hierarchy level; l/Right opens only a highlighted submenu; j/k and Up/Down unchanged. Horizontal keys work even with centered preference or narrow-terminal fallback. Root Left and leaf Right are no-ops. Join adjacent panels with ASCII lineage; support actual child navigation in the draft preview. Preserve data-selector folds, forms, Q/Esc and existing preference format.
+
+Next: owner review, merge, local acceptance and visual keyboard verification. Complete selective search, then manual IIIa.1 acceptance and signed v1.4.0 release before IIIb.
 
 
 ## Recovery

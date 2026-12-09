@@ -162,3 +162,81 @@ def test_navigation_passes_parent_and_child_context(monkeypatch):
     assert seen[0][2]["coverage-groups"].initial_key == "groups"
     assert seen[1][1].title == "Manage"
     assert seen[1][1].initial_key == "coverage-groups"
+
+
+@pytest.mark.parametrize("layout", ["centered", "cascading"])
+@pytest.mark.parametrize("right", ["l", curses.KEY_RIGHT])
+def test_horizontal_open(layout, right):
+    screen = Screen([right])
+    assert choose(screen, "Main Menu", LEFT, navigation=True,
+                  appearance=Appearance(layout=layout),
+                  child_panels={"new": MenuPanel("New examination", RIGHT)}) == "new"
+
+
+@pytest.mark.parametrize("layout", ["centered", "cascading"])
+@pytest.mark.parametrize("left", ["h", curses.KEY_LEFT])
+def test_horizontal_back(layout, left):
+    screen = Screen([left])
+    assert choose(screen, "New examination", RIGHT, navigation=True,
+                  appearance=Appearance(layout=layout),
+                  parent_panel=MenuPanel("Main Menu", LEFT, "new")) is None
+
+
+@pytest.mark.parametrize("left,right", [("h", "l"), (curses.KEY_LEFT, curses.KEY_RIGHT)])
+def test_horizontal_root_and_leaf_noop(left, right):
+    screen = Screen([left, "j", right, "\n"])
+    assert choose(screen, "Main Menu", LEFT, navigation=True,
+                  appearance=Appearance(layout="cascading"),
+                  child_panels={"new": MenuPanel("New examination", RIGHT)}) == "resume"
+    assert len(screen.frames) == 4
+
+
+def test_horizontal_navigation_after_resize():
+    screen = Screen([curses.KEY_RESIZE, "l"])
+    assert choose(screen, "Main Menu", LEFT, navigation=True,
+                  appearance=Appearance(layout="cascading"),
+                  child_panels={"new": MenuPanel("New examination", RIGHT)}) == "new"
+    assert not any("Configure examination" in text for text in screen.frames[-1])
+
+
+@pytest.mark.parametrize("keys", [
+    ["l", "j", "\n", "h", "l", "\n", "h", "q"],
+    [curses.KEY_RIGHT, curses.KEY_DOWN, "\n", curses.KEY_LEFT, curses.KEY_RIGHT, "\n", curses.KEY_LEFT, "q"],
+])
+def test_horizontal_navigation_preserves_selection(monkeypatch, keys):
+    from ham_lme import selector
+    monkeypatch.setattr(selector, "menu_appearance", lambda: Appearance(layout="cascading"))
+    calls = []
+    monkeypatch.setattr(menu, "subset_exam", lambda *a: calls.append("subset"))
+    monkeypatch.setattr(menu, "new_exam", lambda *a: pytest.fail("selection lost"))
+    nav = MenuNavigation()
+    assert menu.select_action(Screen(keys), "db", nav) is None
+    assert calls == ["subset", "subset"]
+    assert nav.path == ["main"]
+    assert nav.selected == "new"
+
+
+@pytest.mark.parametrize("active", ["left", "right"])
+def test_ascii_lineage_joins_panels(active):
+    frame = adjacent_frame(Selection(LEFT), "Main Menu", Selection(RIGHT),
+                           "New examination", 25, 100, active=active)
+    connector = next(line for line in frame.lines if line.text == "--->")
+    before = next(line for line in frame.lines if line.y == connector.y
+                  and line.x + len(line.text) == connector.x)
+    after = next(line for line in frame.lines if line.y == connector.y
+                 and line.x == connector.x + len(connector.text))
+    assert before.text.endswith("+")
+    assert after.text.startswith("+")
+
+
+def test_preview_horizontal_round_trip(monkeypatch):
+    steps = iter(["new", None, None])
+    seen = []
+    def select(screen, title, items, **kwargs):
+        seen.append((title, kwargs))
+        return next(steps)
+    monkeypatch.setattr(appearance_menu, "choose", select)
+    appearance_menu.preview_appearance(None, Appearance(layout="cascading"))
+    assert seen[1][0] == "New examination"
+    assert seen[1][1]["parent_panel"].initial_key == "new"
+    assert seen[2][1]["initial_key"] == "new"
