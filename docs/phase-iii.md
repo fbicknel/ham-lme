@@ -1,12 +1,13 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #174, 513 tests passing locally (owner report). Published release baseline: v1.2.0; v1.3.0 candidate pending release verification.
+Accepted development baseline: PR #176, 513 tests passing locally (owner report). Published release baseline: v1.3.0 (2026-12-09); IIIa acceptance complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
 | Phase | Milestone | Purpose |
 | --- | --- | --- |
-| IIIa | Learner-first experience | Immediate priority |
+| IIIa | Learner-first experience | Complete, v1.3.0 |
+| IIIa.1 | Interface architecture | Immediate priority, v1.4.0 target |
 | IIIb | Generalized examination architecture | Core architectural expansion |
 | IIIc | Instructional content and topics | Educational depth |
 | IIId | Intelligent guided study | Product differentiation |
@@ -25,7 +26,18 @@ Simplify learner navigation and terminology without losing existing capabilities
 
 - #167 (owner-approved): eliminate focused adaptive starvation through distinct scoped mixers, elective reinforcement after incorrect supplementary answers, and durable decisions. Resume IIIa manual acceptance after the implementation is accepted.
 
-IIIa learner-workflow manual acceptance recorded in PRs #172–174; package/install verification remains. See [release candidate checks](release-1.3.0.md).
+IIIa learner-workflow manual acceptance recorded in PRs #172–174; signed package, clean installation, isolated upgrade and published release accepted in PR #176. See [release checks](release-1.3.0.md).
+
+## IIIa.1 — Interface architecture (v1.4.0 target)
+
+Owner-approved follow-up before IIIb. Keep IIIb scope unchanged; deliver focused incremental PRs.
+
+- #177: early release-draft and required-assets preflight, actionable CI/access diagnostics, regression tests, no automatic publication.
+- #175: separate menu content, navigation, layout and palette; use a shared renderer, with centered framed navigation menus and compact searchable data selectors. Simplify main menu to New, Resume, Review, Repertoire coverage, Manage, Settings and Quit. Move fixed-subset start under New, maintenance under Manage.
+- Restore selection by stable identity and unwind one menu level at a time. First-letter cycling, Q semantics and selective search per #175; reconcile shortcut conflicts during implementation.
+- Settings: independent palette (classic blue/yellow, contemporary, midnight, monochrome/terminal-compatible fallback), centered/cascading layout and compact/relaxed spacing. Preview, explicit save/cancel, responsive small-terminal fallback, local persistence without discarding unrelated configuration or comments. Default palette/layout choices to be confirmed during design if needed.
+- Defer arbitrary themes, general learning-policy/examination-default editors, graphical UI and broad examination-screen redesign. Preserve all existing actions, CLI compatibility and learner evidence.
+- Acceptance: focused renderer/navigation/settings regressions, owner terminal acceptance including small/resized terminals, keyboard behavior, persistence and all existing learner actions; signed v1.4.0 release verification before IIIb.
 
 ## IIIb — Generalized examination architecture
 
@@ -56,7 +68,7 @@ Proposed acceptance: tested upgrade from ham-lme, preserved learner data, releas
 
 ## Later Phase III UI usability recap
 
-Owner-approved deferred work: review where selector search is useful and hide it where unnecessary; assess other opportunities for actionable statistics selectively, without making every statistic an action. Issue #175 adds selection restoration, hierarchical back navigation and first-letter cycling (including Q behavior). Do not implement these in IIIa.
+Selective search and #175 navigation improvements are now in IIIa.1. Other opportunities for actionable statistics remain deferred; do not make every statistic an action.
 
 ## Cross-cutting requirements
 
