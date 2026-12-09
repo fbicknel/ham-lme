@@ -147,7 +147,7 @@ def test_fixed_choice_search_disabled(multiple):
         ("asset-security",) if multiple else "asset-security")
     for frame in screen.frames:
         assert not any("Search:" in text or "/ search" in text for _, text in frame)
-        assert any(y == 1 and "Security and Risk Management" in text for y, text in frame)
+        assert any("Security and Risk Management" in text for _, text in frame)
 
 
 def test_searchable_data_list_keeps_filter():
@@ -167,3 +167,72 @@ def test_search_still_reaches_folded_records():
     items = [Item("g", "Group", folded=True), Item("a", "Hidden child", parent="g")]
     screen = RecordingScreen(["/", "h", "i", "d", "\n", "\n"])
     assert choose(screen, "Records", items) == "a"
+
+
+@pytest.mark.parametrize("size", [(24, 100), (12, 48), (9, 16), (6, 80), (3, 12), (1, 2)])
+@pytest.mark.parametrize("searchable", [True, False])
+def test_framed_selector_bounds(size, searchable):
+    from ham_lme.menu_layout import data_frame
+    state = Selection(ITEMS, multiple=True, selected=["network"])
+    state.move(100)
+    h, w = size
+    frame = data_frame(state, "Records", h, w, searchable=searchable)
+    occupied = set()
+    assert frame.page >= 1
+    for line in frame.lines:
+        assert 0 <= line.y < h and 0 <= line.x < w - 1
+        assert line.x + len(line.text) <= w - 1
+        for col in range(line.x, line.x + len(line.text)):
+            assert (line.y, col) not in occupied
+            occupied.add((line.y, col))
+    assert any(line.role == "selected" for line in frame.lines)
+
+
+def test_record_frame_preserves_inline_details_and_filter_width():
+    from ham_lme.menu_layout import data_frame
+    state = Selection([Item("a", "Alpha", "long detail " * 4),
+                       Item("b", "Beta", "short detail")])
+    original = data_frame(state, "Records", 24, 100)
+    assert any("long detail" in line.text for line in original.lines)
+    assert any("short detail" in line.text for line in original.lines)
+    state.search("Beta")
+    filtered = data_frame(state, "Records", 24, 100)
+    first, second = original.lines[0], filtered.lines[0]
+    assert first.x == second.x and len(first.text) == len(second.text)
+    assert any("Search: Beta" in line.text for line in filtered.lines)
+
+
+def test_fixed_spacing_and_checkbox_rows():
+    from ham_lme.menu_layout import data_frame
+    state = Selection(ITEMS, multiple=True, selected=["network"])
+    relaxed = data_frame(state, "Pools", 24, 80, searchable=False)
+    compact = data_frame(state, "Pools", 24, 80, searchable=False, relaxed=False)
+    def rows(frame):
+        return [line.y for line in frame.lines if "[x]" in line.text or "[ ]" in line.text]
+    assert rows(relaxed)[1] - rows(relaxed)[0] == 2
+    assert rows(compact)[1] - rows(compact)[0] == 1
+    assert any("1 selected" in line.text for line in relaxed.lines)
+
+
+def test_data_selector_uses_configured_palette(monkeypatch):
+    from ham_lme import selector, appearance
+    from ham_lme.appearance import Appearance
+    from contextlib import contextmanager
+    from unittest.mock import Mock
+    observed = []
+    @contextmanager
+    def style(screen, prefs):
+        observed.append(prefs)
+        yield {key: value for key, value in
+               (("normal", 1), ("title", 2), ("selected", 3), ("disabled", 4), ("canvas", 5))}
+    monkeypatch.setattr(selector, "navigation_style", style)
+    monkeypatch.setattr(selector, "menu_appearance", lambda: Appearance("classic", "compact"))
+    screen = Mock()
+    screen.encoding = "utf-8"
+    screen.getmaxyx.return_value = (24, 100)
+    screen.get_wch.return_value = "\n"
+    assert choose(screen, "Records", ITEMS) == "security-risk"
+    assert observed == [Appearance("classic", "compact")]
+    calls = [call.args for call in screen.addnstr.call_args_list]
+    assert any("Security and Risk Management" in call[2] and call[4] == 3 for call in calls)
+    assert any(call[2].startswith("┌") and call[4] == 2 for call in calls)

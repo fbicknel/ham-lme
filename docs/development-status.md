@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #191 (version-only PR #192 merged and released).
-- Last owner-reported local test count: 709 passing.
+- Last owner-accepted development regression baseline: #193.
+- Last owner-reported local test count: 718 passing.
 - Release baseline: v1.4.0 (published 2026-12-09; GitHub confirms all five assets).
 - Current milestone: IIIa.2, corrective interface consistency (v1.4.1 target); IIIa and IIIa.1 released.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -37,9 +37,11 @@ PR #191 accepted with 709 local passes. Continuous Unicode line drawing for fram
 
 PR #192 merged, both CI workflows passed, owner reports local signed build complete, clean v1.4.0 installation and publication. GitHub confirms published v1.4.0 and all five assets. Isolated upgrade and remaining manual checks were not separately reported; publication confirms owner release approval, not individual test evidence.
 
-Owner changed IIIa.2 target to v1.4.1 (corrective presentation work) before IIIb. Owner specifically identified Settings not cascading during v1.4.0 acceptance; deferred to this patch. Current slice: use shared live Settings panel descriptions for main-menu preview, actual Settings, palette/spacing/layout pickers and sample preview ancestry. Preserve draft-only edits and Save/Cancel semantics, keyboard behavior and narrow fallback.
+Owner changed IIIa.2 target to v1.4.1 (corrective presentation work) before IIIb. Owner specifically identified Settings not cascading during v1.4.0 acceptance; deferred to this patch. PR #193 accepted with 718 local passes. Settings uses the real main-menu ancestry and child previews; manual appearance confirmation remains separate.
 
-Next: review, merge, local regression and owner visual confirmation; then standardize remaining fixed-choice menus, data selectors, forms/prompts and reports/notices without changing their functionality. Signed v1.4.1 release acceptance before IIIb (v1.5.0 provisional). The proposed Makefile install refresh was not authorized; leave the existing release commands unchanged.
+Current slice: frame all non-navigation selectors using shared glyphs, palette roles, adaptive geometry and existing selection state. Preserve record-list inline detail, search, group folding, multi-selection, informational returns and global quit. Short fixed choices respect relaxed spacing when room permits; data-heavy lists stay compact; use unframed compact fallback at small dimensions. Keep selectors as single panels rather than adding speculative cascade relationships.
+
+Next: review, merge, local regression and visual confirmation; standardize forms and text prompts, then audit remaining reports/notices and integrated v1.4.1 acceptance before IIIb. Existing Makefile release commands unchanged.
 
 
 ## Recovery
