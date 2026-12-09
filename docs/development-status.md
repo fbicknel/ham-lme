@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #190.
-- Last owner-reported local test count: 695 passing.
+- Last owner-accepted PR: #191.
+- Last owner-reported local test count: 709 passing.
 - Release baseline: v1.3.0 (published 2026-12-09).
 - Current milestone: IIIa.1, interface architecture (v1.4.0 target); IIIa complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -33,9 +33,11 @@ PR #188 accepted with 660 local passes. Selective search complete.
 
 PR #189 and #190 accepted at the combined local count of 695. Owner confirmed global quit works; final visual confirmation of modal overlay remains outstanding. Owner requests continuous line-drawing borders before release.
 
-Current proposed slice: shared Unicode box drawing for navigation panels, cascade junctions and quit/reinforcement dialogs, with encoding-based ASCII fallback. Preserve geometry, palettes, input, and evaluation feedback borders. Initial #191 CI failed ten existing reinforcement-dialog tests because their mock screen supplied a non-string encoding; validate the encoding type before probing glyph support, fall back to the locale for missing/invalid-type values, and add five regressions. Unknown codec names fall back to ASCII.
+PR #191 accepted with 709 local passes. Continuous Unicode line drawing for framed navigation, cascade junctions and quit/reinforcement dialogs is implemented with encoding-based ASCII fallback. The original ten CI failures were corrected before owner acceptance. Owner observes remaining legacy leaf menu styles and agrees to proceed with v1.4.0 now; remaining interface consistency work is scheduled for IIIa.2 (v1.5.0 target) before IIIb. First-letter navigation remains deferred.
 
-Next: owner review, merge, local regression count and visual acceptance of connected borders and modal overlay; integrated IIIa.1 manual acceptance and signed v1.4.0 release before IIIb. Release preparation deferred until this correction is accepted.
+Current slice: v1.4.0 release candidate, version and literal MANIFEST paths plus curated release notes and integrated terminal/packaging acceptance checklist. No additional functionality, no database migration and no automatic tag or publication.
+
+Next: owner reviews and merges version-bump PR after both CI workflows pass, pulls and verifies the 709-test baseline, completes outstanding manual terminal checks and local signed distribution/install/upgrade acceptance per [release-1.4.0.md](release-1.4.0.md). Owner then signs/pushes tag, verifies draft with make publish and publishes explicitly. Record release acceptance and proceed to IIIa.2, then IIIb. Do not infer manual visual acceptance from test count or authorization to prepare the release.
 
 
 ## Recovery

@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #190, 695 tests passing locally (owner report). Published release baseline: v1.3.0 (2026-12-09); IIIa acceptance complete.
+Accepted development baseline: PR #191, 709 tests passing locally (owner report). Published release baseline: v1.3.0 (2026-12-09); IIIa acceptance complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -8,6 +8,7 @@ The milestone sequence below is owner-approved. Detailed acceptance criteria are
 | --- | --- | --- |
 | IIIa | Learner-first experience | Complete, v1.3.0 |
 | IIIa.1 | Interface architecture | Immediate priority, v1.4.0 target |
+| IIIa.2 | Interface consistency | After v1.4.0; v1.5.0 target |
 | IIIb | Generalized examination architecture | Core architectural expansion |
 | IIIc | Instructional content and topics | Educational depth |
 | IIId | Intelligent guided study | Product differentiation |
@@ -38,7 +39,13 @@ Owner-approved follow-up before IIIb. Keep IIIb scope unchanged; deliver focused
 - Settings: independent palette (classic blue/yellow, contemporary, midnight, monochrome/terminal-compatible fallback), centered/cascading layout and compact/relaxed spacing. Preview, explicit save/cancel, responsive small-terminal fallback, local persistence without discarding unrelated configuration or comments. Named color palettes must color the menu panel, not the whole terminal; use a black surrounding canvas with neutral guidance. Default palette/layout choices to be confirmed during design if needed.
 - Owner-approved global menu quit: Ctrl-Q and :q confirm (default No), :q! bypasses confirmation. Keep text editing literal and active examination exit distinct. Scoped interactive terminal policy disables software flow control and VINTR, ignores SIGINT/USR1/USR2, preserves other signals and restores original state on normal/exceptional exit.
 - Defer arbitrary themes, general learning-policy/examination-default editors, graphical UI and broad examination-screen redesign. Preserve all existing actions, CLI compatibility and learner evidence.
-- Acceptance: focused renderer/navigation/settings regressions, owner terminal acceptance including small/resized terminals, keyboard behavior, persistence and all existing learner actions; signed v1.4.0 release verification before IIIb.
+- Acceptance: focused renderer/navigation/settings regressions, owner terminal acceptance including small/resized terminals, keyboard behavior, persistence and all existing learner actions; signed v1.4.0 release verification before IIIa.2.
+
+## IIIa.2 — Interface consistency (v1.5.0 target)
+
+Scheduled after v1.4.0 and before IIIb following owner feedback on remaining legacy leaf menus (#175). Standardize fixed-choice menus, searchable/foldable/multi-select data selectors, forms, prompts, reports and notices on the shared presentation components. Preserve specialized controls and data density where appropriate; apply the selected palette, continuous borders, appropriate spacing, highlighting and responsive geometry consistently. Preserve backtracking, global quit, record identity and learner evidence. Do not turn this into a broad redesign of the active examination screen or implement deferred first-letter cycling.
+
+Acceptance: inventory and migrate remaining legacy menu surfaces, regression coverage for selection/editing/folding/search/resize/cancellation, owner terminal verification and signed v1.5.0 release acceptance. Keep IIIb scope unchanged.
 
 ## IIIb — Generalized examination architecture
 
