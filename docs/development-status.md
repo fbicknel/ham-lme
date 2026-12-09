@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #193.
-- Last owner-reported local test count: 718 passing.
+- Last owner-accepted development regression baseline: #194.
+- Last owner-reported local test count: 733 passing.
 - Release baseline: v1.4.0 (published 2026-12-09; GitHub confirms all five assets).
 - Current milestone: IIIa.2, corrective interface consistency (v1.4.1 target); IIIa and IIIa.1 released.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -39,9 +39,11 @@ PR #192 merged, both CI workflows passed, owner reports local signed build compl
 
 Owner changed IIIa.2 target to v1.4.1 (corrective presentation work) before IIIb. Owner specifically identified Settings not cascading during v1.4.0 acceptance; deferred to this patch. PR #193 accepted with 718 local passes. Settings uses the real main-menu ancestry and child previews; manual appearance confirmation remains separate.
 
-Current slice: frame all non-navigation selectors using shared glyphs, palette roles, adaptive geometry and existing selection state. Preserve record-list inline detail, search, group folding, multi-selection, informational returns and global quit. Short fixed choices respect relaxed spacing when room permits; data-heavy lists stay compact; use unframed compact fallback at small dimensions. Keep selectors as single panels rather than adding speculative cascade relationships.
+PR #194 accepted with 733 local passes; both Tests and Release packages CI passed. Shared framed non-navigation selectors preserve search, folding, record details, multiple selection and keyboard behavior. Manual terminal appearance confirmation remains separate.
 
-Next: review, merge, local regression and visual confirmation; standardize forms and text prompts, then audit remaining reports/notices and integrated v1.4.1 acceptance before IIIb. Existing Makefile release commands unchanged.
+Current slice: apply shared appearance roles and continuous borders to single-panel forms and literal text prompts, retaining editing, validation, save/start/cancel, global quit and compact scrolling. Long focused values show their latest characters without changing stored content; validation remains in the same form. No change to active examination UI, database or learning policy.
+
+Next: review, merge, local regression acceptance and visual confirmation of forms/prompts; audit remaining reports, notices and dialogs; then integrated v1.4.1 acceptance and signed release before IIIb. Existing Makefile release commands unchanged.
 
 
 ## Recovery

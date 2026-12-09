@@ -339,3 +339,91 @@ def data_frame(state, title, height, width, *, searchable=True, searching=False,
     add(height-2, max(0, (usable-len(guidance))//2), guidance, "canvas")
     add(height-1, max(0, (usable-len(extra))//2), extra, "canvas")
     return MenuFrame(page, tuple(lines))
+
+
+def input_frame(title, rows, focus, offset, height, width, *, guidance,
+                error=None, relaxed=True, tail_index=None, short_action=None,
+                glyphs=UNICODE):
+    """Build a single input panel with a stable width and a visible focused row.
+
+    Each row is a (label/prefix, value) pair. Only the active text input
+    clips from the left; never truncate the stored value. An error row is
+    reserved for forms, even before validation fails.
+    """
+    if height <= 0 or width <= 1:
+        return MenuFrame(1, ()), offset
+    usable = width - 1
+    lines = []
+
+    def add(y, x, text, role="normal"):
+        if 0 <= y < height and 0 <= x < usable:
+            lines.append(MenuLine(y, x, text[:usable-x], role))
+
+    def label(n, limit):
+        prefix, value = rows[n]
+        if short_action is not None and n == len(rows)-1 and len(prefix+value) > limit:
+            return short_action
+        if n == tail_index and len(prefix+value) > limit:
+            prefix = prefix[:max(0, limit-1)]
+            value = value[-max(1, limit-len(prefix)):]
+        return prefix + value
+
+    def window(page):
+        start = max(0, min(offset, len(rows)-page, focus))
+        return max(start, focus-page+1)
+
+    # Keep focus visible before allocating rows to a title or guidance.
+    if usable < 16 or height < 7 + int(error is not None):
+        start = int(height >= 3)
+        reserve = min(len(guidance) + int(error is not None),
+                      max(0, height-start-1))
+        page = max(1, height-start-reserve)
+        offset = window(page)
+        if start:
+            add(0, 0, title, "title")
+        for n in range(offset, min(len(rows), offset+page)):
+            add(start+n-offset, 0, label(n, usable),
+                "selected" if n == focus else "normal")
+        foot = ([error] if error is not None else []) + list(guidance)
+        for n, line in enumerate(foot[:reserve]):
+            add(height-reserve+n, 0, line, "canvas")
+        return MenuFrame(page, tuple(lines)), offset
+
+    available = height - len(guidance) - 2 - int(error is not None)
+    step = 2 if relaxed and 2*len(rows)-1 <= available else 1
+    page = max(1, (available+step-1)//step)
+    offset = window(page)
+    count = min(page, len(rows)-offset)
+    panel_height = 3 + (count-1)*step + int(error is not None)
+    # Do not reposition the panel as the learner edits text or changes focus.
+    panel_width = min(usable, 72)
+    inside = panel_width-2
+    left = (usable-panel_width)//2
+    top = (height-len(guidance)-panel_height)//2
+
+    def border(y, a, b, caption=""):
+        caption = (" " + caption + " ")[:inside-2] if caption else ""
+        before = (inside-len(caption))//2
+        add(y, left, a + glyphs.horizontal*before + caption +
+            glyphs.horizontal*(inside-before-len(caption)) + b, "title")
+
+    def body(y, text="", role="normal"):
+        add(y, left, glyphs.vertical)
+        add(y, left+1, text[:inside].ljust(inside), role)
+        add(y, left+panel_width-1, glyphs.vertical)
+
+    border(top, glyphs.tl, glyphs.tr, title)
+    for i, n in enumerate(range(offset, offset+count)):
+        y = top+1+i*step
+        body(y, label(n, inside), "selected" if n == focus else "normal")
+        if step == 2 and i+1 < count:
+            body(y+1)
+    bottom = top+panel_height-1
+    if error is not None:
+        body(bottom-1, error, "title" if error else "normal")
+    border(bottom, glyphs.bl, glyphs.br)
+    for n, line in enumerate(guidance):
+        if n == 0 and len(rows) > page:
+            line = f"{focus+1}/{len(rows)} | " + line
+        add(height-len(guidance)+n, max(0, (usable-len(line))//2), line, "canvas")
+    return MenuFrame(page, tuple(lines)), offset
