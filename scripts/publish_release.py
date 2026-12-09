@@ -40,9 +40,9 @@ def draft_unavailable(tag, reason):
         if runs:
             workflow = runs[0]["url"]
     raise SystemExit(
-        f"Release preparation stopped: {tag}: {reason}.\\n"
-        f"{status}\\n"
-        f"Check Release packages: {workflow}\\n"
+        f"Release preparation stopped: {tag}: {reason}.\n"
+        f"{status}\n"
+        f"Check Release packages: {workflow}\n"
         "Once CI succeeds and the stable draft and assets are accessible, retry make publish."
     )
 
