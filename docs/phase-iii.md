@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #178, 524 tests passing locally (owner report). Published release baseline: v1.3.0 (2026-12-09); IIIa acceptance complete.
+Accepted development baseline: PR #179, 540 tests passing locally (owner report). Published release baseline: v1.3.0 (2026-12-09); IIIa acceptance complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 

@@ -10,6 +10,7 @@ from .database import connect
 from .retention_selection import focused_ids
 from .session import review_population
 from .selector import Item, choose
+from .menu_navigation import MenuNavigation
 from .form import Field, edit_form
 from .session import (list_sessions, create_session, review_session,
                       rename_session, archive_session, discard_session, presentation_options)
@@ -246,6 +247,7 @@ def new_group(screen, path):
 
 def manage_groups(screen, path):
     from .groups import list_groups, group_details, rename_group, archive_group, group_progress, verify_group, repair_group
+    initial = None
     while True:
         groups = list_groups(path, include_archived=True)
         if not groups:
@@ -253,9 +255,10 @@ def manage_groups(screen, path):
             return None
         key = choose(screen, "Manage examination groups", [
             Item(str(g["id"]), g["name"], "Archived" if g["archived_at"] else "")
-            for g in groups])
+            for g in groups], initial_key=initial)
         if key is None:
             return None
+        initial = key
         gid = int(key)
         group = group_details(path, gid)
         members = {r["id"]: r for r in list_sessions(path, include_archived=True)}
@@ -321,99 +324,147 @@ def manage_groups(screen, path):
             archive_group(path, gid, action == "archive")
 
 
-def select_action(screen, path):
-    while True:
-        action = choose(screen, "ham-lme | Examination Selector",
-                        [Item("new", "New examination", "Create and start or save"),
-                         Item("subset", "Start fixed subset", "Load a saved question population"),
-                         Item("save-subset", "Save fixed subset", "Export original examination membership"),
-                         Item("library", "Manage subset library", "Start, save, rename or delete managed subsets"),
-                         Item("resume", "Resume examination", "Continue unfinished examination"),
-                         Item("review", "Review examination", "Create from completed examination"),
-                         Item("new-group", "Create coverage group", "Save a complete set of examinations"),
-                         Item("groups", "Manage examination groups", "Resume next, rename or archive"),
-                         Item("coverage", "Repertoire coverage", "Allocated and practiced questions"),
-                         Item("manage", "Manage examinations", "Rename, archive, restore or delete"), Item("quit", "Quit")], navigation=True)
-        if action in (None, "quit"):
+# Stable menu keys are independent of visible labels. Settings is added with
+# the appearance implementation rather than exposing a nonfunctional action.
+NAVIGATION_MENUS = {
+    "main": ("ham-lme | Main Menu", (
+        Item("new", "New examination", "Create or load an examination"),
+        Item("resume", "Resume examination", "Continue unfinished examination"),
+        Item("review", "Review examination", "Create from completed examination"),
+        Item("coverage", "Repertoire coverage", "Allocated and practiced questions"),
+        Item("management", "Manage", "Organize examinations, groups and subsets"),
+        Item("quit", "Quit", "Exit ham-lme"),
+    )),
+    "new": ("New examination", (
+        Item("configure", "Configure examination", "Choose pools, mode and options"),
+        Item("subset", "Start fixed subset", "Load a subset JSON file"),
+        Item("start-managed", "Start managed subset", "Select from the subset library"),
+        Item("back", "Back"),
+    )),
+    "management": ("Manage", (
+        Item("manage", "Examinations", "Rename, archive, restore or delete"),
+        Item("coverage-groups", "Coverage groups", "Create or manage examination groups"),
+        Item("library", "Subset library", "Save and maintain fixed question populations"),
+        Item("back", "Back"),
+    )),
+    "coverage-groups": ("Coverage groups", (
+        Item("new-group", "Create coverage group", "Save a complete set of examinations"),
+        Item("groups", "Manage examination groups", "Resume next, rename or archive"),
+        Item("back", "Back"),
+    )),
+    "library": ("Subset library", (
+        Item("save-subset", "Export fixed subset", "Save original membership to a JSON file"),
+        Item("save-managed", "Save examination as subset", "Add to the managed library"),
+        Item("rename-managed", "Rename subset", "Rename a managed subset"),
+        Item("delete-managed", "Delete subset", "Remove a managed subset"),
+        Item("back", "Back"),
+    )),
+}
+
+
+def managed_subset_action(screen, path, action):
+    if action == "save-managed":
+        return export_subset(screen, path, managed=True)
+    names = members(path)
+    if not names:
+        choose(screen, "No managed subsets", [Item("back", "Back")])
+        return None
+    name = choose(screen, "Select subset", [Item(n, n) for n in names])
+    if name is None:
+        return None
+    if action == "start-managed":
+        return subset_exam(screen, path, str(member_path(path, name)))
+    if action == "rename-managed":
+        new = prompt(screen, "New subset name", name)
+        if new:
+            rename_member(path, name, new)
+    elif action == "delete-managed":
+        confirmation = prompt(screen, f"Delete {name}? Type DELETE")
+        if confirmation == "DELETE":
+            delete_member(path, name)
+    return None
+
+
+def execute_action(screen, path, action):
+    """Dispatch a leaf action; the caller retains the navigation context."""
+    actions = {
+        "configure": new_exam, "subset": subset_exam,
+        "coverage": show_coverage, "manage": manage,
+        "new-group": new_group, "groups": manage_groups,
+        "save-subset": export_subset,
+    }
+    if action in actions:
+        return actions[action](screen, path)
+    if action in ("start-managed", "save-managed", "rename-managed", "delete-managed"):
+        return managed_subset_action(screen, path, action)
+    if action not in ("resume", "review"):
+        raise ValueError(f"Unknown menu action: {action}")
+    items = grouped_picker(path, list_sessions(path, include_archived=True), action)
+    if not items:
+        choose(screen, "No eligible examinations", [Item("back", "Back")])
+        return None
+    from .groups import fold_group
+    sid = choose(screen, action.title() + " examination", items,
+                 on_fold=lambda key, folded: fold_group(path, int(key.split(":")[1]), folded) if key.startswith("group:") else None)
+    if sid and sid.startswith("group:"):
+        sid = next(i.key for i in items if i.parent == sid)
+    if sid and sid.startswith("lineage:"):
+        sid = choose(screen, "Examination history", [i for i in items if i.parent == sid])
+    if sid is None:
+        return None
+    if action == "resume":
+        minutes = prompt(screen, "Study minutes (blank = unlimited)")
+        if minutes is None:
             return None
+        return int(sid), dict(presentation_options(path, int(sid)), **study_options(minutes))
+    config = load_config()
+    at = datetime.now(timezone.utc)
+    with closing(connect(path)) as db:
+        population, _ = review_population(db, int(sid))
+        items = focus_items(db, population, at, config.retention, review=True)
+    mode = choose(screen, "Review population", items)
+    if mode is None:
+        return None
+    name = ""
+    minutes = prompt(screen, "Study minutes (blank = unlimited)")
+    if minutes is None:
+        return None
+    budget = study_options(minutes)
+    new_id = review_session(path, int(sid), weak=mode in ("weak", "both"),
+                            due=mode in ("due", "both"), retention_at=at,
+                            retention_policy=config.retention, name=name.strip() or None)
+    return new_id, {"instant": True, "new_examination": True, **budget}
+
+
+def select_action(screen, path, navigation=None):
+    navigation = navigation if navigation is not None else MenuNavigation()
+    while True:
+        title, items = NAVIGATION_MENUS[navigation.current]
+        action = choose(screen, title, items, navigation=True,
+                        initial_key=navigation.selected)
+        if action in (None, "back"):
+            if not navigation.back():
+                return None
+            continue
+        if action == "quit":
+            return None
+        if action in NAVIGATION_MENUS:
+            navigation.enter(action)
+            continue
+        navigation.remember(action)
         try:
-            if action == "new-group":
-                new_group(screen, path)
-                continue
-            if action == "groups":
-                result = manage_groups(screen, path)
-                if result is not None:
-                    return result
-                continue
-            if action == "coverage":
-                result = show_coverage(screen, path)
-                if result is not None:
-                    return result
-                continue
-            if action == "library":
-                result = subset_library(screen, path)
-                if result is not None:
-                    return result
-                continue
-            if action == "subset":
-                result = subset_exam(screen, path)
-                if result is not None:
-                    return result
-                continue
-            if action == "save-subset":
-                export_subset(screen, path)
-                continue
-            if action == "manage":
-                manage(screen, path)
-                continue
-            if action == "new":
-                result = new_exam(screen, path)
-                if result is not None:
-                    return result
-                continue
-            items = grouped_picker(path, list_sessions(path, include_archived=True), action)
-            if not items:
-                choose(screen, "No eligible examinations", [Item("back", "Back")])
-                continue
-            from .groups import fold_group
-            sid = choose(screen, action.title() + " examination", items,
-                         on_fold=lambda key, folded: fold_group(path, int(key.split(":")[1]), folded) if key.startswith("group:") else None)
-            if sid and sid.startswith("group:"):
-                sid = next(i.key for i in items if i.parent == sid)
-            if sid and sid.startswith("lineage:"):
-                sid = choose(screen, "Examination history", [i for i in items if i.parent == sid])
-            if sid is None:
-                continue
-            if action == "resume":
-                minutes = prompt(screen, "Study minutes (blank = unlimited)")
-                if minutes is None:
-                    continue
-                return int(sid), dict(presentation_options(path, int(sid)), **study_options(minutes))
-            config = load_config()
-            at = datetime.now(timezone.utc)
-            with closing(connect(path)) as db:
-                population, _ = review_population(db, int(sid))
-                items = focus_items(db, population, at, config.retention, review=True)
-            mode = choose(screen, "Review population", items)
-            if mode is None:
-                continue
-            name = ""
-            minutes = prompt(screen, "Study minutes (blank = unlimited)")
-            if minutes is None:
-                continue
-            budget = study_options(minutes)
-            new_id = review_session(path, int(sid), weak=mode in ("weak", "both"),
-                                    due=mode in ("due", "both"), retention_at=at,
-                                    retention_policy=config.retention, name=name.strip() or None)
-            return new_id, {"instant": True, "new_examination": True, **budget}
+            result = execute_action(screen, path, action)
+            if result is not None:
+                return result
         except (ValueError, OSError, sqlite3.Error) as exc:
             choose(screen, "Error: " + str(exc), [Item("back", "Back")])
 
 
 def launch(path):
     """Exit selector curses context before entering examination curses context."""
+    navigation = MenuNavigation()
     while True:
-        result = curses.wrapper(select_action, path)
+        result = curses.wrapper(select_action, path, navigation)
         if result is None:
             return
         sid, options = result
@@ -422,6 +473,7 @@ def launch(path):
 
 def manage(screen, path):
     """Manage retained examinations, including archived records."""
+    initial = None
     while True:
         rows = list_sessions(path, include_archived=True)
         if not rows:
@@ -432,9 +484,10 @@ def manage(screen, path):
                       ("Archived | " if r["archived"] else "") +
                       ("Completed" if r["completed"] else "Unfinished") +
                       f' | {r["created"]}') for r in rows]
-        key = choose(screen, "Manage examinations", items)
+        key = choose(screen, "Manage examinations", items, initial_key=initial)
         if key is None:
             return
+        initial = key
         row = next(r for r in rows if str(r["id"]) == key)
         sid = row["id"]
         label = f'#{sid} {row["name"] or "(unnamed)"}'
@@ -511,31 +564,18 @@ def export_subset(screen, path, managed=False):
 
 
 def subset_library(screen, path):
+    """Legacy direct library entry, sharing the same leaf actions."""
+    initial = None
     while True:
         action = choose(screen, "Subset library", [
-            Item("start", "Start managed subset"), Item("save", "Save examination as subset"),
-            Item("rename", "Rename subset"), Item("delete", "Delete subset")])
+            Item("start-managed", "Start managed subset"),
+            Item("save-managed", "Save examination as subset"),
+            Item("rename-managed", "Rename subset"),
+            Item("delete-managed", "Delete subset")],
+            initial_key=initial)
         if action is None:
             return None
-        if action == "save":
-            export_subset(screen, path, managed=True)
-            continue
-        names = members(path)
-        if not names:
-            choose(screen, "No managed subsets", [Item("back", "Back")])
-            continue
-        name = choose(screen, "Select subset", [Item(n,n) for n in names])
-        if name is None:
-            continue
-        if action == "start":
-            result = subset_exam(screen,path,str(member_path(path,name)))
-            if result is not None:
-                return result
-        elif action == "rename":
-            new = prompt(screen,"New subset name",name)
-            if new:
-                rename_member(path,name,new)
-        elif action == "delete":
-            confirmation = prompt(screen,f"Delete {name}? Type DELETE")
-            if confirmation == "DELETE":
-                delete_member(path,name)
+        initial = action
+        result = managed_subset_action(screen, path, action)
+        if result is not None:
+            return result

@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #178.
-- Last owner-reported local test count: 524 passing.
+- Last owner-accepted PR: #179.
+- Last owner-reported local test count: 540 passing.
 - Release baseline: v1.3.0 (published 2026-12-09).
 - Current milestone: IIIa.1, interface architecture (v1.4.0 target); IIIa complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -15,9 +15,11 @@ Issue #167 accepted at the automated regression level in PR #168 (477 local pass
 
 PR #178 (#177) accepted: 524 local passes; both CI workflows passed. Owner approved atomic multi-file commits when practical, with sequential commits acceptable if needed.
 
-Current proposed slice: #175 shared navigation-menu layout and renderer, opt-in from the existing main menu; centered ASCII frame, relaxed spacing when it fits, compact scrolling or tiny-terminal fallback, reverse-video selection and contextual description. Existing searchable data selectors and action semantics remain unchanged. No palette persistence, cascading panels, menu hierarchy changes or first-letter changes yet.
+PR #179 accepted with 540 local passes; shared centered navigation renderer, adaptive spacing and compact fallback landed in one atomic commit. Owner manual terminal appearance/resize confirmation remains outstanding.
 
-Next: owner review, merge and local test acceptance; manually inspect the framed main menu at normal and small terminal sizes. Then implement simplified hierarchy and stable selection/one-level return navigation using the shared renderer, followed by settings/palettes and letter navigation. Continue IIIa.1 through signed v1.4.0 before IIIb.
+Current proposed slice: #175 simplify main menu to New, Resume, Review, Repertoire coverage, Manage, Quit (Settings added with working appearance controls); route existing fixed subset, group and management actions via a stable-key hierarchy. Retain in-memory path and selection across actions, one-level Back/Esc and examination returns. Add selector initial-key restoration and use it on management lists. No dummy Settings entry or changes to persisted learner data.
+
+Next: owner review, merge and local test acceptance; manually verify hierarchy, returning from actions and examinations, and resize. Further nested workflow cancellation/selection audit, appearance settings and palettes/cascading layout, then first-letter navigation and remaining selective search. Continue IIIa.1 through signed v1.4.0 before IIIb.
 
 
 ## Recovery
