@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted baseline: PR #156, 446 tests passing locally (owner report), v1.2.0.
+Accepted development baseline: PR #174, 513 tests passing locally (owner report). Published release baseline: v1.2.0; v1.3.0 candidate pending release verification.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -24,6 +24,8 @@ Simplify learner navigation and terminology without losing existing capabilities
 - IIIa acceptance refinement: Repertoire Coverage offers scoped weak/due study actions. Keep actionable statistics limited to this screen for now.
 
 - #167 (owner-approved): eliminate focused adaptive starvation through distinct scoped mixers, elective reinforcement after incorrect supplementary answers, and durable decisions. Resume IIIa manual acceptance after the implementation is accepted.
+
+IIIa learner-workflow manual acceptance recorded in PRs #172–174; package/install verification remains. See [release candidate checks](release-1.3.0.md).
 
 ## IIIb — Generalized examination architecture
 
@@ -54,7 +56,7 @@ Proposed acceptance: tested upgrade from ham-lme, preserved learner data, releas
 
 ## Later Phase III UI usability recap
 
-Owner-approved deferred work: review where selector search is useful and hide it where unnecessary; assess other opportunities for actionable statistics selectively, without making every statistic an action. Do not implement these in IIIa.
+Owner-approved deferred work: review where selector search is useful and hide it where unnecessary; assess other opportunities for actionable statistics selectively, without making every statistic an action. Issue #175 adds selection restoration, hierarchical back navigation and first-letter cycling (including Q behavior). Do not implement these in IIIa.
 
 ## Cross-cutting requirements
 
