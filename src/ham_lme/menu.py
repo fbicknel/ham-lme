@@ -537,10 +537,11 @@ def select_action(screen, path, navigation=None):
     navigation = navigation if navigation is not None else MenuNavigation()
     while True:
         title, items = NAVIGATION_MENUS[navigation.current]
-        parent_panel = None
-        if len(navigation.path) > 1:
-            parent_title, parent_items = NAVIGATION_MENUS[navigation.path[-2]]
-            parent_panel = MenuPanel(parent_title, parent_items, navigation.current)
+        ancestors = []
+        for name, selected_child in zip(navigation.path, navigation.path[1:]):
+            parent_title, parent_items = NAVIGATION_MENUS[name]
+            ancestors.append(MenuPanel(parent_title, parent_items, selected_child))
+        parent_panel = ancestors[-1] if ancestors else None
         children = {}
         for item in items:
             if item.key in NAVIGATION_MENUS:
@@ -549,7 +550,7 @@ def select_action(screen, path, navigation=None):
                 children[item.key] = MenuPanel(child_title, child_items, child_key)
         action = choose(screen, title, items, navigation=True,
                         initial_key=navigation.selected, parent_panel=parent_panel,
-                        child_panels=children)
+                        child_panels=children, ancestor_panels=tuple(ancestors))
         if action in (None, "back"):
             if not navigation.back():
                 return None

@@ -4,7 +4,7 @@ import pytest
 
 from ham_lme import appearance_menu, menu
 from ham_lme.appearance import Appearance, load_appearance, save_appearance
-from ham_lme.menu_layout import adjacent_frame
+from ham_lme.menu_layout import adjacent_frame, cascade_frame
 from ham_lme.menu_navigation import MenuNavigation
 from ham_lme.selector import Item, MenuPanel, Selection, choose
 
@@ -240,3 +240,117 @@ def test_preview_horizontal_round_trip(monkeypatch):
     assert seen[1][0] == "New examination"
     assert seen[1][1]["parent_panel"].initial_key == "new"
     assert seen[2][1]["initial_key"] == "new"
+
+
+def panel_position(frame, title):
+    line = next(line for line in frame.lines if line.text.startswith("+") and title in line.text)
+    return line.x, line.y, len(line.text)
+
+
+@pytest.mark.parametrize("width", [90, 120, 180])
+def test_active_panel_stationary_across_sibling_previews(width):
+    root = Selection((
+        Item("short", "Short >"), Item("leaf", "Leaf"),
+        Item("long", "Long >"),
+    ))
+    children = {
+        "short": (Selection([Item("a", "Alpha")]), "Short submenu"),
+        "long": (Selection([Item("b", "A substantially wider submenu choice",
+                                 "An even longer contextual description for sizing")]), "Long submenu"),
+    }
+    positions = []
+    for key in ("short", "leaf", "long", "leaf", "short"):
+        root.restore(key)
+        frame = cascade_frame((), root, "Root", children, 25, width)
+        assert frame is not None
+        positions.append(panel_position(frame, "Root"))
+        assert any("Short submenu" in line.text for line in frame.lines) == (key == "short")
+        assert any("Long submenu" in line.text for line in frame.lines) == (key == "long")
+    assert len(set(positions)) == 1
+
+
+def test_three_panel_lineage_and_reverse_depth():
+    root = Selection(LEFT)
+    middle = Selection((Item("child", "Child >"), Item("leaf", "Leaf")))
+    leaf = Selection(RIGHT)
+    root_children = {"new": (middle, "Middle")}
+    middle_children = {"child": (leaf, "Third")}
+    initial = cascade_frame((), root, "Root", root_children, 25, 150)
+    deeper = cascade_frame(((root, "Root"),), middle, "Middle", middle_children, 25, 150)
+    assert panel_position(deeper, "Root")[0] < panel_position(initial, "Root")[0]
+    assert sum(line.text == "--->" for line in deeper.lines) == 2
+    assert sum(line.role == "selected" for line in deeper.lines) == 1
+    assert any(line.role == "trail" and "New examination" in line.text for line in deeper.lines)
+    assert any("Third" in line.text for line in deeper.lines)
+    middle.restore("leaf")
+    without_preview = cascade_frame(((root, "Root"),), middle, "Middle", middle_children, 25, 150)
+    assert not any("Third" in line.text for line in without_preview.lines)
+    assert panel_position(without_preview, "Root") == panel_position(deeper, "Root")
+    assert panel_position(without_preview, "Middle") == panel_position(deeper, "Middle")
+    middle.restore("child")
+    entered = cascade_frame(((root, "Root"), (middle, "Middle")), leaf, "Third", {}, 25, 150)
+    assert sum(line.role == "trail" for line in entered.lines) == 2
+    assert sum(line.role == "selected" for line in entered.lines) == 1
+    back = cascade_frame((), root, "Root", root_children, 25, 150)
+    assert panel_position(back, "Root") == panel_position(initial, "Root")
+
+
+@pytest.mark.parametrize("width", [76, 110, 180])
+def test_deep_cascade_bounds_and_no_overlap(width):
+    root = Selection(LEFT)
+    middle = Selection((Item("child", "Child >"), Item("leaf", "Leaf")))
+    child = Selection(RIGHT)
+    frame = cascade_frame(((root, "Root"),), middle, "Middle",
+                          {"child": (child, "Third")}, 12, width)
+    assert frame is not None
+    assert any("Middle" in line.text for line in frame.lines)
+    assert any("Third" in line.text for line in frame.lines)
+    cells = set()
+    for line in frame.lines:
+        assert 0 <= line.y < 12
+        assert 0 <= line.x < width - 1
+        assert line.x + len(line.text) <= width - 1
+        for col in range(line.x, line.x + len(line.text)):
+            assert (line.y, col) not in cells
+            cells.add((line.y, col))
+    if width == 76:
+        assert not any("Root" in line.text for line in frame.lines)
+
+
+def test_narrow_cascade_consistent_fallback():
+    state = Selection(LEFT)
+    children = {"new": (Selection(RIGHT), "Child")}
+    assert cascade_frame((), state, "Root", children, 25, 40) is None
+    state.restore("resume")
+    assert cascade_frame((), state, "Root", children, 25, 40) is None
+
+
+def test_actual_menu_passes_full_ancestry(monkeypatch):
+    nav = MenuNavigation()
+    nav.enter("management")
+    nav.enter("coverage-groups")
+    seen = []
+    def select(screen, title, items, **kwargs):
+        seen.append(tuple(panel.title for panel in kwargs["ancestor_panels"]))
+        return None
+    monkeypatch.setattr(menu, "choose", select)
+    assert menu.select_action(None, "db", nav) is None
+    assert seen == [("ham-lme | Main Menu", "Manage"), ("ham-lme | Main Menu",), ()]
+
+
+def test_keyboard_vertical_movement_keeps_panel_geometry():
+    class PositionScreen(Screen):
+        def erase(self):
+            super().erase()
+            self.positions = getattr(self, "positions", [])
+            self.positions.append([])
+        def addnstr(self, y, x, text, length, attr):
+            super().addnstr(y, x, text, length, attr)
+            if text.startswith("+") and "Main Menu" in text:
+                self.positions[-1].append((x, y, len(text)))
+    screen = PositionScreen(["j", "k", "j", "q"])
+    assert choose(screen, "Main Menu", LEFT, navigation=True,
+                  appearance=Appearance(layout="cascading"),
+                  child_panels={"new": MenuPanel("New examination", RIGHT)}) is None
+    assert len(screen.positions) == 4
+    assert all(p == screen.positions[0] and p for p in screen.positions)

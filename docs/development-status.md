@@ -27,9 +27,11 @@ PR #183 merged; owner requested localized palette panels and correction of the b
 
 PR #185 accepted with 629 local passes; owner says cascading menus look OK, requests ASCII lineage and full Vim/arrow horizontal movement.
 
-Current proposed slice: h/Left returns one hierarchy level; l/Right opens only a highlighted submenu; j/k and Up/Down unchanged. Horizontal keys work even with centered preference or narrow-terminal fallback. Root Left and leaf Right are no-ops. Join adjacent panels with ASCII lineage; support actual child navigation in the draft preview. Preserve data-selector folds, forms, Q/Esc and existing preference format.
+PR #186 merged (expected 645 local tests, owner count not yet reported). Owner reports disruptive recentering during vertical navigation in cascading layout and requests stationary active panels, adjacent previews and visible deeper lineage with horizontal shifts on depth changes.
 
-Next: owner review, merge, local acceptance and visual keyboard verification. Complete selective search, then manual IIIa.1 acceptance and signed v1.4.0 release before IIIb.
+Current corrective slice: reserve a child slot sized from all available children independently of the highlighted row; keep the active panel stationary on vertical movement. Render the full ancestor chain when room permits, dropping oldest ancestors on narrow terminals and suppressing previews consistently if an active panel plus reserve cannot fit. Preserve current keyboard behavior and centered layout.
+
+Next: owner review, merge, local test count and visual verification of stable cascading layout; then selective search and IIIa.1 acceptance/release. Last confirmed owner baseline remains #185 / 629 until newer local count is reported.
 
 
 ## Recovery
