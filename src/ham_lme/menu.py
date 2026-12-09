@@ -333,7 +333,7 @@ def select_action(screen, path):
                          Item("new-group", "Create coverage group", "Save a complete set of examinations"),
                          Item("groups", "Manage examination groups", "Resume next, rename or archive"),
                          Item("coverage", "Repertoire coverage", "Allocated and practiced questions"),
-                         Item("manage", "Manage examinations", "Rename, archive, restore or delete"), Item("quit", "Quit")])
+                         Item("manage", "Manage examinations", "Rename, archive, restore or delete"), Item("quit", "Quit")], navigation=True)
         if action in (None, "quit"):
             return None
         try:

@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #176, 513 tests passing locally (owner report). Published release baseline: v1.3.0 (2026-12-09); IIIa acceptance complete.
+Accepted development baseline: PR #178, 524 tests passing locally (owner report). Published release baseline: v1.3.0 (2026-12-09); IIIa acceptance complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -32,7 +32,7 @@ IIIa learner-workflow manual acceptance recorded in PRs #172–174; signed packa
 
 Owner-approved follow-up before IIIb. Keep IIIb scope unchanged; deliver focused incremental PRs.
 
-- #177: early release-draft and required-assets preflight, actionable CI/access diagnostics, regression tests, no automatic publication.
+- #177 (accepted in PR #178): early release-draft and required-assets preflight, actionable CI/access diagnostics, regression tests, no automatic publication.
 - #175: separate menu content, navigation, layout and palette; use a shared renderer, with centered framed navigation menus and compact searchable data selectors. Simplify main menu to New, Resume, Review, Repertoire coverage, Manage, Settings and Quit. Move fixed-subset start under New, maintenance under Manage.
 - Restore selection by stable identity and unwind one menu level at a time. First-letter cycling, Q semantics and selective search per #175; reconcile shortcut conflicts during implementation.
 - Settings: independent palette (classic blue/yellow, contemporary, midnight, monochrome/terminal-compatible fallback), centered/cascading layout and compact/relaxed spacing. Preview, explicit save/cancel, responsive small-terminal fallback, local persistence without discarding unrelated configuration or comments. Default palette/layout choices to be confirmed during design if needed.

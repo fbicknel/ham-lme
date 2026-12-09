@@ -1,6 +1,7 @@
 """Reusable terminal selection controls, independent of examination content."""
 from dataclasses import dataclass
 import curses
+from .menu_layout import navigation_frame
 
 
 @dataclass(frozen=True)
@@ -111,9 +112,16 @@ class Selection:
         return self.current.key if self.current and self.current.enabled else None
 
 
-def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, informational=False):
-    """Return a key or tuple of keys; None means cancelled."""
+def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, informational=False,
+           navigation=False):
+    """Return a key or tuple of keys; None means cancelled.
+
+    Navigation menus are framed and omit search; data selectors retain their
+    existing compact rows, filtering, multiple selection and folding.
+    """
     state = Selection(items, multiple=multiple, selected=selected)
+    if navigation and (multiple or any(i.parent is not None for i in state.items)):
+        raise ValueError("Navigation menus must be flat, single-choice menus")
     searching = False
     z_pending = False
     parents = {i.parent for i in state.items if i.parent is not None}
@@ -127,27 +135,35 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, i
             if 0 <= y < height and width > 1:
                 screen.addnstr(y, 0, value, width - 1, attr)
 
-        line(0, title, curses.A_BOLD)
-        line(1, "Search: " + state.query + ("_" if searching else ""))
-        page = max(1, height - 5)
-        if height >= 6:
-            for n, item in enumerate(state.window(page)):
-                active = state.offset + n == state.index
-                prefix = ("[x] " if item.key in state.selected else "[ ] ") if multiple else ""
-                line(n + 2, prefix + ("    " if item.parent else "  ") + (("> " if item.key in state.folded else "v ") if item.key in parents else "") + item.label +
-                     ("  " + item.detail if item.detail else ""),
-                     curses.A_DIM if not item.enabled else curses.A_REVERSE if active else 0)
-            if not state.visible:
-                line(2, "No matching items")
-        line(height - 3, f"{len(state.visible)}/{len(state.items)} items" +
-             (f" | {len(state.selected)} selected" if multiple else ""))
-        line(height - 2, "Type to filter | Enter: finish search | Esc: undo search" if searching
-             else "Up/Down navigate | Enter or Esc back" if informational
-             else "Up/Down navigate | / search | Enter select | Esc back")
-        if parents and not multiple and not searching:
-            line(height - 1, "Left/Right fold/expand | Space toggle | + expand all | - collapse all")
-        if multiple and not searching:
-            line(height - 1, "Space toggle | a select visible | A clear visible")
+        if navigation:
+            frame = navigation_frame(state, title, height, width)
+            page = frame.page
+            attrs = {"title": curses.A_BOLD, "selected": curses.A_REVERSE,
+                     "disabled": curses.A_DIM, "normal": 0}
+            for entry in frame.lines:
+                screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attrs[entry.role])
+        else:
+            line(0, title, curses.A_BOLD)
+            line(1, "Search: " + state.query + ("_" if searching else ""))
+            page = max(1, height - 5)
+            if height >= 6:
+                for n, item in enumerate(state.window(page)):
+                    active = state.offset + n == state.index
+                    prefix = ("[x] " if item.key in state.selected else "[ ] ") if multiple else ""
+                    line(n + 2, prefix + ("    " if item.parent else "  ") + (("> " if item.key in state.folded else "v ") if item.key in parents else "") + item.label +
+                         ("  " + item.detail if item.detail else ""),
+                         curses.A_DIM if not item.enabled else curses.A_REVERSE if active else 0)
+                if not state.visible:
+                    line(2, "No matching items")
+            line(height - 3, f"{len(state.visible)}/{len(state.items)} items" +
+                 (f" | {len(state.selected)} selected" if multiple else ""))
+            line(height - 2, "Type to filter | Enter: finish search | Esc: undo search" if searching
+                 else "Up/Down navigate | Enter or Esc back" if informational
+                 else "Up/Down navigate | / search | Enter select | Esc back")
+            if parents and not multiple and not searching:
+                line(height - 1, "Left/Right fold/expand | Space toggle | + expand all | - collapse all")
+            if multiple and not searching:
+                line(height - 1, "Space toggle | a select visible | A clear visible")
         screen.refresh()
         key = screen.get_wch()
         if key == curses.KEY_RESIZE:
@@ -190,7 +206,7 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, i
             result = state.result()
             if result is not None:
                 return result
-        elif key == "/":
+        elif key == "/" and not navigation:
             original_query = state.query
             searching = True
         elif key in ("j", curses.KEY_DOWN):
