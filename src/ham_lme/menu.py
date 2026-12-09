@@ -10,7 +10,7 @@ from .database import connect
 from .retention_selection import focused_ids
 from .session import review_population
 from .selector import Item, choose
-from .menu_navigation import MenuNavigation
+from .menu_navigation import MenuNavigation, collect_steps
 from .form import Field, edit_form
 from .session import (list_sessions, create_session, review_session,
                       rename_session, archive_session, discard_session, presentation_options)
@@ -140,54 +140,68 @@ def focus_items(db, questions, at, policy, *, review=False):
     return items
 
 
+def choose_at(screen, title, items, previous=None, **kwargs):
+    """Reopen a selector at its prior stable key, if one exists."""
+    if previous is not None:
+        kwargs["initial_key"] = previous
+    return choose(screen, title, items, **kwargs)
+
+
 def new_exam(screen, path, *, pools=None, coverage=False):
-    if pools is None:
-        pools = choose(screen, "Select question pools", POOLS, multiple=True,
-                   selected=tuple(p.key for p in POOLS))
-    if not pools:
-        return None
-    config = load_config()
-    at = datetime.now(timezone.utc)
-    population = select_questions(path, None, pools, shuffle_questions=False, shuffle_answers=False)
-    with closing(connect(path)) as db:
-        items = focus_items(db, population, at, config.retention)
-    if coverage:
-        items = [i for i in items if i.key in ("weak", "due", "both")]
-    mode = choose(screen, "Study options" if coverage else "Select examination type", items)
-    if mode is None:
-        return None
-    fields = [Field("name", "Name (optional)", ""),
-              Field("count", "Number of questions", "10"),
-              Field("minutes", "Study minutes (blank = unlimited)", "")]
-    fields += [Field("instant", "Instant answers", True),
-               Field("active_right", "Active question on right", False),
-               Field("show_active_mastery", "Show active mastery", config.show_active_mastery)]
+    scope = pools
+    config = at = population = None
+    fields = None
 
-    def validate(values):
-        count = values["count"]
-        if not count.isdecimal() or int(count) < 1:
-            return "Question count must be positive"
-        return validate_study(values)
+    def pick_pools(earlier, previous):
+        return choose(screen, "Select question pools", POOLS, multiple=True,
+                      selected=previous if previous is not None else tuple(p.key for p in POOLS)) or None
 
-    result = edit_form(screen, "New examination", fields, validate)
+    def pick_mode(earlier, previous):
+        nonlocal scope, config, at, population
+        scope = pools if pools is not None else earlier[0]
+        config = load_config()
+        at = datetime.now(timezone.utc)
+        population = select_questions(path, None, scope, shuffle_questions=False, shuffle_answers=False)
+        with closing(connect(path)) as db:
+            items = focus_items(db, population, at, config.retention)
+        if coverage:
+            items = [i for i in items if i.key in ("weak", "due", "both")]
+        return choose_at(screen, "Study options" if coverage else "Select examination type", items, previous)
+
+    def configure(earlier, previous):
+        nonlocal fields
+        if fields is None:
+            fields = [Field("name", "Name (optional)", ""),
+                      Field("count", "Number of questions", "10"),
+                      Field("minutes", "Study minutes (blank = unlimited)", ""),
+                      Field("instant", "Instant answers", True),
+                      Field("active_right", "Active question on right", False),
+                      Field("show_active_mastery", "Show active mastery", config.show_active_mastery)]
+        def validate(values):
+            count = values["count"]
+            if not count.isdecimal() or int(count) < 1:
+                return "Question count must be positive"
+            return validate_study(values)
+        return edit_form(screen, "New examination", fields, validate)
+
+    steps = (pick_mode, configure) if pools is not None else (pick_pools, pick_mode, configure)
+    result = collect_steps(*steps)
     if result is None:
         return None
-    action, values = result
+    mode, (action, values) = result[-2:]
     name, count = (values[k] for k in ("name", "count"))
     options = {k: values[k] for k in ("instant", "active_right", "show_active_mastery")}
     adaptive = mode != "conventional"
-    questions = select_questions(path, int(count), pools,
+    questions = select_questions(path, int(count), scope,
                                  retention_at=at if adaptive else None, retention_policy=config.retention,
                                  coverage_first=mode == "adaptive",
                                  weak=mode in ("weak", "both"), due=mode in ("due", "both"))
     kwargs = {"name": name.strip() or None, "presentation_options": options}
     if adaptive:
-        kwargs.update(adaptive=True, mastery_policy=config.policy,
-                      wider=population)
+        kwargs.update(adaptive=True, mastery_policy=config.policy, wider=population)
     sid = create_session(path, questions, **kwargs)
     return None if action == "save" else (sid, dict(new_examination=True, **options,
         **study_options(values.get("minutes", ""))))
-
 
 def coverage_percent(count, total):
     """Display whole percentages without rounding incomplete coverage to 100."""
@@ -217,24 +231,27 @@ def show_coverage(screen, path):
 
 def new_group(screen, path):
     from .groups import generate_group, group_details
-    pools = choose(screen, "Select group question pools", POOLS, multiple=True,
-                   selected=tuple(p.key for p in POOLS))
-    if not pools:
+
+    def pick_pools(earlier, previous):
+        return choose(screen, "Select group question pools", POOLS, multiple=True,
+                      selected=previous if previous is not None else tuple(p.key for p in POOLS)) or None
+
+    def pick_coverage(earlier, previous):
+        return choose_at(screen, "Group coverage", [
+            Item("full", "Entire repertoire"), Item("unallocated", "Unexamined questions only")], previous)
+
+    def pick_mode(earlier, previous):
+        return choose_at(screen, "Group examination type", [
+            Item("adaptive", "Adaptive"), Item("conventional", "Conventional")], previous)
+
+    result = collect_steps(
+        pick_pools, pick_coverage, pick_mode,
+        lambda earlier, previous: prompt(screen, "Group name", previous or "") or None,
+        lambda earlier, previous: prompt(screen, "Maximum questions per examination", previous or "50"),
+    )
+    if result is None:
         return
-    coverage = choose(screen, "Group coverage", [
-        Item("full", "Entire repertoire"), Item("unallocated", "Unexamined questions only")])
-    if coverage is None:
-        return
-    mode = choose(screen, "Group examination type", [
-        Item("adaptive", "Adaptive"), Item("conventional", "Conventional")])
-    if mode is None:
-        return
-    name = prompt(screen, "Group name")
-    if not name:
-        return
-    maximum = prompt(screen, "Maximum questions per examination", "50")
-    if maximum is None:
-        return
+    pools, coverage, mode, name, maximum = result
     if not maximum.isdecimal() or int(maximum) < 1:
         raise ValueError("Maximum questions must be positive")
     gid = generate_group(path, name, int(maximum), pools, coverage=coverage,
@@ -243,7 +260,6 @@ def new_group(screen, path):
     details = group_details(path, gid)
     choose(screen, f"Saved {len(details['session_ids'])} examinations, {len(details['target_ids'])} questions",
            [Item("back", "Back")])
-
 
 def manage_groups(screen, path):
     from .groups import list_groups, group_details, rename_group, archive_group, group_progress, verify_group, repair_group
@@ -399,40 +415,74 @@ def execute_action(screen, path, action):
         return managed_subset_action(screen, path, action)
     if action not in ("resume", "review"):
         raise ValueError(f"Unknown menu action: {action}")
+    return select_existing_exam(screen, path, action)
+
+
+def select_existing_exam(screen, path, action):
+    """Keep the picker and its folds while backing out of review/resume setup."""
+    from dataclasses import replace
+    from .groups import fold_group
     items = grouped_picker(path, list_sessions(path, include_archived=True), action)
     if not items:
         choose(screen, "No eligible examinations", [Item("back", "Back")])
         return None
-    from .groups import fold_group
-    sid = choose(screen, action.title() + " examination", items,
-                 on_fold=lambda key, folded: fold_group(path, int(key.split(":")[1]), folded) if key.startswith("group:") else None)
-    if sid and sid.startswith("group:"):
-        sid = next(i.key for i in items if i.parent == sid)
-    if sid and sid.startswith("lineage:"):
-        sid = choose(screen, "Examination history", [i for i in items if i.parent == sid])
-    if sid is None:
-        return None
+
+    def folded(key, value):
+        for n, item in enumerate(items):
+            if item.key == key:
+                items[n] = replace(item, folded=value)
+                break
+        if key.startswith("group:"):
+            fold_group(path, int(key.split(":")[1]), value)
+
+    initial = None
+    while True:
+        chosen = choose_at(screen, action.title() + " examination", items, initial, on_fold=folded)
+        if chosen is None:
+            return None
+        initial = chosen
+        sid = chosen
+        if sid.startswith("group:"):
+            sid = next(i.key for i in items if i.parent == sid)
+        if sid.startswith("lineage:"):
+            history = [i for i in items if i.parent == sid]
+            history_initial = None
+            while True:
+                leaf = choose_at(screen, "Examination history", history, history_initial)
+                if leaf is None:
+                    break
+                history_initial = leaf
+                result = prepare_existing_exam(screen, path, action, int(leaf))
+                if result is not None:
+                    return result
+        else:
+            result = prepare_existing_exam(screen, path, action, int(sid))
+            if result is not None:
+                return result
+
+
+def prepare_existing_exam(screen, path, action, sid):
     if action == "resume":
         minutes = prompt(screen, "Study minutes (blank = unlimited)")
         if minutes is None:
             return None
-        return int(sid), dict(presentation_options(path, int(sid)), **study_options(minutes))
+        return sid, dict(presentation_options(path, sid), **study_options(minutes))
     config = load_config()
     at = datetime.now(timezone.utc)
     with closing(connect(path)) as db:
-        population, _ = review_population(db, int(sid))
+        population, _ = review_population(db, sid)
         items = focus_items(db, population, at, config.retention, review=True)
-    mode = choose(screen, "Review population", items)
-    if mode is None:
+    result = collect_steps(
+        lambda earlier, previous: choose_at(screen, "Review population", items, previous),
+        lambda earlier, previous: prompt(screen, "Study minutes (blank = unlimited)"),
+    )
+    if result is None:
         return None
-    name = ""
-    minutes = prompt(screen, "Study minutes (blank = unlimited)")
-    if minutes is None:
-        return None
+    mode, minutes = result
     budget = study_options(minutes)
-    new_id = review_session(path, int(sid), weak=mode in ("weak", "both"),
+    new_id = review_session(path, sid, weak=mode in ("weak", "both"),
                             due=mode in ("due", "both"), retention_at=at,
-                            retention_policy=config.retention, name=name.strip() or None)
+                            retention_policy=config.retention, name=None)
     return new_id, {"instant": True, "new_examination": True, **budget}
 
 
@@ -511,26 +561,43 @@ def manage(screen, path):
 
 
 def subset_exam(screen, path, source=None):
-    if source is None:
-        source = prompt(screen, "Subset JSON file")
-    if not source:
+    filename = source
+    questions = config = fields = None
+    field_source = None
+
+    def pick_file(earlier, previous):
+        return (prompt(screen, "Subset JSON file", previous) if previous else
+                prompt(screen, "Subset JSON file")) or None
+
+    def pick_mode(earlier, previous):
+        nonlocal filename, questions
+        filename = source if source is not None else earlier[0]
+        if not filename:
+            return None
+        questions = load_subset(path, Path(filename).expanduser())
+        return choose_at(screen, f"Fixed subset: {len(questions)} questions",
+                         [Item("adaptive", "Adaptive examination"),
+                          Item("conventional", "Conventional examination")], previous)
+
+    def configure(earlier, previous):
+        nonlocal config, fields, field_source
+        config = load_config()
+        if fields is None or field_source != filename:
+            fields = [Field("name", "Name (optional)", Path(filename).stem),
+                      Field("minutes", "Study minutes (blank = unlimited)", ""),
+                      Field("instant", "Instant answers", True),
+                      Field("active_right", "Active question on right", False),
+                      Field("show_active_mastery", "Show active mastery", config.show_active_mastery)]
+            field_source = filename
+        return edit_form(screen, "Fixed subset examination", fields, validate_study)
+
+    if source == "":
         return None
-    questions = load_subset(path, Path(source).expanduser())
-    mode = choose(screen, f"Fixed subset: {len(questions)} questions",
-                  [Item("adaptive", "Adaptive examination"),
-                   Item("conventional", "Conventional examination")])
-    if mode is None:
-        return None
-    config = load_config()
-    fields = [Field("name", "Name (optional)", Path(source).stem),
-              Field("minutes", "Study minutes (blank = unlimited)", ""),
-              Field("instant", "Instant answers", True),
-              Field("active_right", "Active question on right", False),
-              Field("show_active_mastery", "Show active mastery", config.show_active_mastery)]
-    result = edit_form(screen, "Fixed subset examination", fields, validate_study)
+    steps = (pick_mode, configure) if source is not None else (pick_file, pick_mode, configure)
+    result = collect_steps(*steps)
     if result is None:
         return None
-    action, values = result
+    mode, (action, values) = result[-2:]
     options = {k: values[k] for k in ("instant", "active_right", "show_active_mastery")}
     kwargs = dict(name=values["name"].strip() or None, presentation_options=options)
     if mode == "adaptive":
@@ -538,7 +605,6 @@ def subset_exam(screen, path, source=None):
     sid = create_session(path, questions, **kwargs)
     return None if action == "save" else (sid, dict(new_examination=True, **options,
         **study_options(values.get("minutes", ""))))
-
 
 def export_subset(screen, path, managed=False):
     rows = list_sessions(path, include_archived=True)

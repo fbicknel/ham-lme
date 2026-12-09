@@ -36,7 +36,8 @@ def test_subset_form_uses_active_mastery_default(monkeypatch):
     from ham_lme.config import Config
     monkeypatch.setattr(menu, "load_config", lambda: Config(show_active_mastery=True))
     monkeypatch.setattr(menu, "load_subset", lambda *a: [object()])
-    monkeypatch.setattr(menu, "choose", lambda *a: "conventional")
+    choices = iter(["conventional", None])
+    monkeypatch.setattr(menu, "choose", lambda *a, **k: next(choices))
     def form(screen, title, fields, validate):
         assert next(f.value for f in fields if f.key == "show_active_mastery") is True
         return None
