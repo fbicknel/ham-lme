@@ -13,14 +13,14 @@ from .selector import Item, MenuPanel, choose
 from .appearance_menu import edit_appearance, settings_panel
 from .appearance import menu_appearance
 from .menu_navigation import MenuNavigation, collect_steps
-from .form import Field, edit_form
+from .form import Field, edit_form, edit_text
 from .session import (list_sessions, create_session, review_session,
                       rename_session, archive_session, discard_session, presentation_options)
 from .engine import select_questions
 from .config import load_config
 from .tui import run
 from .study_timer import StudyTimer
-from .menu_commands import QuitApplication, read_menu_key
+from .menu_commands import QuitApplication
 from .terminal_policy import interactive_wrapper
 
 _SAVED = object()
@@ -91,27 +91,7 @@ def grouped_picker(path, rows, operation):
 
 
 def prompt(screen, title, default=""):
-    value = default
-    def redraw():
-        h, w = screen.getmaxyx()
-        screen.erase()
-        if h >= 3 and w > 1:
-            screen.addnstr(0, 0, title, w-1)
-            screen.addnstr(1, 0, value[-max(1,w-2):] + "_", w-1)
-            screen.addnstr(2, 0, "Enter accept | Esc cancel | Ctrl-Q quit", w-1)
-
-    while True:
-        redraw()
-        screen.refresh()
-        key = read_menu_key(screen, allow_command=False, redraw=redraw)
-        if key == "\x1b":
-            return None
-        if key in ("\n", "\r", curses.KEY_ENTER):
-            return value
-        if key in ("\b", "\x7f", curses.KEY_BACKSPACE):
-            value = value[:-1]
-        elif isinstance(key, str) and key.isprintable():
-            value += key
+    return edit_text(screen, title, default)
 
 
 def study_options(value):
