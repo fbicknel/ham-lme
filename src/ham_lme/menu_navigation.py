@@ -34,3 +34,24 @@ class MenuNavigation:
             return False
         self.path.pop()
         return True
+
+
+def collect_steps(*steps):
+    """Collect a staged workflow; None backs up exactly one step.
+
+    Each step receives the earlier answers and its own previous answer.
+    Keep prior answers while moving backwards, but never commit anything
+    until all steps have completed. Empty strings can be valid answers.
+    """
+    values = [None] * len(steps)
+    index = 0
+    while index < len(steps):
+        answer = steps[index](tuple(values[:index]), values[index])
+        if answer is None:
+            if index == 0:
+                return None
+            index -= 1
+        else:
+            values[index] = answer
+            index += 1
+    return tuple(values)
