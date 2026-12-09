@@ -111,9 +111,11 @@ def color_terminal(monkeypatch, colors=8, pairs=16):
 def test_palette_pairs(monkeypatch, palette, colors):
     calls = color_terminal(monkeypatch, colors)
     attrs, background = appearance.palette_attributes(Appearance(palette))
-    assert len(calls) == 3
+    assert len(calls) == 4
+    assert calls[3] == (4, curses.COLOR_WHITE, curses.COLOR_BLACK)
     assert all(0 <= c < colors for _, fg, bg in calls for c in (fg, bg))
-    assert background == attrs["normal"] == 1 << 8
+    assert attrs["normal"] == 1 << 8
+    assert background == attrs["canvas"] == 4 << 8
     assert attrs["selected"] != attrs["normal"]
     if palette == "classic":
         assert calls[0] == (1, curses.COLOR_YELLOW, curses.COLOR_BLUE)
@@ -128,7 +130,7 @@ def test_terminal_attributes_without_color_initialization(monkeypatch, palette):
     assert attrs["selected"] == curses.A_REVERSE
 
 
-@pytest.mark.parametrize("colors,pairs", [(0, 16), (8, 2)])
+@pytest.mark.parametrize("colors,pairs", [(0, 16), (8, 2), (8, 4)])
 def test_insufficient_color_capacity(monkeypatch, colors, pairs):
     calls = color_terminal(monkeypatch, colors, pairs)
     attrs, background = appearance.palette_attributes(Appearance("classic"))
@@ -189,7 +191,7 @@ def test_navigation_preview_uses_palette_and_spacing(monkeypatch, spacing, delta
     second = next(line for line in screen.lines if "Beta" in line[1])
     assert second[0] - first[0] == delta
     assert first[2] == (3 << 8) | curses.A_BOLD
-    assert screen.backgrounds == [(" ", 1 << 8), (32,)]
+    assert screen.backgrounds == [(" ", 4 << 8), (32,)]
 
 
 def test_background_restored_on_error(monkeypatch):
@@ -199,3 +201,42 @@ def test_background_restored_on_error(monkeypatch):
         choose(screen, "Menu", [Item("a", "Alpha")], navigation=True,
                appearance=Appearance("classic"))
     assert screen.backgrounds[-1] == (32,)
+
+
+@pytest.mark.parametrize("palette", ["classic", "contemporary", "midnight"])
+def test_panel_color_is_localized(monkeypatch, palette):
+    calls = color_terminal(monkeypatch)
+    class Canvas(Screen):
+        def __init__(self):
+            super().__init__(["\n"])
+            self.size = (25, 100)
+            self.bg = 32
+            self.cells = []
+        def getmaxyx(self):
+            return self.size
+        def bkgdset(self, *args):
+            super().bkgdset(*args)
+            self.bg = args[-1]
+        def erase(self):
+            h, w = self.size
+            self.cells = [[self.bg for _ in range(w)] for _ in range(h)]
+        def addnstr(self, y, x, text, length, attr):
+            for col in range(x, x + min(len(text), length)):
+                self.cells[y][col] = attr
+
+    screen = Canvas()
+    items = [Item("a", "Alpha"), Item("b", "Beta", "Context")]
+    assert choose(screen, "Menu", items, navigation=True,
+                  appearance=Appearance(palette)) == "a"
+    canvas_pair = 4 << 8
+    panel_pair = 1 << 8
+    pair = lambda attr: attr & 0xff00
+    h, w = screen.size
+    assert all(pair(screen.cells[y][0]) == canvas_pair for y in range(h))
+    assert all(pair(screen.cells[y][w-1]) == canvas_pair for y in range(h))
+    assert all(pair(cell) == canvas_pair for cell in screen.cells[0])
+    assert all(pair(cell) == canvas_pair for cell in screen.cells[-1])
+    assert any(pair(cell) == panel_pair for row in screen.cells for cell in row)
+    assert any(pair(cell) == 3 << 8 for row in screen.cells for cell in row)
+    assert calls[-1] == (4, curses.COLOR_WHITE, curses.COLOR_BLACK)
+    assert screen.bg == 32

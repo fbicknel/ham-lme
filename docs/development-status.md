@@ -23,9 +23,11 @@ PR #181 accepted with 567 local passes; staged learner workflows retain prior ch
 
 PR #182 accepted with 580 local passes; management, coverage and subset/export nested navigation audit implemented.
 
-Current proposed slice: functional Settings with five palettes (terminal default, classic blue/yellow, contemporary, midnight, monochrome), compact/relaxed spacing, draft preview and explicit Save/Cancel. Use separate application-managed appearance.yaml beside config.yaml to preserve the manually maintained learner configuration and comments byte-for-byte; atomically replace only appearance preferences. Default remains terminal colors and relaxed spacing. Navigation menus only; no changes to examination or data-selector rendering. Manual terminal acceptance remains outstanding.
+PR #183 merged; owner visually tested palette selection and requested that named palette colors be limited to the menu panel, with a black surrounding canvas. Local test count has not yet been reported for #183; retain #182 / 580 as the last confirmed test baseline.
 
-Next: owner review, merge and local acceptance; check appearance preview, saving, cancelling, restart persistence and terminal color/size fallback. Add cascading layout as a separate setting, then first-letter navigation and selective search. Continue IIIa.1 through signed v1.4.0 before IIIb.
+Current corrective slice: separate canvas and panel color roles; use black canvas and neutral footer for named palettes while preserving terminal-default/monochrome behavior and fallback. Retain appearance preferences and explicit Save/Cancel. Add regression coverage for colored panel boundaries and insufficient color-pair capacity. Owner also explicitly deferred first-letter navigation and Q cycling (preserve Vim-style keys).
+
+Next: owner review, merge, local test count and visual confirmation of localized palettes. Then implement cascading layout and selective search, followed by manual acceptance and signed v1.4.0 before IIIb.
 
 
 ## Recovery

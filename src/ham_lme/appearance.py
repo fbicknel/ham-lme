@@ -84,14 +84,15 @@ def menu_appearance():
 
 
 def palette_attributes(preferences):
-    """Return (role attributes, background attribute or None).
+    """Return (role attributes, canvas background attribute or None).
 
     Use standard colors on basic terminals and extended indices only when
     supported. Never change terminal color definitions. Failure to initialize
     pairs falls back to normal terminal attributes.
     """
     fallback = {"normal": curses.A_NORMAL, "title": curses.A_BOLD,
-                "selected": curses.A_REVERSE, "disabled": curses.A_DIM}
+                "selected": curses.A_REVERSE, "disabled": curses.A_DIM,
+                "canvas": curses.A_NORMAL}
     if preferences.palette in ("terminal", "monochrome"):
         return fallback, None
 
@@ -99,7 +100,7 @@ def palette_attributes(preferences):
         if not curses.has_colors():
             return fallback, None
         curses.start_color()
-        if curses.COLORS < 8 or curses.COLOR_PAIRS < 4:
+        if curses.COLORS < 8 or curses.COLOR_PAIRS < 5:
             return fallback, None
         blue, yellow = curses.COLOR_BLUE, curses.COLOR_YELLOW
         black, white = curses.COLOR_BLACK, curses.COLOR_WHITE
@@ -115,22 +116,23 @@ def palette_attributes(preferences):
                 "contemporary": ((253, 234), (80, 234), (234, 80)),
                 "midnight": ((253, 17), (222, 17), (17, 222)),
             }[preferences.palette]
-        for number, (foreground, background) in enumerate(pairs, 1):
+        for number, (foreground, background) in enumerate((*pairs, (white, black)), 1):
             curses.init_pair(number, foreground, background)
-        normal, title, selected = (curses.color_pair(n) for n in (1, 2, 3))
+        normal, title, selected, canvas = (curses.color_pair(n) for n in (1, 2, 3, 4))
         return {
             "normal": normal,
             "title": title | curses.A_BOLD,
             "selected": selected | curses.A_BOLD,
             "disabled": normal | curses.A_DIM,
-        }, normal
+            "canvas": canvas,
+        }, canvas
     except curses.error:
         return fallback, None
 
 
 @contextmanager
 def navigation_style(screen, preferences):
-    """Apply the navigation background only for the lifetime of a menu."""
+    """Apply a neutral black canvas while drawing explicitly colored menu panels."""
     attributes, background = palette_attributes(preferences)
     original = None
     if background is not None:

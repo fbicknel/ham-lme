@@ -39,7 +39,7 @@ def navigation_frame(state, title, height, width, *, relaxed=True):
         page = max(1, height - 2)
         window = state.window(page)
         if height >= 3:
-            add(0, 0, title, "title")
+            add(0, 0, title, "canvas")
             start = 1
         else:
             start = 0
@@ -50,7 +50,7 @@ def navigation_frame(state, title, height, width, *, relaxed=True):
         if not window:
             add(start, 0, "No items")
         if height >= 3:
-            add(height - 1, 0, footer)
+            add(height - 1, 0, footer, "canvas")
         return MenuFrame(page, tuple(lines))
 
     # The frame needs four non-choice rows: top, separator, help and bottom.
@@ -98,5 +98,5 @@ def navigation_frame(state, title, height, width, *, relaxed=True):
     border(separator + 2)
     if len(state.visible) > page:
         footer = f"{state.index + 1}/{len(state.visible)} | " + footer
-    add(height - 1, max(0, (usable - len(footer)) // 2), footer)
+    add(height - 1, max(0, (usable - len(footer)) // 2), footer, "canvas")
     return MenuFrame(page, tuple(lines))
