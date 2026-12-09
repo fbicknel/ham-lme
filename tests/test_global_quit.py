@@ -15,6 +15,7 @@ from ham_lme.selector import Item, choose
 
 
 class Screen:
+    encoding = 'utf-8'
     def __init__(self, keys, size=(24, 80)):
         self.keys = iter(keys)
         self.size = size
@@ -238,7 +239,7 @@ def test_quit_overlay_retains_cascading_backdrop(keys):
     h, w = screen.size
     width = min(52, w - 1)
     x, y = (w - 1 - width) // 2, (h - 7) // 2
-    assert "".join(ch for ch, _ in modal[y][x:x+width]) == "+" + "-" * (width-2) + "+"
+    assert "".join(ch for ch, _ in modal[y][x:x+width]) == "┌" + "─" * (width-2) + "┐"
     assert all(modal[r][c] == original[r][c]
                for r in range(h) for c in range(w)
                if not (y <= r < y+7 and x <= c < x+width))
@@ -253,7 +254,7 @@ def test_dialog_palette_and_selection():
     assert any(" No " == "".join(ch for ch, _ in row[i:i+4])
                and all(attr == 30 for _, attr in row[i:i+4])
                for row in screen.cells for i in range(len(row)-3))
-    assert screen.cells[(24-7)//2][(99-52)//2] == ("+", 20)
+    assert screen.cells[(24-7)//2][(99-52)//2] == ("┌", 20)
     draw_quit_dialog(screen, True, attrs)
     assert any(" Yes " == "".join(ch for ch, _ in row[i:i+5])
                and all(attr == 30 for _, attr in row[i:i+5])

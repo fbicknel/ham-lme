@@ -1,6 +1,7 @@
 """Geometry for framed navigation menus, independent of curses and domain data."""
 
 from dataclasses import dataclass, replace
+from .box_drawing import UNICODE
 
 
 @dataclass(frozen=True)
@@ -26,7 +27,7 @@ def preferred_width(state, title, *, include_detail=True):
     ))
 
 
-def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=False, fill_width=False):
+def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=False, fill_width=False, glyphs=UNICODE):
     """Build a centered frame; compact or scroll when space is constrained.
 
     Reserve the final terminal column to avoid curses' lower-right-cell error.
@@ -75,16 +76,18 @@ def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=
     top = (height - 1 - frame_height) // 2
     inside = frame_width - 2
 
-    def border(y, label=""):
+    def border(y, label="", left_corner=None, right_corner=None):
+        left_corner = glyphs.tl if left_corner is None else left_corner
+        right_corner = glyphs.tr if right_corner is None else right_corner
         label = (" " + label + " ")[:max(0, inside - 2)] if label else ""
         before = (inside - len(label)) // 2
-        add(y, left, "+" + "-" * before + label +
-            "-" * (inside - before - len(label)) + "+", "title")
+        add(y, left, left_corner + glyphs.horizontal * before + label +
+            glyphs.horizontal * (inside - before - len(label)) + right_corner, "title")
 
     def body(y, text="", role="normal"):
-        add(y, left, "|")
+        add(y, left, glyphs.vertical)
         add(y, left + 1, text[:inside].ljust(inside), role)
-        add(y, left + frame_width - 1, "|")
+        add(y, left + frame_width - 1, glyphs.vertical)
 
     border(top, title)
     for n in range(rows):
@@ -99,16 +102,16 @@ def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=
         if step == 2 and n + 1 < rows:
             body(y + 1)
     separator = top + 2 + (rows - 1) * step
-    border(separator)
+    border(separator, left_corner=glyphs.right_branch, right_corner=glyphs.left_branch)
     body(separator + 1, " " + (state.current.detail if state.current else ""))
-    border(separator + 2)
+    border(separator + 2, left_corner=glyphs.bl, right_corner=glyphs.br)
     if len(state.visible) > page:
         footer = f"{state.index + 1}/{len(state.visible)} | " + footer
     add(height - 1, max(0, (usable - len(footer)) // 2), footer, "canvas")
     return MenuFrame(page, tuple(lines))
 
 
-def cascade_frame(ancestors, state, title, children, height, width, *, relaxed=True):
+def cascade_frame(ancestors, state, title, children, height, width, *, relaxed=True, glyphs=UNICODE):
     """Lay out the active ancestry and a stable, reserved child slot.
 
     Ancestors and children contain (selection, title) pairs. The width
@@ -165,7 +168,7 @@ def cascade_frame(ancestors, state, title, children, height, width, *, relaxed=T
     frames = []
     for index, (selection, label) in enumerate(panels):
         frame = navigation_frame(selection, label, height, widths[index] + 1,
-                                 relaxed=relaxed, fill_width=True)
+                                 relaxed=relaxed, fill_width=True, glyphs=glyphs)
         entries = [line for line in frame.lines if line.role != "canvas"]
         if not entries:
             return None
@@ -189,16 +192,23 @@ def cascade_frame(ancestors, state, title, children, height, width, *, relaxed=T
                 role = "trail" if index < active_index else "normal"
             y = line.y + panel["shift"]
             text = line.text
-            if text == "|":
-                if (index + 1 < len(frames) and y == panel["anchor"]
-                        and line.x + len(text) == panel["width"]):
-                    text = "+"
-                elif index and y == frames[index - 1]["anchor"] and line.x == 0:
-                    text = "+"
+            if (text == glyphs.vertical and index + 1 < len(frames)
+                    and y == panel["anchor"]
+                    and line.x + len(text) == panel["width"]):
+                text = glyphs.right_branch
+            if index and y == frames[index - 1]["anchor"] and line.x == 0:
+                if text == glyphs.vertical:
+                    text = glyphs.left_branch
+                elif text.startswith(glyphs.tl):
+                    text = glyphs.top_branch + text[1:]
+                elif text.startswith(glyphs.bl):
+                    text = glyphs.bottom_branch + text[1:]
+                elif text.startswith(glyphs.right_branch):
+                    text = glyphs.cross + text[1:]
             lines.append(replace(line, x=line.x + panel["x"], y=y, role=role, text=text))
         if index + 1 < len(frames):
             lines.append(MenuLine(panel["anchor"], panel["x"] + panel["width"],
-                                  "--->", "canvas"))
+                                  glyphs.horizontal * gap, "canvas"))
     page = frames[active_index]["page"]
     guidance = "Up/Down move (j/k) | Right/l open | Left/h back | Enter | Esc/Q | ^Q quit"
     if len(state.visible) > page:
@@ -209,12 +219,12 @@ def cascade_frame(ancestors, state, title, children, height, width, *, relaxed=T
 
 
 def adjacent_frame(left, left_title, right, right_title, height, width, *,
-                   active="left", relaxed=True):
+                   active="left", relaxed=True, glyphs=UNICODE):
     """Two-panel convenience wrapper for the shared cascade renderer."""
     if active == "left":
         if left.current is None:
             return None
         return cascade_frame((), left, left_title, {left.current.key: (right, right_title)},
-                             height, width, relaxed=relaxed)
+                             height, width, relaxed=relaxed, glyphs=glyphs)
     return cascade_frame(((left, left_title),), right, right_title, {},
-                         height, width, relaxed=relaxed)
+                         height, width, relaxed=relaxed, glyphs=glyphs)
