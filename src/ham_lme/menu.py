@@ -19,6 +19,8 @@ from .engine import select_questions
 from .config import load_config
 from .tui import run
 from .study_timer import StudyTimer
+from .menu_commands import QuitApplication, read_menu_key
+from .terminal_policy import interactive_wrapper
 
 _SAVED = object()
 
@@ -95,9 +97,9 @@ def prompt(screen, title, default=""):
         if h >= 3 and w > 1:
             screen.addnstr(0, 0, title, w-1)
             screen.addnstr(1, 0, value[-max(1,w-2):] + "_", w-1)
-            screen.addnstr(2, 0, "Enter accept | Esc cancel", w-1)
+            screen.addnstr(2, 0, "Enter accept | Esc cancel | Ctrl-Q quit", w-1)
         screen.refresh()
-        key = screen.get_wch()
+        key = read_menu_key(screen, allow_command=False)
         if key == "\x1b":
             return None
         if key in ("\n", "\r", curses.KEY_ENTER):
@@ -573,7 +575,10 @@ def launch(path):
     """Exit selector curses context before entering examination curses context."""
     navigation = MenuNavigation()
     while True:
-        result = curses.wrapper(select_action, path, navigation)
+        try:
+            result = interactive_wrapper(select_action, path, navigation)
+        except QuitApplication:
+            return
         if result is None:
             return
         sid, options = result

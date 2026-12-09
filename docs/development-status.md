@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #187.
-- Last owner-reported local test count: 655 passing.
+- Last owner-accepted PR: #188.
+- Last owner-reported local test count: 660 passing.
 - Release baseline: v1.3.0 (published 2026-12-09).
 - Current milestone: IIIa.1, interface architecture (v1.4.0 target); IIIa complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -29,9 +29,11 @@ PR #185 accepted with 629 local passes; owner says cascading menus look OK, requ
 
 PR #186 and #187 accepted in combined local regression count of 655. Owner visually confirmed improved cascading stability. Horizontal Vim/arrow navigation and stable ancestor panels are implemented; first-letter cycling remains deferred.
 
-Current proposed slice: selective search. Keep explicit / filtering for record lists and potentially large reports, including folded records; omit search from fixed choices, pool selection, coverage summaries, collective result summaries and notices. Reclaim the search row without changing multiple-selection, folding or action semantics. Preserve navigation layout and keys.
+PR #188 accepted with 660 local passes. Selective search complete.
 
-Next: owner review, merge and local acceptance; manual IIIa.1 acceptance of keyboard, appearance, responsive geometry, search and learner workflows, then signed v1.4.0 release before IIIb.
+Current proposed slice (owner-approved #175): global menu quit via Ctrl-Q or :q with default-No confirmation, :q! without confirmation; ordinary Back unchanged. Unwind menu workflows without invoking examination discard; preserve literal colons during text editing, where Ctrl-Q remains available. Scope terminal policy to interactive curses sessions: disable IXON/IXOFF/IXANY and VINTR; ignore SIGINT, SIGUSR1 and SIGUSR2; leave HUP, QUIT, TERM, TSTP and other controls unchanged. Restore original termios and signal dispositions on normal or exceptional return. Fatal termination cannot guarantee cleanup.
+
+Next: owner review, merge, local regression acceptance and integrated manual IIIa.1 verification including global quit and terminal restoration; signed v1.4.0 release before IIIb.
 
 
 ## Recovery

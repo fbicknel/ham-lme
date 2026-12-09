@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import curses
 from .appearance import menu_appearance, navigation_style
 from .menu_layout import cascade_frame, navigation_frame
+from .menu_commands import read_menu_key
 
 
 @dataclass(frozen=True)
@@ -208,12 +209,17 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
                  else "Up/Down navigate | Enter or Esc back" if informational
                  else "Up/Down navigate | / search | Enter select | Esc back" if searchable
                  else "Up/Down navigate | Enter select | Esc back")
+            # Ctrl-Q works even during search editing.
+            if not parents and not multiple:
+                line(height - 1, "Ctrl-Q quit | :q or :q! (outside search editing)")
             if parents and not multiple and not searching:
                 line(height - 1, "Left/Right fold/expand | Space toggle | + expand all | - collapse all")
             if multiple and not searching:
                 line(height - 1, "Space toggle | a select visible | A clear visible")
         screen.refresh()
-        key = screen.get_wch()
+        key = read_menu_key(screen, allow_command=not searching)
+        if key is None:
+            continue
         if key == curses.KEY_RESIZE:
             continue
         if searching:
