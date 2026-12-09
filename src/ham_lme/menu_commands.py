@@ -31,7 +31,10 @@ def draw_quit_dialog(screen, yes, attributes=None):
     x = (w - 1 - width) // 2
     if h < 5 or width < 12:
         # A minimal terminal cannot fit a framed dialog.
-        put(h // 2, x, "Quit? Y/[N]"[:width].center(width), "title")
+        text = "Quit? [Y]/N" if yes else "Quit? Y/[N]"
+        if width < len(text):
+            text = "Y" if yes else "N"
+        put(h // 2, x, text.center(width), "selected")
         return
     height = min(7, h)
     y = (h - height) // 2
