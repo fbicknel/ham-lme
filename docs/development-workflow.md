@@ -6,6 +6,10 @@
 4. On acceptance, proceed directly to the next planned slice without redundant approval requests.
 5. A report of red tests triggers investigation and corrective work before advancing.
 
+## Commit publication and CI
+
+Prefer atomic commits: assemble related implementation, tests, documentation and checkpoint updates in one tree, create the commit, then advance the development branch once against the expected head. Use sequential commits only when tooling or a meaningful incremental boundary warrants them. Investigate failures at the current PR head; superseded intermediate failures do not invalidate a later green head. Never hide genuine failures or treat green CI as owner acceptance.
+
 ## Persistent checkpoint
 
 Each development PR should update development-status.md with the last owner-confirmed acceptance, the proposed changes and the exact next action. Do not record a proposed PR as accepted. Carry newly reported acceptance into the next PR. Keep the roadmap and issue references synchronized. Distinguish proposed design decisions from owner-approved requirements.
