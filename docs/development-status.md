@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #180.
-- Last owner-reported local test count: 559 passing.
+- Last owner-accepted PR: #181.
+- Last owner-reported local test count: 567 passing.
 - Release baseline: v1.3.0 (published 2026-12-09).
 - Current milestone: IIIa.1, interface architecture (v1.4.0 target); IIIa complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -19,9 +19,11 @@ PR #179 accepted with 540 local passes; shared centered navigation renderer, ada
 
 PR #180 accepted with 559 local passes; simplified main menu, stable-key navigation stack and selection restoration landed. Settings will appear with working controls. Manual terminal acceptance remains outstanding.
 
-Current proposed slice: #175 staged learner workflows. Back/Esc from new examination configuration, fixed subset setup, group creation and review/resume setup returns to the preceding step; preserve prior selections, pool membership choices and form drafts where applicable. No writes until final confirmation, preserve save/start behavior and existing group/family selection semantics. Management action submenus, repertoire coverage and managed-subset/export selector cancellation still need a focused follow-up; do not claim all nested navigation is complete.
+PR #181 accepted with 567 local passes; staged learner workflows retain prior choices on one-level backtracking.
 
-Next: owner review, merge and local acceptance; verify staged backtracking. Complete remaining management/coverage/subset cancellation audit, then appearance settings, cascading layout and first-letter navigation. Continue IIIa.1 through signed v1.4.0 before IIIb.
+Current proposed slice: #175 finish the nested management, repertoire coverage and subset/export navigation audit. Keep selected action/record on prompt cancellation and return from reports; distinguish completed save from cancellation without changing public start/save return values. Successful destructive operations return to the parent list; errors stay in management action menus. No new data or configuration formats. Manual terminal acceptance remains outstanding.
+
+Next: owner review, merge and local acceptance. Implement functional appearance settings (palette/spacing/preview, persistent local preferences), then cascading layout and letter navigation/selective search. Continue IIIa.1 through signed v1.4.0 before IIIb.
 
 
 ## Recovery

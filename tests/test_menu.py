@@ -81,7 +81,8 @@ import pytest
 def test_manage(monkeypatch, action, answer, archived, expected):
     row = dict(id=7, name="Old", archived=archived, completed=False, created="2026-11-29")
     monkeypatch.setattr(menu, "list_sessions", lambda *a, **k: [row])
-    choices = iter(["7", action, None])
+    choices = iter(["7", action, None] if action == "delete" and answer == "DELETE 7"
+                   else ["7", action, None, None])
     monkeypatch.setattr(menu, "choose", lambda *a, **k: next(choices))
     monkeypatch.setattr(menu, "prompt", lambda *a, **k: answer)
     calls = []
@@ -197,4 +198,4 @@ def test_coverage_study_scope(monkeypatch, selection, expected):
     calls = []
     monkeypatch.setattr(menu, "new_exam", lambda *a, **kw: calls.append(kw) or (7, {}))
     assert menu.show_coverage(None, "db") == ((7, {}) if expected else None)
-    assert calls == ([dict(pools=expected, coverage=True)] if expected else [])
+    assert calls == ([dict(pools=expected, coverage=True, saved_result=menu._SAVED)] if expected else [])
