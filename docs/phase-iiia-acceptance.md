@@ -1,6 +1,6 @@
 # Phase IIIa acceptance — v1.3.0
 
-Automated baseline: 512 passing locally, PR #172 accepted. Owner confirmed mastery progress colors. Owner manually verified mixer deferral (successful retry), promotion, immediate Y/N shortcuts and correct-guessed mixer behavior. Owner accepted all timed examination checks and repertoire coverage (Technician practiced 38% to 43%, exam coverage remained 100%). Remaining checks are pending. Use a disposable database or a copy of existing learner data; do not delete production records.
+Automated baseline: 512 passing locally, PR #173 accepted. Owner confirmed mastery progress colors and the configured active mastery default. The integrated review-family regression covers the original population, unfinished review selection, nested folding and retained attempts; terminal rendering still requires manual acceptance. Owner manually verified mixer deferral (successful retry), promotion, immediate Y/N shortcuts and correct-guessed mixer behavior. Owner accepted all timed examination checks and repertoire coverage (Technician practiced 38% to 43%, exam coverage remained 100%). Remaining checks are pending. Use a disposable database or a copy of existing learner data; do not delete production records.
 
 | Check | Procedure | Expected result |
 | --- | --- | --- |
