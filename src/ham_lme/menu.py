@@ -333,7 +333,7 @@ def execute_group_action(screen, path, gid, group, rows, unfinished, action):
         choose(screen, group["name"], [
             Item(str(r["id"]), r["name"] or "(unnamed)",
                  "Archived" if r["archived"] else "Completed" if r["completed"] else "Unfinished")
-            for r in rows] or [Item("back", "Back")], searchable=False)
+            for r in rows] or [Item("back", "Back")], searchable=bool(rows))
     elif action == "repair":
         result = collect_steps(
             lambda earlier, previous: prompt(screen, "Maximum questions per repair examination", previous or "50"),
