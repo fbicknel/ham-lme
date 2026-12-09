@@ -31,9 +31,11 @@ PR #186 and #187 accepted in combined local regression count of 655. Owner visua
 
 PR #188 accepted with 660 local passes. Selective search complete.
 
-Current proposed slice (owner-approved #175): global menu quit via Ctrl-Q or :q with default-No confirmation, :q! without confirmation; ordinary Back unchanged. Unwind menu workflows without invoking examination discard; preserve literal colons during text editing, where Ctrl-Q remains available. Scope terminal policy to interactive curses sessions: disable IXON/IXOFF/IXANY and VINTR; ignore SIGINT, SIGUSR1 and SIGUSR2; leave HUP, QUIT, TERM, TSTP and other controls unchanged. Restore original termios and signal dispositions on normal or exceptional return. Fatal termination cannot guarantee cleanup.
+PR #189 merged (expected 683 local passes; local count not yet reported). Owner manually confirmed Ctrl-Q works and otherwise reports good behavior, but the confirmation clears the menu and appears left-aligned. Global quit and scoped terminal policy remain unchanged.
 
-Next: owner review, merge, local regression acceptance and integrated manual IIIa.1 verification including global quit and terminal restoration; signed v1.4.0 release before IIIb.
+Current corrective slice: centered framed quit confirmation over the current menu, including cascading panels and current draft palette. Redraw the backdrop in the buffer before painting the dialog and on resize; no intermediate refresh. Cancel preserves the current selection, search or unsaved form/prompt text. Compact fallback on tiny terminals.
+
+Next: owner review, merge, local regression count and visual confirmation of the dialog; integrated IIIa.1 manual acceptance and signed v1.4.0 before IIIb. Last confirmed local baseline remains #188 / 660 until newer count reported.
 
 
 ## Recovery

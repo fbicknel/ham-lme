@@ -91,15 +91,18 @@ def grouped_picker(path, rows, operation):
 
 def prompt(screen, title, default=""):
     value = default
-    while True:
+    def redraw():
         h, w = screen.getmaxyx()
         screen.erase()
         if h >= 3 and w > 1:
             screen.addnstr(0, 0, title, w-1)
             screen.addnstr(1, 0, value[-max(1,w-2):] + "_", w-1)
             screen.addnstr(2, 0, "Enter accept | Esc cancel | Ctrl-Q quit", w-1)
+
+    while True:
+        redraw()
         screen.refresh()
-        key = read_menu_key(screen, allow_command=False)
+        key = read_menu_key(screen, allow_command=False, redraw=redraw)
         if key == "\x1b":
             return None
         if key in ("\n", "\r", curses.KEY_ENTER):
