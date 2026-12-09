@@ -228,3 +228,114 @@ def adjacent_frame(left, left_title, right, right_title, height, width, *,
                              height, width, relaxed=relaxed, glyphs=glyphs)
     return cascade_frame(((left, left_title),), right, right_title, {},
                          height, width, relaxed=relaxed, glyphs=glyphs)
+
+def data_frame(state, title, height, width, *, searchable=True, searching=False,
+               informational=False, relaxed=True, glyphs=UNICODE):
+    """Frame selection data without changing search, folding or checkbox semantics.
+
+    Keep record lists compact and size against the full population so filtering
+    does not move the panel. Short fixed choices may use relaxed spacing.
+    """
+    if height <= 0 or width <= 1:
+        return MenuFrame(1, ())
+    usable = width - 1
+    lines = []
+    parents = {item.parent for item in state.items if item.parent is not None}
+
+    def add(y, x, text, role="normal"):
+        if 0 <= y < height and 0 <= x < usable:
+            lines.append(MenuLine(y, x, text[:usable-x], role))
+
+    def label(item):
+        check = ("[x] " if item.key in state.selected else "[ ] ") if state.multiple else ""
+        indent = "    " if item.parent else "  "
+        fold = ("> " if item.key in state.folded else "v ") if item.key in parents else ""
+        return check + indent + fold + item.label + ("  " + item.detail if item.detail else "")
+
+    def role(item, n):
+        return ("disabled" if not item.enabled else
+                "selected" if state.offset + n == state.index else "normal")
+
+    search = "Search: " + state.query + ("_" if searching else "")
+    count = f"{len(state.visible)}/{len(state.items)} items"
+    if state.multiple:
+        count += f" | {len(state.selected)} selected"
+    empty = "No matching items" if searchable else "No items"
+    guidance = ("Type to filter | Enter: finish search | Esc: undo search" if searching
+                else "Up/Down move (j/k) | Enter or Esc back" if informational
+                else "Up/Down move (j/k) | / search | Enter select | Esc back" if searchable
+                else "Up/Down move (j/k) | Enter select | Esc back")
+    extra = ("Space toggle | a select visible | A clear visible" if state.multiple and not searching
+             else "Left/Right fold/expand | Space toggle | + expand all | - collapse all"
+             if parents and not searching else "Ctrl-Q quit | :q / :q! outside text editing")
+    if height < 8 + int(searchable) or usable < 16:
+        # Preserve a usable compact view rather than spending scarce rows on borders.
+        start = 1 + int(searchable and height >= 5) if height >= 3 else 0
+        reserve = 3 if height >= start + 4 else 1 if height >= start + 2 else 0
+        page = max(1, height - start - reserve)
+        if start:
+            add(0, 0, title, "title")
+        if start == 2:
+            add(1, 0, search)
+        window = state.window(page)
+        for n, item in enumerate(window):
+            add(start + n, 0, label(item), role(item, n))
+        if not window:
+            add(start, 0, empty)
+        if reserve == 3:
+            add(height - 3, 0, count)
+            add(height - 2, 0, guidance, "canvas")
+            add(height - 1, 0, extra, "canvas")
+        elif reserve == 1:
+            add(height - 1, 0, guidance, "canvas")
+        return MenuFrame(page, tuple(lines))
+
+    available = height - 6 - int(searchable)
+    step = 2 if (relaxed and not searchable and
+                 2 * max(1, len(state.items)) - 1 <= available) else 1
+    page = max(1, (available + step - 1) // step)
+    window = state.window(page)
+    rows = max(1, len(window))
+    frame_height = 4 + int(searchable) + 1 + (rows - 1) * step
+    # Use complete row labels/details when room permits, even for wide record lists.
+    frame_width = min(usable, max(40, len(title) + 6,
+                      max((len(label(item)) + 2 for item in state.items), default=0),
+                      len(count) + 2))
+    left = (usable - frame_width) // 2
+    top = (height - 2 - frame_height) // 2
+    inside = frame_width - 2
+
+    def border(y, a, b, caption=""):
+        caption = (" " + caption + " ")[:inside-2] if caption else ""
+        before = (inside - len(caption)) // 2
+        add(y, left, a + glyphs.horizontal * before + caption +
+            glyphs.horizontal * (inside - before - len(caption)) + b, "title")
+
+    def body(y, text="", style="normal"):
+        add(y, left, glyphs.vertical)
+        add(y, left+1, text[:inside].ljust(inside), style)
+        add(y, left+frame_width-1, glyphs.vertical)
+
+    border(top, glyphs.tl, glyphs.tr, title)
+    start = top + 1
+    if searchable:
+        # Keep the newest part of a long typed filter visible.
+        body(start, "Search: " + (state.query + ("_" if searching else ""))[-max(1, inside-8):])
+        start += 1
+    for n in range(rows):
+        y = start + n * step
+        if n < len(window):
+            body(y, label(window[n]), role(window[n], n))
+        else:
+            body(y, empty)
+        if step == 2 and n+1 < rows:
+            body(y+1)
+    separator = start + (rows-1)*step + 1
+    border(separator, glyphs.right_branch, glyphs.left_branch)
+    body(separator+1, count)
+    border(separator+2, glyphs.bl, glyphs.br)
+    if len(state.visible) > page:
+        guidance = f"{state.index+1}/{len(state.visible)} | " + guidance
+    add(height-2, max(0, (usable-len(guidance))//2), guidance, "canvas")
+    add(height-1, max(0, (usable-len(extra))//2), extra, "canvas")
+    return MenuFrame(page, tuple(lines))

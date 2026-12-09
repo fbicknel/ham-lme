@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import curses
 from .appearance import menu_appearance, navigation_style
-from .menu_layout import cascade_frame, navigation_frame
+from .menu_layout import cascade_frame, navigation_frame, data_frame
 from .box_drawing import box_glyphs
 from .menu_commands import read_menu_key
 
@@ -137,21 +137,19 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, i
            parent_panel=None, child_panels=None, ancestor_panels=(), searchable=True):
     """Return a key or tuple of keys; None means cancelled.
 
-    Navigation menus use saved or explicit preview appearance. Data selectors
-    retain compact rows and folding. Fixed-choice selectors can opt out of search.
+    All selectors use saved or explicit preview appearance. Data selectors
+    retain search, inline details, checkboxes and folding. Fixed choices may opt out of search.
     """
     options = dict(multiple=multiple, selected=selected, on_fold=on_fold,
                    informational=informational, navigation=navigation,
                    initial_key=initial_key, searchable=searchable and not navigation)
-    if navigation:
-        preferences = appearance if appearance is not None else menu_appearance()
-        with navigation_style(screen, preferences) as attributes:
-            return _choose(screen, title, items, **options, attributes=attributes,
-                           relaxed=preferences.spacing == "relaxed",
-                           parent_panel=parent_panel, child_panels=child_panels,
-                           ancestor_panels=ancestor_panels,
-                           cascading=preferences.layout == "cascading")
-    return _choose(screen, title, items, **options)
+    preferences = appearance if appearance is not None else menu_appearance()
+    with navigation_style(screen, preferences) as attributes:
+        return _choose(screen, title, items, **options, attributes=attributes,
+                       relaxed=preferences.spacing == "relaxed",
+                       parent_panel=parent_panel, child_panels=child_panels,
+                       ancestor_panels=ancestor_panels,
+                       cascading=preferences.layout == "cascading")
 
 
 def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
@@ -171,10 +169,6 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
         height, width = screen.getmaxyx()
         screen.erase()
 
-        def line(y, value, attr=0):
-            if 0 <= y < height and width > 1:
-                screen.addnstr(y, 0, value, width - 1, attr)
-
         if navigation:
             frame = None
             if cascading and (ancestors or child_panels):
@@ -187,37 +181,13 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
             if frame is None:
                 frame = navigation_frame(state, title, height, width, relaxed=relaxed,
                                          hierarchical=bool(ancestors or child_panels), glyphs=glyphs)
-            page = frame.page
-            for entry in frame.lines:
-                screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attributes[entry.role])
         else:
-            line(0, title, curses.A_BOLD)
-            start = 2 if searchable else 1
-            if searchable:
-                line(1, "Search: " + state.query + ("_" if searching else ""))
-            page = max(1, height - start - 3)
-            if height >= start + 4:
-                for n, item in enumerate(state.window(page)):
-                    active = state.offset + n == state.index
-                    prefix = ("[x] " if item.key in state.selected else "[ ] ") if multiple else ""
-                    line(n + start, prefix + ("    " if item.parent else "  ") + (("> " if item.key in state.folded else "v ") if item.key in parents else "") + item.label +
-                         ("  " + item.detail if item.detail else ""),
-                         curses.A_DIM if not item.enabled else curses.A_REVERSE if active else 0)
-                if not state.visible:
-                    line(start, "No matching items" if searchable else "No items")
-            line(height - 3, f"{len(state.visible)}/{len(state.items)} items" +
-                 (f" | {len(state.selected)} selected" if multiple else ""))
-            line(height - 2, "Type to filter | Enter: finish search | Esc: undo search" if searching
-                 else "Up/Down navigate | Enter or Esc back" if informational
-                 else "Up/Down navigate | / search | Enter select | Esc back" if searchable
-                 else "Up/Down navigate | Enter select | Esc back")
-            # Ctrl-Q works even during search editing.
-            if not parents and not multiple:
-                line(height - 1, "Ctrl-Q quit | :q or :q! (outside search editing)")
-            if parents and not multiple and not searching:
-                line(height - 1, "Left/Right fold/expand | Space toggle | + expand all | - collapse all")
-            if multiple and not searching:
-                line(height - 1, "Space toggle | a select visible | A clear visible")
+            frame = data_frame(state, title, height, width, searchable=searchable,
+                               searching=searching, informational=informational,
+                               relaxed=relaxed, glyphs=glyphs)
+        for entry in frame.lines:
+            screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attributes[entry.role])
+        page = frame.page
         return page
 
     while True:
