@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import curses
 from .appearance import menu_appearance, navigation_style
-from .menu_layout import adjacent_frame, navigation_frame
+from .menu_layout import cascade_frame, navigation_frame
 
 
 @dataclass(frozen=True)
@@ -132,7 +132,7 @@ class Selection:
 
 def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, informational=False,
            navigation=False, initial_key=None, appearance=None,
-           parent_panel=None, child_panels=None):
+           parent_panel=None, child_panels=None, ancestor_panels=()):
     """Return a key or tuple of keys; None means cancelled.
 
     Navigation menus use saved or explicit preview appearance. Data selectors
@@ -147,13 +147,14 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, i
             return _choose(screen, title, items, **options, attributes=attributes,
                            relaxed=preferences.spacing == "relaxed",
                            parent_panel=parent_panel, child_panels=child_panels,
+                           ancestor_panels=ancestor_panels,
                            cascading=preferences.layout == "cascading")
     return _choose(screen, title, items, **options)
 
 
 def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
             navigation, initial_key, attributes=None, relaxed=True,
-            parent_panel=None, child_panels=None, cascading=False):
+            parent_panel=None, child_panels=None, ancestor_panels=(), cascading=False):
     state = Selection(items, multiple=multiple, selected=selected, initial_key=initial_key)
     if navigation and (multiple or any(i.parent is not None for i in state.items)):
         raise ValueError("Navigation menus must be flat, single-choice menus")
@@ -161,6 +162,7 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
     z_pending = False
     parents = {i.parent for i in state.items if i.parent is not None}
     original_query = ""
+    ancestors = ancestor_panels or ((parent_panel,) if parent_panel is not None else ())
     screen.keypad(True)
     while True:
         height, width = screen.getmaxyx()
@@ -172,16 +174,16 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
 
         if navigation:
             frame = None
-            child = (child_panels or {}).get(state.current.key) if state.current else None
-            if cascading and child is not None:
-                frame = adjacent_frame(state, title, child.selection(), child.title,
-                                       height, width, relaxed=relaxed, active="left")
-            elif cascading and parent_panel is not None:
-                frame = adjacent_frame(parent_panel.selection(), parent_panel.title, state, title,
-                                       height, width, relaxed=relaxed, active="right")
+            if cascading and (ancestors or child_panels):
+                frame = cascade_frame(
+                    tuple((panel.selection(), panel.title) for panel in ancestors),
+                    state, title,
+                    {key: (panel.selection(), panel.title)
+                     for key, panel in (child_panels or {}).items()},
+                    height, width, relaxed=relaxed)
             if frame is None:
                 frame = navigation_frame(state, title, height, width, relaxed=relaxed,
-                                         hierarchical=parent_panel is not None or bool(child_panels))
+                                         hierarchical=bool(ancestors or child_panels))
             page = frame.page
             for entry in frame.lines:
                 screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attributes[entry.role])
@@ -225,7 +227,7 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
         if key in ("\x1b", "q", "Q"):
             return None
         if navigation and key in ("h", curses.KEY_LEFT):
-            if parent_panel is not None:
+            if ancestors:
                 return None
             continue
         if navigation and key in ("l", curses.KEY_RIGHT):

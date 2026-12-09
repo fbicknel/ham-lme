@@ -26,7 +26,7 @@ def preferred_width(state, title, *, include_detail=True):
     ))
 
 
-def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=False):
+def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=False, fill_width=False):
     """Build a centered frame; compact or scroll when space is constrained.
 
     Reserve the final terminal column to avoid curses' lower-right-cell error.
@@ -70,7 +70,7 @@ def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=
     window = state.window(page)
     rows = max(1, len(window))
     frame_height = 5 + (rows - 1) * step
-    frame_width = min(usable, preferred_width(state, title))
+    frame_width = usable if fill_width else min(usable, preferred_width(state, title))
     left = (usable - frame_width) // 2
     top = (height - 1 - frame_height) // 2
     inside = frame_width - 2
@@ -108,68 +108,113 @@ def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=
     return MenuFrame(page, tuple(lines))
 
 
-def adjacent_frame(left, left_title, right, right_title, height, width, *,
-                   active="left", relaxed=True):
-    """Render adjacent framed panels, or return None when they cannot fit.
+def cascade_frame(ancestors, state, title, children, height, width, *, relaxed=True):
+    """Lay out the active ancestry and a stable, reserved child slot.
 
-    Only the active panel accepts input. The inactive panel is a preview or
-    a record of the parent selection. Preserve choice labels before help text
-    when squeezing panels into the available width.
+    Ancestors and children contain (selection, title) pairs. The width
+    plan depends on all possible children, not on the highlighted row.
+    Only a depth change or terminal resize can reposition the active panel.
+    Drop the oldest ancestors first when there is insufficient room.
     """
     gap = 4
-    available = width - 1 - gap
-    left_min = preferred_width(left, left_title, include_detail=False)
-    right_min = preferred_width(right, right_title, include_detail=False)
-    if height < 7 or available < left_min + right_min:
+    usable = width - 1
+    if height < 7:
         return None
-    left_width = preferred_width(left, left_title)
-    right_width = preferred_width(right, right_title)
-    while left_width + right_width > available:
-        if left_width - left_min >= right_width - right_min and left_width > left_min:
-            left_width -= 1
-        else:
-            right_width -= 1
 
-    lf = navigation_frame(left, left_title, height, left_width + 1, relaxed=relaxed)
-    rf = navigation_frame(right, right_title, height, right_width + 1, relaxed=relaxed)
-    left_lines = [line for line in lf.lines if line.role != "canvas"]
-    right_lines = [line for line in rf.lines if line.role != "canvas"]
-    if not left_lines or not right_lines:
+    def sizes(panel):
+        selection, label = panel
+        return (preferred_width(selection, label, include_detail=False),
+                preferred_width(selection, label))
+
+    active = (state, title)
+    panels = list(ancestors) + [active]
+    limits = [sizes(panel) for panel in panels]
+    reserve = None
+    if children:
+        candidates = [sizes(panel) for panel in children.values()]
+        reserve = (max(n[0] for n in candidates), max(n[1] for n in candidates))
+
+    def fits(bounds):
+        return sum(n[0] for n in bounds) + gap * (len(bounds) - 1) <= usable
+
+    # If even the active panel and its reserved slot cannot coexist,
+    # suppress previews consistently for this width, not per selection.
+    if reserve and not fits([limits[-1], reserve]):
+        reserve = None
+    bounds = limits + ([reserve] if reserve else [])
+    while len(panels) > 1 and not fits(bounds):
+        panels.pop(0)
+        bounds.pop(0)
+    if len(bounds) < 2 or not fits(bounds):
         return None
-    x = (width - 1 - left_width - right_width - gap) // 2
-    right_x = x + left_width + gap
-    anchor = next((line.y for line in left_lines if line.role == "selected"), left_lines[0].y)
-    right_top = min(line.y for line in right_lines)
-    right_bottom = max(line.y for line in right_lines)
-    right_height = right_bottom - right_top + 1
-    # Align the submenu beside the highlighted choice when space permits.
-    offset = min(anchor, height - 1 - right_height) - right_top
+
+    widths = [n[1] for n in bounds]
+    minimums = [n[0] for n in bounds]
+    excess = sum(widths) + gap * (len(widths) - 1) - usable
+    while excess > 0:
+        index = max(range(len(widths)), key=lambda i: widths[i] - minimums[i])
+        widths[index] -= 1
+        excess -= 1
+
+    active_index = len(panels) - 1
+    child = children.get(state.current.key) if state.current and state.current.enabled else None
+    if reserve and child is not None:
+        panels.append(child)
+
+    x = (usable - sum(widths) - gap * (len(widths) - 1)) // 2
+    frames = []
+    for index, (selection, label) in enumerate(panels):
+        frame = navigation_frame(selection, label, height, widths[index] + 1,
+                                 relaxed=relaxed, fill_width=True)
+        entries = [line for line in frame.lines if line.role != "canvas"]
+        if not entries:
+            return None
+        top = min(line.y for line in entries)
+        bottom = max(line.y for line in entries)
+        if index:
+            anchor = frames[-1]["anchor"]
+            shift = min(anchor, height - 1 - (bottom - top + 1)) - top
+        else:
+            shift = 0
+        selected_row = next((line.y for line in entries if line.role == "selected"), top)
+        frames.append(dict(entries=entries, x=x, shift=shift, width=widths[index],
+                           anchor=selected_row + shift, page=frame.page))
+        x += widths[index] + gap
+
     lines = []
-    for side, entries, shift_x, shift_y in (
-        ("left", left_lines, x, 0), ("right", right_lines, right_x, offset)
-    ):
-        for line in entries:
+    for index, panel in enumerate(frames):
+        for line in panel["entries"]:
             role = line.role
-            if role == "selected" and side != active:
-                role = "trail" if side == "left" else "normal"
+            if role == "selected" and index != active_index:
+                role = "trail" if index < active_index else "normal"
+            y = line.y + panel["shift"]
             text = line.text
-            # Join the parent's selected row to the child's left border.
-            # Keep an existing corner at the child title row intact.
-            if line.y + shift_y == anchor:
-                if side == "left" and line.x + len(text) == left_width and text == "|":
+            if text == "|":
+                if (index + 1 < len(frames) and y == panel["anchor"]
+                        and line.x + len(text) == panel["width"]):
                     text = "+"
-                elif side == "right" and line.x == 0 and text == "|":
+                elif index and y == frames[index - 1]["anchor"] and line.x == 0:
                     text = "+"
-            lines.append(replace(line, x=line.x + shift_x,
-                                 y=line.y + shift_y, role=role, text=text))
-    if right_top + offset <= anchor <= right_bottom + offset:
-        lines.append(MenuLine(anchor, x + left_width, "--->", "canvas"))
-    current = lf if active == "left" else rf
-    # Use the active panel's full keyboard guidance, not a panel-width clip.
-    state = left if active == "left" else right
+            lines.append(replace(line, x=line.x + panel["x"], y=y, role=role, text=text))
+        if index + 1 < len(frames):
+            lines.append(MenuLine(panel["anchor"], panel["x"] + panel["width"],
+                                  "--->", "canvas"))
+    page = frames[active_index]["page"]
     guidance = "Up/Down move (j/k) | Right/l open | Left/h back | Enter | Esc/Q"
-    if len(state.visible) > current.page:
+    if len(state.visible) > page:
         guidance = f"{state.index + 1}/{len(state.visible)} | " + guidance
-    lines.append(MenuLine(height - 1, max(0, (width - 1 - len(guidance)) // 2),
-                          guidance[:width - 1], "canvas"))
-    return MenuFrame(current.page, tuple(lines))
+    lines.append(MenuLine(height - 1, max(0, (usable - len(guidance)) // 2),
+                          guidance[:usable], "canvas"))
+    return MenuFrame(page, tuple(lines))
+
+
+def adjacent_frame(left, left_title, right, right_title, height, width, *,
+                   active="left", relaxed=True):
+    """Two-panel convenience wrapper for the shared cascade renderer."""
+    if active == "left":
+        if left.current is None:
+            return None
+        return cascade_frame((), left, left_title, {left.current.key: (right, right_title)},
+                             height, width, relaxed=relaxed)
+    return cascade_frame(((left, left_title),), right, right_title, {},
+                         height, width, relaxed=relaxed)
