@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import curses
 from .appearance import menu_appearance, navigation_style
-from .menu_layout import navigation_frame
+from .menu_layout import adjacent_frame, navigation_frame
 
 
 @dataclass(frozen=True)
@@ -13,6 +13,17 @@ class Item:
     enabled: bool = True
     parent: str | None = None
     folded: bool = False
+
+
+@dataclass(frozen=True)
+class MenuPanel:
+    """Read-only description of a related navigation menu."""
+    title: str
+    items: tuple[Item, ...]
+    initial_key: str | None = None
+
+    def selection(self):
+        return Selection(self.items, initial_key=self.initial_key)
 
 
 class Selection:
@@ -120,7 +131,8 @@ class Selection:
 
 
 def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, informational=False,
-           navigation=False, initial_key=None, appearance=None):
+           navigation=False, initial_key=None, appearance=None,
+           parent_panel=None, child_panels=None):
     """Return a key or tuple of keys; None means cancelled.
 
     Navigation menus use saved or explicit preview appearance. Data selectors
@@ -133,12 +145,15 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, i
         preferences = appearance if appearance is not None else menu_appearance()
         with navigation_style(screen, preferences) as attributes:
             return _choose(screen, title, items, **options, attributes=attributes,
-                           relaxed=preferences.spacing == "relaxed")
+                           relaxed=preferences.spacing == "relaxed",
+                           parent_panel=parent_panel if preferences.layout == "cascading" else None,
+                           child_panels=child_panels if preferences.layout == "cascading" else None)
     return _choose(screen, title, items, **options)
 
 
 def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
-            navigation, initial_key, attributes=None, relaxed=True):
+            navigation, initial_key, attributes=None, relaxed=True,
+            parent_panel=None, child_panels=None):
     state = Selection(items, multiple=multiple, selected=selected, initial_key=initial_key)
     if navigation and (multiple or any(i.parent is not None for i in state.items)):
         raise ValueError("Navigation menus must be flat, single-choice menus")
@@ -156,7 +171,16 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
                 screen.addnstr(y, 0, value, width - 1, attr)
 
         if navigation:
-            frame = navigation_frame(state, title, height, width, relaxed=relaxed)
+            frame = None
+            child = (child_panels or {}).get(state.current.key) if state.current else None
+            if child is not None:
+                frame = adjacent_frame(state, title, child.selection(), child.title,
+                                       height, width, relaxed=relaxed, active="left")
+            elif parent_panel is not None:
+                frame = adjacent_frame(parent_panel.selection(), parent_panel.title, state, title,
+                                       height, width, relaxed=relaxed, active="right")
+            if frame is None:
+                frame = navigation_frame(state, title, height, width, relaxed=relaxed)
             page = frame.page
             for entry in frame.lines:
                 screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attributes[entry.role])

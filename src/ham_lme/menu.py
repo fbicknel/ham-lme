@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from .database import connect
 from .retention_selection import focused_ids
 from .session import review_population
-from .selector import Item, choose
+from .selector import Item, MenuPanel, choose
 from .appearance_menu import edit_appearance
 from .menu_navigation import MenuNavigation, collect_steps
 from .form import Field, edit_form
@@ -380,11 +380,11 @@ def execute_group_action(screen, path, gid, group, rows, unfinished, action):
 # Stable menu keys are independent of visible labels.
 NAVIGATION_MENUS = {
     "main": ("ham-lme | Main Menu", (
-        Item("new", "New examination", "Create or load an examination"),
+        Item("new", "New examination >", "Create or load an examination"),
         Item("resume", "Resume examination", "Continue unfinished examination"),
         Item("review", "Review examination", "Create from completed examination"),
         Item("coverage", "Repertoire coverage", "Allocated and practiced questions"),
-        Item("management", "Manage", "Organize examinations, groups and subsets"),
+        Item("management", "Manage >", "Organize examinations, groups and subsets"),
         Item("settings", "Settings", "Customize menu appearance"),
         Item("quit", "Quit", "Exit ham-lme"),
     )),
@@ -396,8 +396,8 @@ NAVIGATION_MENUS = {
     )),
     "management": ("Manage", (
         Item("manage", "Examinations", "Rename, archive, restore or delete"),
-        Item("coverage-groups", "Coverage groups", "Create or manage examination groups"),
-        Item("library", "Subset library", "Save and maintain fixed question populations"),
+        Item("coverage-groups", "Coverage groups >", "Create or manage examination groups"),
+        Item("library", "Subset library >", "Save and maintain fixed question populations"),
         Item("back", "Back"),
     )),
     "coverage-groups": ("Coverage groups", (
@@ -537,8 +537,19 @@ def select_action(screen, path, navigation=None):
     navigation = navigation if navigation is not None else MenuNavigation()
     while True:
         title, items = NAVIGATION_MENUS[navigation.current]
+        parent_panel = None
+        if len(navigation.path) > 1:
+            parent_title, parent_items = NAVIGATION_MENUS[navigation.path[-2]]
+            parent_panel = MenuPanel(parent_title, parent_items, navigation.current)
+        children = {}
+        for item in items:
+            if item.key in NAVIGATION_MENUS:
+                child_title, child_items = NAVIGATION_MENUS[item.key]
+                child_key = navigation.positions.get((*navigation.path, item.key))
+                children[item.key] = MenuPanel(child_title, child_items, child_key)
         action = choose(screen, title, items, navigation=True,
-                        initial_key=navigation.selected)
+                        initial_key=navigation.selected, parent_panel=parent_panel,
+                        child_panels=children)
         if action in (None, "back"):
             if not navigation.back():
                 return None
