@@ -16,17 +16,60 @@ def _line(screen, y, text, attr=0):
         screen.addnstr(y, 0, text.ljust(w - 1), w - 1, attr)
 
 
-def confirm_quit(screen):
-    """Default No; no mutations or session-discard semantics."""
+def draw_quit_dialog(screen, yes, attributes=None):
+    """Paint only the modal rectangle; leave the surrounding screen intact."""
+    attrs = attributes or {"normal": curses.A_NORMAL, "title": curses.A_BOLD,
+                           "selected": curses.A_REVERSE}
+    h, w = screen.getmaxyx()
+    width = min(52, w - 1)
+    if width < 1 or h < 1:
+        return
+
+    def put(y, x, text, role="normal"):
+        screen.addnstr(y, x, text, len(text), attrs[role])
+
+    x = (w - 1 - width) // 2
+    if h < 5 or width < 12:
+        # A minimal terminal cannot fit a framed dialog.
+        put(h // 2, x, "Quit? Y/[N]"[:width].center(width), "title")
+        return
+    height = min(7, h)
+    y = (h - height) // 2
+    inside = width - 2
+    border = "+" + "-" * inside + "+"
+    put(y, x, border, "title")
+    for row in range(1, height - 1):
+        put(y + row, x, "|" + " " * inside + "|")
+    put(y + height - 1, x, border, "title")
+
+    def centered(row, text, role="normal"):
+        text = text[:inside]
+        put(y + row, x + 1 + (inside - len(text)) // 2, text, role)
+
+    centered(1, "Quit ham-lme?", "title")
+    if height >= 7:
+        centered(2, "Unsaved menu edits will be discarded.")
+    choices = (" Yes ", " No ")
+    total = sum(map(len, choices)) + 2
+    if inside >= total:
+        col = x + 1 + (inside - total) // 2
+        put(y + height - 3, col, choices[0], "selected" if yes else "normal")
+        put(y + height - 3, col + len(choices[0]) + 2, choices[1],
+            "normal" if yes else "selected")
+    else:
+        centered(height - 3, "Yes" if yes else "No", "selected")
+    centered(height - 2, "Y/N | Arrows | Enter | Esc")
+
+
+def confirm_quit(screen, *, redraw=None, attributes=None):
+    """Overlay a default-No modal on the current menu or form."""
     yes = False
     while True:
-        h, _ = screen.getmaxyx()
-        screen.erase()
-        _line(screen, max(0, h // 2 - 1), "Quit ham-lme? (Unsaved menu edits will be discarded.)", curses.A_BOLD)
-        if h >= 2:
-            _line(screen, h // 2, "  Yes      [No]" if not yes else " [Yes]      No")
-        if h >= 3:
-            _line(screen, min(h - 1, h // 2 + 1), "Y/N | Left/Right | Enter | Esc cancels")
+        if redraw is not None:
+            # Repaint the backdrop into the buffer, without refreshing it
+            # separately. This also handles terminal resize while modal.
+            redraw()
+        draw_quit_dialog(screen, yes, attributes)
         screen.refresh()
         key = screen.get_wch()
         if key in ("y", "Y"):
@@ -41,13 +84,16 @@ def confirm_quit(screen):
             yes = False
 
 
-def read_command(screen):
+def read_command(screen, *, redraw=None):
     command = ""
     while True:
         h, _ = screen.getmaxyx()
         _line(screen, h - 1, ":" + command + "_")
         screen.refresh()
         key = screen.get_wch()
+        if key == curses.KEY_RESIZE and redraw is not None:
+            redraw()
+            continue
         if key == "\x1b":
             return None
         if key == "\x11":
@@ -60,7 +106,7 @@ def read_command(screen):
             command += key
 
 
-def read_menu_key(screen, *, allow_command=True):
+def read_menu_key(screen, *, allow_command=True, redraw=None, attributes=None):
     """Read a key or consume a global command; raise only on confirmed quit.
 
     A colon remains ordinary text while a search or text field is edited.
@@ -68,12 +114,12 @@ def read_menu_key(screen, *, allow_command=True):
     """
     key = screen.get_wch()
     if key == "\x11":
-        if confirm_quit(screen):
+        if confirm_quit(screen, redraw=redraw, attributes=attributes):
             raise QuitApplication()
         return None
     if key == ":" and allow_command:
-        command = read_command(screen)
-        if command == "q!" or (command == "q" and confirm_quit(screen)):
+        command = read_command(screen, redraw=redraw)
+        if command == "q!" or (command == "q" and confirm_quit(screen, redraw=redraw, attributes=attributes)):
             raise QuitApplication()
         return None
     return key

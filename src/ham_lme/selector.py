@@ -165,7 +165,7 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
     original_query = ""
     ancestors = ancestor_panels or ((parent_panel,) if parent_panel is not None else ())
     screen.keypad(True)
-    while True:
+    def redraw():
         height, width = screen.getmaxyx()
         screen.erase()
 
@@ -216,8 +216,13 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
                 line(height - 1, "Left/Right fold/expand | Space toggle | + expand all | - collapse all")
             if multiple and not searching:
                 line(height - 1, "Space toggle | a select visible | A clear visible")
+        return page
+
+    while True:
+        page = redraw()
         screen.refresh()
-        key = read_menu_key(screen, allow_command=not searching)
+        key = read_menu_key(screen, allow_command=not searching, redraw=redraw,
+                            attributes=attributes)
         if key is None:
             continue
         if key == curses.KEY_RESIZE:

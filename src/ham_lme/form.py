@@ -19,7 +19,8 @@ def edit_form(screen, title, fields, validate):
     focus = offset = action = 0
     error = ""
     screen.keypad(True)
-    while True:
+    def redraw():
+        nonlocal offset
         h, w = screen.getmaxyx()
         screen.erase()
         def line(y, text, attr=0):
@@ -47,9 +48,13 @@ def edit_form(screen, title, fields, validate):
         line(h-3, error)
         line(h-2, "Tab/Shift-Tab or Up/Down: field | Space: toggle")
         line(h-1, "Left/Right: choice | Enter: next/activate | Esc: cancel | Ctrl-Q: quit")
+        return rows
+
+    while True:
+        rows = redraw()
         screen.refresh()
         text_field = focus < len(fields) and not isinstance(fields[focus].value, bool) and not fields[focus].choices
-        key = read_menu_key(screen, allow_command=not text_field)
+        key = read_menu_key(screen, allow_command=not text_field, redraw=redraw)
         if key is None:
             continue
         if key == "\x1b":
