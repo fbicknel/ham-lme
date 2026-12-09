@@ -146,14 +146,14 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, i
         with navigation_style(screen, preferences) as attributes:
             return _choose(screen, title, items, **options, attributes=attributes,
                            relaxed=preferences.spacing == "relaxed",
-                           parent_panel=parent_panel if preferences.layout == "cascading" else None,
-                           child_panels=child_panels if preferences.layout == "cascading" else None)
+                           parent_panel=parent_panel, child_panels=child_panels,
+                           cascading=preferences.layout == "cascading")
     return _choose(screen, title, items, **options)
 
 
 def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
             navigation, initial_key, attributes=None, relaxed=True,
-            parent_panel=None, child_panels=None):
+            parent_panel=None, child_panels=None, cascading=False):
     state = Selection(items, multiple=multiple, selected=selected, initial_key=initial_key)
     if navigation and (multiple or any(i.parent is not None for i in state.items)):
         raise ValueError("Navigation menus must be flat, single-choice menus")
@@ -173,14 +173,15 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
         if navigation:
             frame = None
             child = (child_panels or {}).get(state.current.key) if state.current else None
-            if child is not None:
+            if cascading and child is not None:
                 frame = adjacent_frame(state, title, child.selection(), child.title,
                                        height, width, relaxed=relaxed, active="left")
-            elif parent_panel is not None:
+            elif cascading and parent_panel is not None:
                 frame = adjacent_frame(parent_panel.selection(), parent_panel.title, state, title,
                                        height, width, relaxed=relaxed, active="right")
             if frame is None:
-                frame = navigation_frame(state, title, height, width, relaxed=relaxed)
+                frame = navigation_frame(state, title, height, width, relaxed=relaxed,
+                                         hierarchical=parent_panel is not None or bool(child_panels))
             page = frame.page
             for entry in frame.lines:
                 screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attributes[entry.role])
@@ -223,6 +224,15 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
             continue
         if key in ("\x1b", "q", "Q"):
             return None
+        if navigation and key in ("h", curses.KEY_LEFT):
+            if parent_panel is not None:
+                return None
+            continue
+        if navigation and key in ("l", curses.KEY_RIGHT):
+            result = state.result()
+            if result is not None and result in (child_panels or {}):
+                return result
+            continue
         if parents and ((z_pending and key == "a") or
                         (key == " " and not multiple and state.current and state.current.key in parents)):
             current = state.current

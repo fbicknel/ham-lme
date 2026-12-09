@@ -26,7 +26,7 @@ def preferred_width(state, title, *, include_detail=True):
     ))
 
 
-def navigation_frame(state, title, height, width, *, relaxed=True):
+def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=False):
     """Build a centered frame; compact or scroll when space is constrained.
 
     Reserve the final terminal column to avoid curses' lower-right-cell error.
@@ -42,7 +42,8 @@ def navigation_frame(state, title, height, width, *, relaxed=True):
             lines.append(MenuLine(y, x, text[:usable - x], role))
 
     count = max(1, len(state.visible))
-    footer = "Up/Down move | Enter select | Esc/Q back"
+    footer = ("Up/Down move (j/k) | Right/l open | Left/h back | Enter | Esc/Q"
+              if hierarchical else "Up/Down move | Enter select | Esc/Q back")
     if height < 7 or usable < 12:
         # A tiny terminal still permits navigation without overlapping rows.
         page = max(1, height - 2)
@@ -151,14 +152,22 @@ def adjacent_frame(left, left_title, right, right_title, height, width, *,
             role = line.role
             if role == "selected" and side != active:
                 role = "trail" if side == "left" else "normal"
+            text = line.text
+            # Join the parent's selected row to the child's left border.
+            # Keep an existing corner at the child title row intact.
+            if line.y + shift_y == anchor:
+                if side == "left" and line.x + len(text) == left_width and text == "|":
+                    text = "+"
+                elif side == "right" and line.x == 0 and text == "|":
+                    text = "+"
             lines.append(replace(line, x=line.x + shift_x,
-                                 y=line.y + shift_y, role=role))
+                                 y=line.y + shift_y, role=role, text=text))
     if right_top + offset <= anchor <= right_bottom + offset:
-        lines.append(MenuLine(anchor, x + left_width, " -->", "canvas"))
+        lines.append(MenuLine(anchor, x + left_width, "--->", "canvas"))
     current = lf if active == "left" else rf
     # Use the active panel's full keyboard guidance, not a panel-width clip.
     state = left if active == "left" else right
-    guidance = "Up/Down move | Enter select | Esc/Q back"
+    guidance = "Up/Down move (j/k) | Right/l open | Left/h back | Enter | Esc/Q"
     if len(state.visible) > current.page:
         guidance = f"{state.index + 1}/{len(state.visible)} | " + guidance
     lines.append(MenuLine(height - 1, max(0, (width - 1 - len(guidance)) // 2),

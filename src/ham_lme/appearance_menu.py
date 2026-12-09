@@ -44,15 +44,28 @@ def edit_appearance(screen):
             if value is not None:
                 draft = replace(draft, layout=value)
         elif action == "preview":
-            choose(screen, "Preview | Enter/Esc return", [
-                Item("new", "New examination >", "Example contextual description"),
-                Item("resume", "Resume examination", "Example enabled action"),
-                Item("unavailable", "Unavailable action", enabled=False),
-                Item("back", "Back to Settings"),
-            ], navigation=True, appearance=draft, child_panels={
-                "new": MenuPanel("New examination", (
-                    Item("configure", "Configure examination"),
-                    Item("subset", "Start fixed subset"),
-                    Item("back", "Back"),
-                )),
-            })
+            preview_appearance(screen, draft)
+
+
+def preview_appearance(screen, draft):
+    title = "Preview | Enter/Esc return"
+    items = (
+        Item("new", "New examination >", "Example contextual description"),
+        Item("resume", "Resume examination", "Example enabled action"),
+        Item("unavailable", "Unavailable action", enabled=False),
+        Item("back", "Back to Settings"),
+    )
+    child = MenuPanel("New examination", (
+        Item("configure", "Configure examination"),
+        Item("subset", "Start fixed subset"),
+        Item("back", "Back"),
+    ))
+    initial = None
+    while True:
+        action = choose(screen, title, items, navigation=True, appearance=draft,
+                        initial_key=initial, child_panels={"new": child})
+        if action != "new":
+            return
+        initial = action
+        choose(screen, child.title, child.items, navigation=True, appearance=draft,
+               parent_panel=MenuPanel(title, items, "new"))
