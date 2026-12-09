@@ -90,9 +90,11 @@ def test_settings_preview_and_save_cancel(monkeypatch, finish):
 
 def test_settings_dispatch(monkeypatch):
     calls = []
-    monkeypatch.setattr(menu, "edit_appearance", lambda screen: calls.append(screen))
+    monkeypatch.setattr(menu, "edit_appearance", lambda screen, **kwargs: calls.append((screen, kwargs["ancestors"])))
     assert menu.execute_action("screen", "db", "settings") is None
-    assert calls == ["screen"]
+    assert calls[0][0] == "screen"
+    assert calls[0][1][0].title == "ham-lme | Main Menu"
+    assert calls[0][1][0].initial_key == "settings"
 
 
 def color_terminal(monkeypatch, colors=8, pairs=16):

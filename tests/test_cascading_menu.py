@@ -355,3 +355,73 @@ def test_keyboard_vertical_movement_keeps_panel_geometry():
                   child_panels={"new": MenuPanel("New examination", RIGHT)}) is None
     assert len(screen.positions) == 4
     assert all(p == screen.positions[0] and p for p in screen.positions)
+
+
+@pytest.mark.parametrize("key,title,choice", [
+    ("palette", "Color palette", "classic"),
+    ("spacing", "Menu spacing", "compact"),
+    ("layout", "Menu layout", "cascading"),
+])
+@pytest.mark.parametrize("finish", ["save", "cancel"])
+def test_settings_real_ancestry_and_draft(monkeypatch, key, title, choice, finish):
+    from dataclasses import replace
+    original = Appearance()
+    saved = []
+    root_title, root_items = menu.NAVIGATION_MENUS["main"]
+    root = MenuPanel(root_title, root_items, "settings")
+    answers = iter([key, choice, finish])
+    seen = []
+    def select(screen, title, items, **kwargs):
+        seen.append((title, kwargs))
+        return next(answers)
+    monkeypatch.setattr(appearance_menu, "load_appearance", lambda: original)
+    monkeypatch.setattr(appearance_menu, "save_appearance", saved.append)
+    monkeypatch.setattr(appearance_menu, "choose", select)
+    appearance_menu.edit_appearance(None, ancestors=(root,))
+    assert seen[0][1]["ancestor_panels"] == (root,)
+    assert seen[0][1]["child_panels"][key].title == title
+    assert seen[1][0] == title
+    assert seen[1][1]["ancestor_panels"][0] == root
+    assert seen[1][1]["ancestor_panels"][-1].initial_key == key
+    expected = replace(original, **{key: choice})
+    assert seen[2][1]["appearance"] == expected
+    assert seen[2][1]["initial_key"] == key
+    assert seen[2][1]["child_panels"][key].initial_key == choice
+    assert saved == ([expected] if finish == "save" else [])
+
+
+def test_main_settings_preview_and_return(monkeypatch):
+    draft = Appearance(layout="cascading")
+    monkeypatch.setattr(menu, "menu_appearance", lambda: draft)
+    seen = []
+    answers = iter(["settings", "quit"])
+    def select(screen, title, items, **kwargs):
+        seen.append(kwargs)
+        return next(answers)
+    monkeypatch.setattr(menu, "choose", select)
+    entered = []
+    monkeypatch.setattr(menu, "edit_appearance", lambda screen, **kw: entered.append(kw))
+    assert menu.select_action(None, "db") is None
+    assert seen[0]["child_panels"]["settings"] == appearance_menu.settings_panel(draft)
+    assert entered[0]["ancestors"][0].initial_key == "settings"
+    assert seen[1]["initial_key"] == "settings"
+
+
+@pytest.mark.parametrize("width", [40, 180])
+def test_settings_cascade_keyboard_round_trip(monkeypatch, width):
+    original = Appearance(layout="cascading")
+    monkeypatch.setattr(appearance_menu, "load_appearance", lambda: original)
+    saved = []
+    monkeypatch.setattr(appearance_menu, "save_appearance", saved.append)
+    title, items = menu.NAVIGATION_MENUS["main"]
+    screen = Screen(["l", "h", "j", "l", "h", "q"])
+    screen.size = (25, width)
+    assert appearance_menu.edit_appearance(screen, ancestors=(MenuPanel(title, items, "settings"),)) is None
+    assert not saved
+    assert len(screen.frames) == 6
+    if width == 180:
+        assert any("Main Menu" in text for text in screen.frames[0])
+        assert any("Color palette" in text for text in screen.frames[1])
+        assert any("Menu spacing" in text for text in screen.frames[4])
+    else:
+        assert not any("Main Menu" in text for text in screen.frames[0])

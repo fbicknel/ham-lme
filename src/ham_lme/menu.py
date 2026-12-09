@@ -10,7 +10,8 @@ from .database import connect
 from .retention_selection import focused_ids
 from .session import review_population
 from .selector import Item, MenuPanel, choose
-from .appearance_menu import edit_appearance
+from .appearance_menu import edit_appearance, settings_panel
+from .appearance import menu_appearance
 from .menu_navigation import MenuNavigation, collect_steps
 from .form import Field, edit_form
 from .session import (list_sessions, create_session, review_session,
@@ -390,7 +391,7 @@ NAVIGATION_MENUS = {
         Item("review", "Review examination", "Create from completed examination"),
         Item("coverage", "Repertoire coverage", "Allocated and practiced questions"),
         Item("management", "Manage >", "Organize examinations, groups and subsets"),
-        Item("settings", "Settings", "Customize menu appearance"),
+        Item("settings", "Settings >", "Customize menu appearance"),
         Item("quit", "Quit", "Exit ham-lme"),
     )),
     "new": ("New examination", (
@@ -460,7 +461,8 @@ def execute_action(screen, path, action):
         "save-subset": export_subset,
     }
     if action == "settings":
-        return edit_appearance(screen)
+        title, items = NAVIGATION_MENUS["main"]
+        return edit_appearance(screen, ancestors=(MenuPanel(title, items, "settings"),))
     if action in actions:
         return actions[action](screen, path)
     if action in ("start-managed", "save-managed", "rename-managed", "delete-managed"):
@@ -553,6 +555,8 @@ def select_action(screen, path, navigation=None):
                 child_title, child_items = NAVIGATION_MENUS[item.key]
                 child_key = navigation.positions.get((*navigation.path, item.key))
                 children[item.key] = MenuPanel(child_title, child_items, child_key)
+            elif item.key == "settings":
+                children[item.key] = settings_panel(menu_appearance())
         action = choose(screen, title, items, navigation=True,
                         initial_key=navigation.selected, parent_panel=parent_panel,
                         child_panels=children, ancestor_panels=tuple(ancestors))
