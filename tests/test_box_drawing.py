@@ -69,3 +69,21 @@ def test_menu_and_quit_use_same_glyphs(encoding, glyphs):
     assert any(line.startswith(glyphs.tl) and line.endswith(glyphs.tr) for line in screen.lines)
     draw_quit_dialog(screen, False)
     assert any(line == glyphs.tl + glyphs.horizontal * 50 + glyphs.tr for line in screen.lines)
+
+
+@pytest.mark.parametrize("encoding", [None, "", 123])
+def test_missing_or_nonstring_encoding_uses_locale(monkeypatch, encoding):
+    from ham_lme import box_drawing
+    monkeypatch.setattr(box_drawing.locale, "getpreferredencoding", lambda _: "utf-8")
+    assert box_glyphs(Screen(encoding)) == UNICODE
+
+
+def test_mock_screen_encoding_uses_locale(monkeypatch):
+    from unittest.mock import Mock
+    from ham_lme import box_drawing
+    monkeypatch.setattr(box_drawing.locale, "getpreferredencoding", lambda _: "ascii")
+    assert box_glyphs(Mock()) == ASCII
+
+
+def test_unknown_codec_falls_back():
+    assert box_glyphs(Screen("not-a-real-codec")) == ASCII

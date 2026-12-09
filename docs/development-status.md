@@ -33,7 +33,7 @@ PR #188 accepted with 660 local passes. Selective search complete.
 
 PR #189 and #190 accepted at the combined local count of 695. Owner confirmed global quit works; final visual confirmation of modal overlay remains outstanding. Owner requests continuous line-drawing borders before release.
 
-Current proposed slice: shared Unicode box drawing for navigation panels, cascade junctions and quit/reinforcement dialogs, with encoding-based ASCII fallback. Preserve geometry, palettes, input, and evaluation feedback borders.
+Current proposed slice: shared Unicode box drawing for navigation panels, cascade junctions and quit/reinforcement dialogs, with encoding-based ASCII fallback. Preserve geometry, palettes, input, and evaluation feedback borders. Initial #191 CI failed ten existing reinforcement-dialog tests because their mock screen supplied a non-string encoding; validate the encoding type before probing glyph support, fall back to the locale for missing/invalid-type values, and add five regressions. Unknown codec names fall back to ASCII.
 
 Next: owner review, merge, local regression count and visual acceptance of connected borders and modal overlay; integrated IIIa.1 manual acceptance and signed v1.4.0 release before IIIb. Release preparation deferred until this correction is accepted.
 

@@ -24,7 +24,9 @@ ASCII = BoxGlyphs(*"++++-|+++++")
 
 def box_glyphs(screen):
     """Use ASCII when the terminal encoding cannot represent the line set."""
-    encoding = getattr(screen, "encoding", None) or locale.getpreferredencoding(False)
+    encoding = getattr(screen, "encoding", None)
+    if not isinstance(encoding, str) or not encoding:
+        encoding = locale.getpreferredencoding(False)
     try:
         "┌┐└┘─│├┤┬┴┼".encode(encoding)
     except (UnicodeError, LookupError):
