@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #181.
-- Last owner-reported local test count: 567 passing.
+- Last owner-accepted PR: #182.
+- Last owner-reported local test count: 580 passing.
 - Release baseline: v1.3.0 (published 2026-12-09).
 - Current milestone: IIIa.1, interface architecture (v1.4.0 target); IIIa complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -21,9 +21,11 @@ PR #180 accepted with 559 local passes; simplified main menu, stable-key navigat
 
 PR #181 accepted with 567 local passes; staged learner workflows retain prior choices on one-level backtracking.
 
-Current proposed slice: #175 finish the nested management, repertoire coverage and subset/export navigation audit. Keep selected action/record on prompt cancellation and return from reports; distinguish completed save from cancellation without changing public start/save return values. Successful destructive operations return to the parent list; errors stay in management action menus. No new data or configuration formats. Manual terminal acceptance remains outstanding.
+PR #182 accepted with 580 local passes; management, coverage and subset/export nested navigation audit implemented.
 
-Next: owner review, merge and local acceptance. Implement functional appearance settings (palette/spacing/preview, persistent local preferences), then cascading layout and letter navigation/selective search. Continue IIIa.1 through signed v1.4.0 before IIIb.
+Current proposed slice: functional Settings with five palettes (terminal default, classic blue/yellow, contemporary, midnight, monochrome), compact/relaxed spacing, draft preview and explicit Save/Cancel. Use separate application-managed appearance.yaml beside config.yaml to preserve the manually maintained learner configuration and comments byte-for-byte; atomically replace only appearance preferences. Default remains terminal colors and relaxed spacing. Navigation menus only; no changes to examination or data-selector rendering. Manual terminal acceptance remains outstanding.
+
+Next: owner review, merge and local acceptance; check appearance preview, saving, cancelling, restart persistence and terminal color/size fallback. Add cascading layout as a separate setting, then first-letter navigation and selective search. Continue IIIa.1 through signed v1.4.0 before IIIb.
 
 
 ## Recovery

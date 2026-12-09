@@ -3,6 +3,7 @@ import curses
 import pytest
 
 from ham_lme.menu_layout import navigation_frame
+from ham_lme.appearance import Appearance
 from ham_lme.selector import Item, Selection, choose
 
 
@@ -101,7 +102,7 @@ class Screen:
 
 def test_navigation_renderer_keyboard_and_resize():
     screen = Screen(["/", curses.KEY_DOWN, curses.KEY_RESIZE, "\n"])
-    assert choose(screen, "Main Menu", ITEMS, navigation=True) == "resume"
+    assert choose(screen, "Main Menu", ITEMS, navigation=True, appearance=Appearance()) == "resume"
     assert all(not any("Search:" in row[2] for row in frame) for frame in screen.frames)
     assert any("Main Menu" in row[2] for row in screen.frames[0])
     assert any(row[3] == curses.A_REVERSE and "Resume examination" in row[2]
@@ -120,4 +121,4 @@ def test_data_selector_unchanged():
 ])
 def test_navigation_rejects_data_selector_features(kwargs, items):
     with pytest.raises(ValueError):
-        choose(Screen([]), "Menu", items, navigation=True, **kwargs)
+        choose(Screen([]), "Menu", items, navigation=True, appearance=Appearance(), **kwargs)

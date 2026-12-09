@@ -43,3 +43,17 @@ show_active_mastery: true
 ```
 
 The default is false. This initializes the Show active mastery checkbox for new and fixed-subset examinations and supplies the display default for examinations without an explicit preference, including reviews and group examinations. A saved examination's explicit checkbox selection takes precedence when resumed. On the command line, --show-active-mastery or --no-show-active-mastery overrides the default or saved preference for the invocation. Press m during an adaptive examination to toggle the active display for that sitting; it does not change the configuration file. If the active question is on the right, its mastery follows it.
+
+
+## Menu appearance
+
+From the main menu, choose **Settings** to select Terminal default, Classic blue and yellow, Contemporary, Midnight or Monochrome, and relaxed or compact menu spacing. Settings and Preview use the unsaved draft appearance; Save persists it immediately and Cancel or Esc discards it. Smaller terminals still fall back to compact or unframed navigation. Color palettes depend on terminal capabilities and color definitions; unsupported colors fall back to the terminal's normal attributes. These preferences affect framed navigation menus, not the examination display or compact data selectors.
+
+Appearance preferences are stored in a separate, application-managed YAML file beside the learner configuration: `~/.config/ham-lme/appearance.yaml` (or `$XDG_CONFIG_HOME/ham-lme/appearance.yaml`). This avoids rewriting `config.yaml` or its comments. You can also edit the appearance file by hand while the application is closed:
+
+```yaml
+palette: classic
+spacing: relaxed
+```
+
+Valid palette keys are `terminal` (default), `classic`, `contemporary`, `midnight`, and `monochrome`. Spacing is `relaxed` (default) or `compact`. Missing files use defaults. Invalid or unreadable files fall back to default rendering, but Settings reports the error and will not silently overwrite the file. Correct the file or move it aside to restore defaults. Save atomically replaces only the managed appearance file; comments added to that file are not retained. Back it up along with the existing learner configuration.

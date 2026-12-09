@@ -10,6 +10,7 @@ from .database import connect
 from .retention_selection import focused_ids
 from .session import review_population
 from .selector import Item, choose
+from .appearance_menu import edit_appearance
 from .menu_navigation import MenuNavigation, collect_steps
 from .form import Field, edit_form
 from .session import (list_sessions, create_session, review_session,
@@ -376,8 +377,7 @@ def execute_group_action(screen, path, gid, group, rows, unfinished, action):
     return None
 
 
-# Stable menu keys are independent of visible labels. Settings is added with
-# the appearance implementation rather than exposing a nonfunctional action.
+# Stable menu keys are independent of visible labels.
 NAVIGATION_MENUS = {
     "main": ("ham-lme | Main Menu", (
         Item("new", "New examination", "Create or load an examination"),
@@ -385,6 +385,7 @@ NAVIGATION_MENUS = {
         Item("review", "Review examination", "Create from completed examination"),
         Item("coverage", "Repertoire coverage", "Allocated and practiced questions"),
         Item("management", "Manage", "Organize examinations, groups and subsets"),
+        Item("settings", "Settings", "Customize menu appearance"),
         Item("quit", "Quit", "Exit ham-lme"),
     )),
     "new": ("New examination", (
@@ -453,6 +454,8 @@ def execute_action(screen, path, action):
         "new-group": new_group, "groups": manage_groups,
         "save-subset": export_subset,
     }
+    if action == "settings":
+        return edit_appearance(screen)
     if action in actions:
         return actions[action](screen, path)
     if action in ("start-managed", "save-managed", "rename-managed", "delete-managed"):
