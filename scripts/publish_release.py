@@ -17,9 +17,49 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def draft_unavailable(tag, reason):
+    """Report the observed prerequisite failure without assuming CI is pending."""
+    workflow = f"https://github.com/{REPO}/actions/workflows/release.yml"
+    try:
+        runs = json.loads(run("gh", "run", "list", "--repo", REPO,
+                              "--workflow", "release.yml", "--branch", tag,
+                              "--event", "push", "--limit", "1",
+                              "--json", "status,conclusion,url", capture=True))
+    except (subprocess.CalledProcessError, OSError, ValueError):
+        runs = []
+        status = "Could not determine CI status; check GitHub CLI authentication, permissions and connectivity."
+    else:
+        if not runs:
+            status = "No matching CI run found; check workflow dispatch and repository access."
+        elif runs[0]["status"] != "completed":
+            status = "Release packages CI is not yet complete."
+        elif runs[0]["conclusion"] != "success":
+            status = f"Release packages CI concluded: {runs[0]['conclusion']}. Investigate the run before retrying."
+        else:
+            status = "Release packages CI succeeded; inspect the draft, asset availability and your release permissions."
+        if runs:
+            workflow = runs[0]["url"]
+    raise SystemExit(
+        f"Release preparation stopped: {tag}: {reason}.\n"
+        f"{status}\n"
+        f"Check Release packages: {workflow}\n"
+        "Once CI succeeds and the stable draft and assets are accessible, retry make publish."
+    )
+
+
 def draft_info(tag):
-    data = json.loads(run("gh", "release", "view", tag, "--repo", REPO,
-                          "--json", "isDraft,isPrerelease,tagName,assets,body", capture=True))
+    result = subprocess.run(
+        ["gh", "release", "view", tag, "--repo", REPO,
+         "--json", "isDraft,isPrerelease,tagName,assets,body"],
+        cwd=ROOT, text=True, capture_output=True)
+    if result.returncode:
+        error = result.stderr.strip()
+        if result.returncode == 1 and error == "release not found":
+            draft_unavailable(tag, "draft not found or not accessible")
+        raise SystemExit(
+            f"GitHub CLI release lookup failed (exit {result.returncode}): "
+            f"{error or 'no diagnostic returned'}")
+    data = json.loads(result.stdout)
     if not data["isDraft"] or data["isPrerelease"] or data["tagName"] != tag:
         raise ValueError("Expected an existing stable draft; published releases are untouched")
     return data
@@ -88,6 +128,10 @@ def prepare():
                  "refs/tags/" + tag, capture=True).split()
     if not remote or remote[0] != run("git", "rev-parse", tag, capture=True).strip():
         raise ValueError("Remote tag does not match local signed tag")
+    required = {Path(p).name for p in entries if p.startswith("dist/")} | {"SHA256SUMS"}
+    missing = required - draft(tag)
+    if missing:
+        draft_unavailable(tag, "draft missing CI assets: " + ", ".join(sorted(missing)))
     notes = ROOT / "docs" / f"release-{version}.md"
     body = notes.read_text()
     body = re.sub(r"\]\((?![a-zA-Z][a-zA-Z0-9+.-]*:|#|/)([^)]+)\)",
@@ -95,10 +139,6 @@ def prepare():
     verify()
     archive = ROOT / "dist" / f"ham-lme-{version}-distribution.tar.gz"
     signature = Path(str(archive) + ".asc")
-    assets = draft(tag)
-    required = {Path(p).name for p in entries if p.startswith("dist/")} | {"SHA256SUMS"}
-    if not required <= assets:
-        raise ValueError("Wait for CI release packages to finish")
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp)
         home = stage / "gnupg"
