@@ -45,7 +45,9 @@ PR #195 accepted with 747 local passes; both Tests and Release packages CI passe
 
 Current slice: audit menu reports/notices/dialogs. All menu navigation, group membership/results/allocation reports, repertoire coverage, subset/examination lists, confirmation text prompts and Settings already use shared selection or input rendering. Single-Back notices now wrap and scroll their full text with shared palette/box glyphs. Standalone timed-expiration results use the same wrapped message frame, keeping duration input visible when space is constrained; existing E/U/R/Q/Esc behavior and session retention are unchanged. Menu quit already uses palette-aware framed overlay. Active-examination evaluation, help, pause, and reinforcement modal retain existing examination styling and behavior (reinforcement already uses shared box glyphs); no expansion of active examination redesign. CLI text/JSON/CSV reports and desktop figure windows remain separate.
 
-Next: review, merge and local regression acceptance, then integrated manual terminal/learner verification of IIIa.2; address any reported defects before preparing the signed v1.4.1 release. IIIb scope unchanged.
+Owner reports all repertoire coverage rows n/a and unselectable after #195 acceptance. Investigation: coverage only counts currently effective non-synthetic questions, and empty rows are deliberately disabled. Root cause of owner's zero eligible population is unverified; request same-database CLI coverage and pool status diagnostics. This slice replaces the all-disabled screen with an actionable notice, and adds end-to-end coverage menu regressions against temporary populated official-mode and empty/expired fixtures. Do not alter pool eligibility or learner evidence.
+
+Next: review, merge and local regression acceptance, diagnose owner coverage discrepancy, then integrated manual terminal/learner verification of IIIa.2; address any reported defects before preparing the signed v1.4.1 release. IIIb scope unchanged.
 
 
 ## Recovery

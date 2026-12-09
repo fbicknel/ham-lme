@@ -32,3 +32,5 @@ Manage examinations lists active and archived records. Select a record to rename
 ## IIIa.2 report and notice presentation
 
 Menu coverage, group allocation and collective results, membership and other record reports use the shared selector. Single-Back notices (including errors and saved confirmations) wrap their full message and support Up/Down, j/k and Page Up/Down scrolling; Enter or Esc returns as before. The standalone timed-expiration result uses the saved menu palette and wrapped scrollable text, with duration input and validation kept separate from the scrolling results. Its E/U/R/Q/Esc actions are unchanged. Active examination screens and CLI report formats are intentionally unchanged.
+
+If repertoire coverage has no currently eligible official questions, it displays an explanatory notice naming the database and directing the learner to check installed pools and effective dates. The application does not silently substitute synthetic, expired or future pools.

@@ -205,6 +205,12 @@ def show_coverage(screen, path):
     initial = None
     while True:
         report = coverage_report(path)
+        if not report["population"]:
+            choose(screen, "No currently eligible official questions in this database. "
+                   f"Database: {path}. Check the installed pools and their effective dates "
+                   "with ham-lme pool status, using the same database.",
+                   [Item("back", "Back")], searchable=False)
+            return None
         items = []
         for label, row in [("Total", report), *report["classes"].items()]:
             total = row["population"]

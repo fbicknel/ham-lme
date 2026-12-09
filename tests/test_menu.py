@@ -109,11 +109,17 @@ def test_focus_counts(tmp_path):
 
 
 def test_coverage_menu_unique_keys(sample_db, monkeypatch):
+    from contextlib import closing
+    from ham_lme.database import connect
+    # Treat the fictional fixture as official only inside this temporary test DB.
+    with closing(connect(sample_db)) as db, db:
+        db.execute("UPDATE pool SET synthetic=0")
     def choose(screen, title, items, *, informational=False, searchable=True):
         assert not informational
         assert not searchable
         assert [item.key for item in items] == ["Total", "T", "G", "E"]
-        assert all("Practiced:" in item.label and "Exam coverage:" in item.label for item in items)
+        assert all("Practiced: 0%" in item.label and "Exam coverage: 0%" in item.label for item in items)
+        assert all(item.enabled for item in items)
         return None
     monkeypatch.setattr(menu, "choose", choose)
     menu.show_coverage(None, sample_db)
