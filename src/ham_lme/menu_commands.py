@@ -50,6 +50,8 @@ def read_command(screen):
         key = screen.get_wch()
         if key == "\x1b":
             return None
+        if key == "\x11":
+            return "q"
         if key in ENTER:
             return command.strip()
         if key in BACKSPACE:

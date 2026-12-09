@@ -1,7 +1,9 @@
 import curses
 import os
 import signal
+import select
 import termios
+import tty
 
 import pytest
 
@@ -45,6 +47,7 @@ class Screen:
     [":", "q", "\n", "y"],
     [":", "q", "!", "\n"],
     ["\x11", curses.KEY_LEFT, "\n"],
+    [":", "\x11", "y"],
 ])
 def test_global_quit_commands(keys):
     screen = Screen(keys)
@@ -166,6 +169,26 @@ def test_nested_terminal_policy_restores_outer_state():
             assert signal.getsignal(signal.SIGINT) == signal.SIG_IGN
         assert termios.tcgetattr(slave) == before
         assert signal.getsignal(signal.SIGINT) == handler
+    finally:
+        os.close(slave)
+        os.close(master)
+
+
+def test_flow_control_and_interrupt_keys_reach_reader():
+    master, slave = os.openpty()
+    try:
+        before = termios.tcgetattr(slave)
+        with terminal_policy.terminal_policy(slave):
+            # Curses uses cbreak; verify the policy survives that transition.
+            tty.setcbreak(slave)
+            os.write(master, b"\x11\x13\x03")
+            received = b""
+            while len(received) < 3:
+                ready, _, _ = select.select([slave], [], [], 2)
+                assert ready, "terminal driver consumed a control key"
+                received += os.read(slave, 3 - len(received))
+            assert received == b"\x11\x13\x03"
+        assert termios.tcgetattr(slave) == before
     finally:
         os.close(slave)
         os.close(master)
