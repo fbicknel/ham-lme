@@ -120,7 +120,7 @@ def test_managed_subset_dispatch(monkeypatch, action):
 
 def test_main_menu_is_learner_focused():
     _, items = menu.NAVIGATION_MENUS["main"]
-    assert [item.key for item in items] == ["new", "resume", "review", "coverage", "management", "quit"]
+    assert [item.key for item in items] == ["new", "resume", "review", "coverage", "management", "settings", "quit"]
     for name, (_, items) in menu.NAVIGATION_MENUS.items():
         keys = [item.key for item in items]
         assert len(keys) == len(set(keys))

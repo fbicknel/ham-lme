@@ -1,6 +1,7 @@
 """Reusable terminal selection controls, independent of examination content."""
 from dataclasses import dataclass
 import curses
+from .appearance import menu_appearance, navigation_style
 from .menu_layout import navigation_frame
 
 
@@ -119,12 +120,25 @@ class Selection:
 
 
 def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, informational=False,
-           navigation=False, initial_key=None):
+           navigation=False, initial_key=None, appearance=None):
     """Return a key or tuple of keys; None means cancelled.
 
-    Navigation menus are framed and omit search; data selectors retain their
-    existing compact rows, filtering, multiple selection and folding.
+    Navigation menus use saved or explicit preview appearance. Data selectors
+    retain their existing compact rows, filtering and folding.
     """
+    options = dict(multiple=multiple, selected=selected, on_fold=on_fold,
+                   informational=informational, navigation=navigation,
+                   initial_key=initial_key)
+    if navigation:
+        preferences = appearance if appearance is not None else menu_appearance()
+        with navigation_style(screen, preferences) as attributes:
+            return _choose(screen, title, items, **options, attributes=attributes,
+                           relaxed=preferences.spacing == "relaxed")
+    return _choose(screen, title, items, **options)
+
+
+def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
+            navigation, initial_key, attributes=None, relaxed=True):
     state = Selection(items, multiple=multiple, selected=selected, initial_key=initial_key)
     if navigation and (multiple or any(i.parent is not None for i in state.items)):
         raise ValueError("Navigation menus must be flat, single-choice menus")
@@ -142,12 +156,10 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, i
                 screen.addnstr(y, 0, value, width - 1, attr)
 
         if navigation:
-            frame = navigation_frame(state, title, height, width)
+            frame = navigation_frame(state, title, height, width, relaxed=relaxed)
             page = frame.page
-            attrs = {"title": curses.A_BOLD, "selected": curses.A_REVERSE,
-                     "disabled": curses.A_DIM, "normal": 0}
             for entry in frame.lines:
-                screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attrs[entry.role])
+                screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attributes[entry.role])
         else:
             line(0, title, curses.A_BOLD)
             line(1, "Search: " + state.query + ("_" if searching else ""))
