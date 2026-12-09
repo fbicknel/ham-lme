@@ -6,6 +6,7 @@ import random
 import textwrap
 import time
 from .config import load_config
+from .terminal_policy import interactive_wrapper
 from .figure_viewer import FigureManager
 from .desktop_viewer import DesktopViewer
 from .export import export_session
@@ -349,7 +350,7 @@ def run(path, sid, *, instant=False, active_right=False, show_active_mastery=Non
         with DesktopViewer() as backend:
             backend.check_available()
             with FigureManager(backend) as figures:
-                result = curses.wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery,load_config().idle_timeout_seconds,minutes,text_mastery)
+                result = interactive_wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery,load_config().idle_timeout_seconds,minutes,text_mastery)
         if result == "discarded":
             if new_examination:
                 discard_session(path, sid)
@@ -357,7 +358,7 @@ def run(path, sid, *, instant=False, active_right=False, show_active_mastery=Non
                 rollback_session(path, sid, checkpoint)
         if result != "time_expired":
             return result
-        action, minutes = curses.wrapper(expiration_choice, path, sid, menu)
+        action, minutes = interactive_wrapper(expiration_choice, path, sid, menu)
         if action is None:
             return result
         new_examination = action == "retake"

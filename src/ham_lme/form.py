@@ -1,6 +1,7 @@
 """Reusable single-screen terminal form controls."""
 from dataclasses import dataclass
 import curses
+from .menu_commands import read_menu_key
 
 
 @dataclass
@@ -45,9 +46,12 @@ def edit_form(screen, title, fields, validate):
                      curses.A_REVERSE if n == focus else 0)
         line(h-3, error)
         line(h-2, "Tab/Shift-Tab or Up/Down: field | Space: toggle")
-        line(h-1, "Left/Right: choice | Enter: next/activate | Esc: cancel")
+        line(h-1, "Left/Right: choice | Enter: next/activate | Esc: cancel | Ctrl-Q: quit")
         screen.refresh()
-        key = screen.get_wch()
+        text_field = focus < len(fields) and not isinstance(fields[focus].value, bool) and not fields[focus].choices
+        key = read_menu_key(screen, allow_command=not text_field)
+        if key is None:
+            continue
         if key == "\x1b":
             return None
         if key == curses.KEY_RESIZE:

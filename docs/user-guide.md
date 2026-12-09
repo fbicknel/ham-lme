@@ -23,6 +23,12 @@ Search is available in record lists (examinations, review histories, groups, sub
 
 The examination configuration form displays its settings together. Tab/Shift-Tab or Up/Down moves focus; Enter advances. Space toggles checkboxes, Left/Right changes choices, Backspace edits text and Ctrl-U clears text. At the final action row, Left/Right selects Start, Save or Cancel and Enter activates it. Escape returns to the preceding step without creating an examination. Save retains the selected population and presentation options for interactive Resume without starting a sitting. Discarding that later sitting restores its entry checkpoint rather than deleting the saved examination.
 
+### Quit from any menu depth
+
+Ctrl-Q and :q (followed by Enter) request application exit with a confirmation that defaults to No. :q! followed by Enter exits without asking. q/Esc retains its normal Back behavior. Colon commands work in menu navigation and non-text form controls; while editing a search, filename, name or other text field, colon is literal text and Ctrl-Q remains available. Confirmed quit discards unsaved menu drafts, never deletes or rolls back previously saved examinations or learner history. Active examination screens retain their existing session-exit controls.
+
+Interactive curses sessions temporarily disable terminal XON/XOFF software flow control (IXON, IXOFF and IXANY where supported), disable VINTR, ignore SIGINT and reserve SIGUSR1/SIGUSR2 as no-ops. SIGHUP, SIGQUIT, SIGTERM, SIGTSTP and other terminal settings are unchanged. Original terminal attributes and signal dispositions are restored on normal return or Python exception unwinding; SIGKILL and other abrupt fatal termination cannot guarantee cleanup. Noninteractive commands are unaffected. If necessary, recover a terminal after abrupt termination using `stty sane`.
+
 ## Choose a study mode
 
 | Command | Purpose |

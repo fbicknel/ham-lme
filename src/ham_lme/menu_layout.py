@@ -42,8 +42,8 @@ def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=
             lines.append(MenuLine(y, x, text[:usable - x], role))
 
     count = max(1, len(state.visible))
-    footer = ("Up/Down move (j/k) | Right/l open | Left/h back | Enter | Esc/Q"
-              if hierarchical else "Up/Down move | Enter select | Esc/Q back")
+    footer = ("Up/Down move (j/k) | Right/l open | Left/h back | Enter | Esc/Q | ^Q quit"
+              if hierarchical else "Up/Down move | Enter select | Esc/Q back | ^Q quit")
     if height < 7 or usable < 12:
         # A tiny terminal still permits navigation without overlapping rows.
         page = max(1, height - 2)
@@ -200,7 +200,7 @@ def cascade_frame(ancestors, state, title, children, height, width, *, relaxed=T
             lines.append(MenuLine(panel["anchor"], panel["x"] + panel["width"],
                                   "--->", "canvas"))
     page = frames[active_index]["page"]
-    guidance = "Up/Down move (j/k) | Right/l open | Left/h back | Enter | Esc/Q"
+    guidance = "Up/Down move (j/k) | Right/l open | Left/h back | Enter | Esc/Q | ^Q quit"
     if len(state.visible) > page:
         guidance = f"{state.index + 1}/{len(state.visible)} | " + guidance
     lines.append(MenuLine(height - 1, max(0, (usable - len(guidance)) // 2),

@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #187, 655 tests passing locally (owner report). Published release baseline: v1.3.0 (2026-12-09); IIIa acceptance complete.
+Accepted development baseline: PR #188, 660 tests passing locally (owner report). Published release baseline: v1.3.0 (2026-12-09); IIIa acceptance complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -36,6 +36,7 @@ Owner-approved follow-up before IIIb. Keep IIIb scope unchanged; deliver focused
 - #175: separate menu content, navigation, layout and palette; use a shared renderer, with centered framed navigation menus and compact searchable data selectors. Simplify main menu to New, Resume, Review, Repertoire coverage, Manage, Settings and Quit. Move fixed-subset start under New, maintenance under Manage.
 - Restore selection by stable identity and unwind one menu level at a time. Selective search remains in scope: retain explicit filtering for record lists and potentially large reports, omit it on short fixed-choice menus, pool selection and summary/notice screens. Owner deferred first-letter cycling and Q-prefix cycling on 2026-12-09; preserve existing Vim-style keys and Q/Esc back behavior. Owner requires h/Left and l/Right for hierarchy navigation in addition to j/k and Up/Down, with ASCII connectors between adjacent panels. Owner requires stationary panels during vertical movement; reserve preview space and show the ancestor chain when width permits, with horizontal shifts on depth changes and predictable narrow-screen fallback. May revisit optional alphabetic navigation later.
 - Settings: independent palette (classic blue/yellow, contemporary, midnight, monochrome/terminal-compatible fallback), centered/cascading layout and compact/relaxed spacing. Preview, explicit save/cancel, responsive small-terminal fallback, local persistence without discarding unrelated configuration or comments. Named color palettes must color the menu panel, not the whole terminal; use a black surrounding canvas with neutral guidance. Default palette/layout choices to be confirmed during design if needed.
+- Owner-approved global menu quit: Ctrl-Q and :q confirm (default No), :q! bypasses confirmation. Keep text editing literal and active examination exit distinct. Scoped interactive terminal policy disables software flow control and VINTR, ignores SIGINT/USR1/USR2, preserves other signals and restores original state on normal/exceptional exit.
 - Defer arbitrary themes, general learning-policy/examination-default editors, graphical UI and broad examination-screen redesign. Preserve all existing actions, CLI compatibility and learner evidence.
 - Acceptance: focused renderer/navigation/settings regressions, owner terminal acceptance including small/resized terminals, keyboard behavior, persistence and all existing learner actions; signed v1.4.0 release verification before IIIb.
 
