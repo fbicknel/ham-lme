@@ -19,6 +19,8 @@ from .config import load_config
 from .tui import run
 from .study_timer import StudyTimer
 
+_SAVED = object()
+
 POOLS = (Item("T", "Technician"), Item("G", "General"), Item("E", "Amateur Extra"))
 
 
@@ -147,7 +149,7 @@ def choose_at(screen, title, items, previous=None, **kwargs):
     return choose(screen, title, items, **kwargs)
 
 
-def new_exam(screen, path, *, pools=None, coverage=False):
+def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None):
     scope = pools
     config = at = population = None
     fields = None
@@ -200,7 +202,7 @@ def new_exam(screen, path, *, pools=None, coverage=False):
     if adaptive:
         kwargs.update(adaptive=True, mastery_policy=config.policy, wider=population)
     sid = create_session(path, questions, **kwargs)
-    return None if action == "save" else (sid, dict(new_examination=True, **options,
+    return saved_result if action == "save" else (sid, dict(new_examination=True, **options,
         **study_options(values.get("minutes", ""))))
 
 def coverage_percent(count, total):
@@ -213,20 +215,27 @@ def coverage_percent(count, total):
 
 def show_coverage(screen, path):
     from .coverage import coverage_report
-    report = coverage_report(path)
-    items = []
-    for label, row in [("Total", report), *report["classes"].items()]:
-        total = row["population"]
-        practiced = coverage_percent(row["answered"], total)
-        allocated = coverage_percent(row["allocated"], total)
-        items.append(Item(label, f"{label}: Practiced: {practiced} | Exam coverage: {allocated}", enabled=bool(total)))
-    selected = choose(screen, "Repertoire coverage", items)
-    if selected is None:
-        return None
-    pools = tuple(k for k, row in report["classes"].items() if row["population"] and (selected == "Total" or selected == k))
-    if pools:
-        return new_exam(screen, path, pools=pools, coverage=True)
-    return None
+    initial = None
+    while True:
+        report = coverage_report(path)
+        items = []
+        for label, row in [("Total", report), *report["classes"].items()]:
+            total = row["population"]
+            practiced = coverage_percent(row["answered"], total)
+            allocated = coverage_percent(row["allocated"], total)
+            items.append(Item(label, f"{label}: Practiced: {practiced} | Exam coverage: {allocated}", enabled=bool(total)))
+        selected = choose_at(screen, "Repertoire coverage", items, initial)
+        if selected is None:
+            return None
+        initial = selected
+        pools = tuple(k for k, row in report["classes"].items() if row["population"] and (selected == "Total" or selected == k))
+        if not pools:
+            return None
+        result = new_exam(screen, path, pools=pools, coverage=True, saved_result=_SAVED)
+        if result is _SAVED:
+            return None
+        if result is not None:
+            return result
 
 
 def new_group(screen, path):
@@ -262,7 +271,7 @@ def new_group(screen, path):
            [Item("back", "Back")])
 
 def manage_groups(screen, path):
-    from .groups import list_groups, group_details, rename_group, archive_group, group_progress, verify_group, repair_group
+    from .groups import list_groups
     initial = None
     while True:
         groups = list_groups(path, include_archived=True)
@@ -276,11 +285,20 @@ def manage_groups(screen, path):
             return None
         initial = key
         gid = int(key)
+        result = manage_group_actions(screen, path, gid)
+        if result is not None:
+            return result
+
+
+def manage_group_actions(screen, path, gid):
+    from .groups import group_details
+    initial = None
+    while True:
         group = group_details(path, gid)
         members = {r["id"]: r for r in list_sessions(path, include_archived=True)}
         rows = [members[sid] for sid in group["session_ids"] if sid in members]
         unfinished = [r for r in rows if not r["completed"] and not r["archived"]]
-        action = choose(screen, group["name"], [
+        action = choose_at(screen, group["name"], [
             Item("next", "Resume next unfinished examination", enabled=bool(unfinished) and not group["archived_at"]),
             Item("members", "View members", f"{sum(bool(r['completed']) for r in rows)}/{len(rows)} completed"),
             Item("results", "Collective progress and results"),
@@ -289,55 +307,73 @@ def manage_groups(screen, path):
             Item("rename", "Rename group"),
             Item("restore" if group["archived_at"] else "archive",
                  "Restore group" if group["archived_at"] else "Archive group"),
-            Item("back", "Back")])
-        if action == "next":
-            minutes = prompt(screen, "Study minutes (blank = unlimited)")
-            if minutes is not None:
-                sid = unfinished[0]["id"]
-                return sid, dict(presentation_options(path, sid), **study_options(minutes))
-        elif action == "members":
-            choose(screen, group["name"], [
-                Item(str(r["id"]), r["name"] or "(unnamed)",
-                     "Archived" if r["archived"] else "Completed" if r["completed"] else "Unfinished")
-                for r in rows] or [Item("back", "Back")])
-        elif action == "repair":
-            maximum = prompt(screen, "Maximum questions per repair examination", "50")
-            if maximum is not None:
-                if not maximum.isdecimal() or int(maximum) < 1:
-                    raise ValueError("Maximum questions must be positive")
-                mode = choose(screen, "Repair examination mode", [
-                    Item("adaptive", "Adaptive"), Item("conventional", "Conventional")])
-                if mode is not None:
-                    created = repair_group(path, gid, int(maximum),
-                        adaptive=mode == "adaptive", mastery_policy=load_config().policy)
-                    choose(screen, "Allocation repair", [
-                        Item("back", f"{len(created)} repair examinations created")])
-        elif action == "verify":
-            report = verify_group(path, gid)
-            items = [Item("summary", "Allocation valid" if report["valid"] else "Allocation discrepancies",
-                          f"{report['allocated']}/{report['target']} target revisions allocated")]
-            for kind in ("missing", "unexpected", "duplicates"):
-                for qid in report[kind]:
-                    detail = (", ".join(map(str, report[kind][qid]))
-                              if kind == "duplicates" else "")
-                    items.append(Item(f"{kind}:{qid}", f"{kind.title()} revision {qid}", detail))
-            choose(screen, group["name"] + " | Allocation verification", items)
-        elif action == "results":
-            report = group_progress(path, gid)
-            accuracy = "n/a" if report["accuracy"] is None else f"{report['accuracy']:.1%}"
-            choose(screen, group["name"] + " | Collective results", [
-                Item("completed", "Examinations completed", f"{report['completed']}/{report['members']}"),
-                Item("archived", "Archived members", str(report["archived"])),
-                Item("allocated", "Target allocated", f"{report['allocated']}/{report['target']}"),
-                Item("practiced", "Target practiced in group", f"{report['practiced']}/{report['target']}"),
-                Item("mastered", "Target mastered (all examinations)", f"{report['globally_mastered']}/{report['target']}"),
-                Item("accuracy", "Group attempt accuracy (includes fillers)", f"{report['correct']}/{report['attempts']} ({accuracy})")])
-        elif action == "rename":
-            name = prompt(screen, "Group name", group["name"])
-            if name is not None:
-                rename_group(path, gid, name)
-        elif action in ("archive", "restore"):
-            archive_group(path, gid, action == "archive")
+            Item("back", "Back")], initial, navigation=True)
+        if action in (None, "back"):
+            return None
+        initial = action
+        try:
+            result = execute_group_action(screen, path, gid, group, rows, unfinished, action)
+            if result is not None:
+                return result
+            if action in ("archive", "restore"):
+                initial = "restore" if action == "archive" else "archive"
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            choose(screen, "Error: " + str(exc), [Item("back", "Back")])
+
+
+def execute_group_action(screen, path, gid, group, rows, unfinished, action):
+    from .groups import rename_group, archive_group, group_progress, verify_group, repair_group
+    if action == "next":
+        minutes = prompt(screen, "Study minutes (blank = unlimited)")
+        if minutes is not None:
+            sid = unfinished[0]["id"]
+            return sid, dict(presentation_options(path, sid), **study_options(minutes))
+    elif action == "members":
+        choose(screen, group["name"], [
+            Item(str(r["id"]), r["name"] or "(unnamed)",
+                 "Archived" if r["archived"] else "Completed" if r["completed"] else "Unfinished")
+            for r in rows] or [Item("back", "Back")])
+    elif action == "repair":
+        result = collect_steps(
+            lambda earlier, previous: prompt(screen, "Maximum questions per repair examination", previous or "50"),
+            lambda earlier, previous: choose_at(screen, "Repair examination mode", [
+                Item("adaptive", "Adaptive"), Item("conventional", "Conventional")], previous),
+        )
+        if result is not None:
+            maximum, mode = result
+            if not maximum.isdecimal() or int(maximum) < 1:
+                raise ValueError("Maximum questions must be positive")
+            created = repair_group(path, gid, int(maximum),
+                adaptive=mode == "adaptive", mastery_policy=load_config().policy)
+            choose(screen, "Allocation repair", [
+                Item("back", f"{len(created)} repair examinations created")])
+    elif action == "verify":
+        report = verify_group(path, gid)
+        items = [Item("summary", "Allocation valid" if report["valid"] else "Allocation discrepancies",
+                      f"{report['allocated']}/{report['target']} target revisions allocated")]
+        for kind in ("missing", "unexpected", "duplicates"):
+            for qid in report[kind]:
+                detail = (", ".join(map(str, report[kind][qid]))
+                          if kind == "duplicates" else "")
+                items.append(Item(f"{kind}:{qid}", f"{kind.title()} revision {qid}", detail))
+        choose(screen, group["name"] + " | Allocation verification", items)
+    elif action == "results":
+        report = group_progress(path, gid)
+        accuracy = "n/a" if report["accuracy"] is None else f"{report['accuracy']:.1%}"
+        choose(screen, group["name"] + " | Collective results", [
+            Item("completed", "Examinations completed", f"{report['completed']}/{report['members']}"),
+            Item("archived", "Archived members", str(report["archived"])),
+            Item("allocated", "Target allocated", f"{report['allocated']}/{report['target']}"),
+            Item("practiced", "Target practiced in group", f"{report['practiced']}/{report['target']}"),
+            Item("mastered", "Target mastered (all examinations)", f"{report['globally_mastered']}/{report['target']}"),
+            Item("accuracy", "Group attempt accuracy (includes fillers)", f"{report['correct']}/{report['attempts']} ({accuracy})")])
+    elif action == "rename":
+        name = prompt(screen, "Group name", group["name"])
+        if name is not None:
+            rename_group(path, gid, name)
+    elif action in ("archive", "restore"):
+        archive_group(path, gid, action == "archive")
+    return None
 
 
 # Stable menu keys are independent of visible labels. Settings is added with
@@ -381,24 +417,32 @@ NAVIGATION_MENUS = {
 def managed_subset_action(screen, path, action):
     if action == "save-managed":
         return export_subset(screen, path, managed=True)
-    names = members(path)
-    if not names:
-        choose(screen, "No managed subsets", [Item("back", "Back")])
-        return None
-    name = choose(screen, "Select subset", [Item(n, n) for n in names])
-    if name is None:
-        return None
-    if action == "start-managed":
-        return subset_exam(screen, path, str(member_path(path, name)))
-    if action == "rename-managed":
-        new = prompt(screen, "New subset name", name)
-        if new:
-            rename_member(path, name, new)
-    elif action == "delete-managed":
-        confirmation = prompt(screen, f"Delete {name}? Type DELETE")
-        if confirmation == "DELETE":
-            delete_member(path, name)
-    return None
+    initial = None
+    while True:
+        names = members(path)
+        if not names:
+            choose(screen, "No managed subsets", [Item("back", "Back")])
+            return None
+        name = choose_at(screen, "Select subset", [Item(n, n) for n in names], initial)
+        if name is None:
+            return None
+        initial = name
+        if action == "start-managed":
+            result = subset_exam(screen, path, str(member_path(path, name)), saved_result=_SAVED)
+            if result is _SAVED:
+                return None
+            if result is not None:
+                return result
+        elif action == "rename-managed":
+            new = prompt(screen, "New subset name", name)
+            if new:
+                rename_member(path, name, new)
+                return None
+        elif action == "delete-managed":
+            confirmation = prompt(screen, f"Delete {name}? Type DELETE")
+            if confirmation == "DELETE":
+                delete_member(path, name)
+                return None
 
 
 def execute_action(screen, path, action):
@@ -534,17 +578,27 @@ def manage(screen, path):
                       ("Archived | " if r["archived"] else "") +
                       ("Completed" if r["completed"] else "Unfinished") +
                       f' | {r["created"]}') for r in rows]
-        key = choose(screen, "Manage examinations", items, initial_key=initial)
+        key = choose_at(screen, "Manage examinations", items, initial)
         if key is None:
             return
         initial = key
-        row = next(r for r in rows if str(r["id"]) == key)
-        sid = row["id"]
+        manage_exam_actions(screen, path, int(key))
+
+
+def manage_exam_actions(screen, path, sid):
+    initial = None
+    while True:
+        row = next((r for r in list_sessions(path, include_archived=True) if r["id"] == sid), None)
+        if row is None:
+            return
         label = f'#{sid} {row["name"] or "(unnamed)"}'
-        action = choose(screen, label, [
+        action = choose_at(screen, label, [
             Item("rename", "Rename"),
             Item("restore", "Restore") if row["archived"] else Item("archive", "Archive"),
-            Item("delete", "Delete permanently"), Item("back", "Back")])
+            Item("delete", "Delete permanently"), Item("back", "Back")], initial, navigation=True)
+        if action in (None, "back"):
+            return
+        initial = action
         try:
             if action == "rename":
                 name = prompt(screen, "Name (empty clears)", row["name"] or "")
@@ -552,15 +606,17 @@ def manage(screen, path):
                     rename_session(path, sid, name.strip() or None)
             elif action in ("archive", "restore"):
                 archive_session(path, sid, action == "archive")
+                initial = "restore" if action == "archive" else "archive"
             elif action == "delete":
                 confirmation = prompt(screen, f"Delete {label} permanently? Type DELETE {sid}")
                 if confirmation == f"DELETE {sid}":
                     discard_session(path, sid)
+                    return
         except (ValueError, OSError, sqlite3.Error) as exc:
             choose(screen, "Error: " + str(exc), [Item("back", "Back")])
 
 
-def subset_exam(screen, path, source=None):
+def subset_exam(screen, path, source=None, *, saved_result=None):
     filename = source
     questions = config = fields = None
     field_source = None
@@ -603,7 +659,7 @@ def subset_exam(screen, path, source=None):
     if mode == "adaptive":
         kwargs.update(adaptive=True, mastery_policy=config.policy, wider=[])
     sid = create_session(path, questions, **kwargs)
-    return None if action == "save" else (sid, dict(new_examination=True, **options,
+    return saved_result if action == "save" else (sid, dict(new_examination=True, **options,
         **study_options(values.get("minutes", ""))))
 
 def export_subset(screen, path, managed=False):
@@ -613,13 +669,16 @@ def export_subset(screen, path, managed=False):
         return
     items = [Item(str(r["id"]), r["name"] or "(unnamed)",
                   f'#{r["id"]} | {r["population"]} questions') for r in rows]
-    sid = choose(screen, "Save original examination population", items)
-    if sid is None:
-        return
-    output = prompt(screen, "New subset name" if managed else "New subset JSON file",
-                    f"subset-{sid}" if managed else f"subset-{sid}.json")
-    if not output:
-        return
+    initial = None
+    while True:
+        sid = choose_at(screen, "Save original examination population", items, initial)
+        if sid is None:
+            return
+        initial = sid
+        output = prompt(screen, "New subset name" if managed else "New subset JSON file",
+                        f"subset-{sid}" if managed else f"subset-{sid}.json")
+        if output:
+            break
     if managed:
         target = member_path(path, output)
         library_dir(path).mkdir(parents=True, exist_ok=True)

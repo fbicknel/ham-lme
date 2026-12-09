@@ -102,7 +102,7 @@ def test_managed_subset_dispatch(monkeypatch, action):
     monkeypatch.setattr(menu, "members", lambda path: ["Example"])
     monkeypatch.setattr(menu, "choose", lambda *a: "Example")
     monkeypatch.setattr(menu, "member_path", lambda *a: "example.json")
-    monkeypatch.setattr(menu, "subset_exam", lambda *a: calls.append(("start", a[-1])) or (7, {}))
+    monkeypatch.setattr(menu, "subset_exam", lambda *a, **kw: calls.append(("start", a[-1])) or (7, {}))
     monkeypatch.setattr(menu, "export_subset", lambda *a, **kw: calls.append(("save", kw["managed"])))
     monkeypatch.setattr(menu, "rename_member", lambda *a: calls.append(("rename", *a[1:])))
     monkeypatch.setattr(menu, "delete_member", lambda *a: calls.append(("delete", a[-1])))
