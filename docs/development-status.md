@@ -47,7 +47,9 @@ Current slice: audit menu reports/notices/dialogs. All menu navigation, group me
 
 Owner reports all repertoire coverage rows n/a and unselectable after #195 acceptance. Investigation: coverage only counts currently effective non-synthetic questions, and empty rows are deliberately disabled. Root cause of owner's zero eligible population is unverified; request same-database CLI coverage and pool status diagnostics. This slice replaces the all-disabled screen with an actionable notice, and adds end-to-end coverage menu regressions against temporary populated official-mode and empty/expired fixtures. Do not alter pool eligibility or learner evidence.
 
-Next: review, merge and local regression acceptance, diagnose owner coverage discrepancy, then integrated manual terminal/learner verification of IIIa.2; address any reported defects before preparing the signed v1.4.1 release. IIIb scope unchanged.
+PR #196 merged; Tests CI on the exact head reported 761 passed, 3 skipped; Release packages CI passed. Owner reported 762 passed, 2 failed, both empty coverage notice assertions. The original test inspected raw draw calls including borders and padding; wrapping depends on the temporary database path. A path that splits the command across rows reproduces the fragile assertion. Corrective PR exercises deterministic split-command paths in regular and narrow terminal sizes, strips decorative borders and normalizes whitespace, and checks scrollable content. No application change. #196 is not accepted; last accepted baseline remains #195 (747 local passes).
+
+Next: review, merge and local regression acceptance of the corrective PR, diagnose owner coverage discrepancy, then integrated manual terminal/learner verification of IIIa.2; address any reported defects before preparing the signed v1.4.1 release. IIIb scope unchanged.
 
 
 ## Recovery
