@@ -10,7 +10,7 @@ def test_subset_menu_start(monkeypatch):
     questions = [object()]
     monkeypatch.setattr(menu,"prompt",lambda *a: "subset.json")
     monkeypatch.setattr(menu,"load_subset",lambda *a: questions)
-    monkeypatch.setattr(menu,"choose",lambda *a: "conventional")
+    monkeypatch.setattr(menu,"choose",lambda *a, **kw: "conventional")
     monkeypatch.setattr(menu,"edit_form",lambda *a: ("start",dict(name="Study",
         instant=True,active_right=False,show_active_mastery=False)))
     def create(path, population, **kwargs):
@@ -24,7 +24,7 @@ def test_subset_menu_start(monkeypatch):
 def test_export_subset_menu(monkeypatch):
     monkeypatch.setattr(menu,"list_sessions",lambda *a,**kw: [
         dict(id=3,name="Study",population=5)])
-    monkeypatch.setattr(menu,"choose",lambda *a: "3")
+    monkeypatch.setattr(menu,"choose",lambda *a, **kw: "3")
     monkeypatch.setattr(menu,"prompt",lambda *a: "study.json")
     calls = []
     monkeypatch.setattr(menu,"save_subset",lambda path,sid,output: calls.append((sid,str(output))))

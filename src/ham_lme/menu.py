@@ -157,7 +157,7 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None):
 
     def pick_pools(earlier, previous):
         return choose(screen, "Select question pools", POOLS, multiple=True,
-                      selected=previous if previous is not None else tuple(p.key for p in POOLS)) or None
+                      selected=previous if previous is not None else tuple(p.key for p in POOLS), searchable=False) or None
 
     def pick_mode(earlier, previous):
         nonlocal scope, config, at, population
@@ -169,7 +169,7 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None):
             items = focus_items(db, population, at, config.retention)
         if coverage:
             items = [i for i in items if i.key in ("weak", "due", "both")]
-        return choose_at(screen, "Study options" if coverage else "Select examination type", items, previous)
+        return choose_at(screen, "Study options" if coverage else "Select examination type", items, previous, searchable=False)
 
     def configure(earlier, previous):
         nonlocal fields
@@ -225,7 +225,7 @@ def show_coverage(screen, path):
             practiced = coverage_percent(row["answered"], total)
             allocated = coverage_percent(row["allocated"], total)
             items.append(Item(label, f"{label}: Practiced: {practiced} | Exam coverage: {allocated}", enabled=bool(total)))
-        selected = choose_at(screen, "Repertoire coverage", items, initial)
+        selected = choose_at(screen, "Repertoire coverage", items, initial, searchable=False)
         if selected is None:
             return None
         initial = selected
@@ -244,15 +244,15 @@ def new_group(screen, path):
 
     def pick_pools(earlier, previous):
         return choose(screen, "Select group question pools", POOLS, multiple=True,
-                      selected=previous if previous is not None else tuple(p.key for p in POOLS)) or None
+                      selected=previous if previous is not None else tuple(p.key for p in POOLS), searchable=False) or None
 
     def pick_coverage(earlier, previous):
         return choose_at(screen, "Group coverage", [
-            Item("full", "Entire repertoire"), Item("unallocated", "Unexamined questions only")], previous)
+            Item("full", "Entire repertoire"), Item("unallocated", "Unexamined questions only")], previous, searchable=False)
 
     def pick_mode(earlier, previous):
         return choose_at(screen, "Group examination type", [
-            Item("adaptive", "Adaptive"), Item("conventional", "Conventional")], previous)
+            Item("adaptive", "Adaptive"), Item("conventional", "Conventional")], previous, searchable=False)
 
     result = collect_steps(
         pick_pools, pick_coverage, pick_mode,
@@ -269,7 +269,7 @@ def new_group(screen, path):
                          mastery_policy=load_config().policy if mode == "adaptive" else None)
     details = group_details(path, gid)
     choose(screen, f"Saved {len(details['session_ids'])} examinations, {len(details['target_ids'])} questions",
-           [Item("back", "Back")])
+           [Item("back", "Back")], searchable=False)
 
 def manage_groups(screen, path):
     from .groups import list_groups
@@ -277,7 +277,7 @@ def manage_groups(screen, path):
     while True:
         groups = list_groups(path, include_archived=True)
         if not groups:
-            choose(screen, "No examination groups", [Item("back", "Back")])
+            choose(screen, "No examination groups", [Item("back", "Back")], searchable=False)
             return None
         key = choose(screen, "Manage examination groups", [
             Item(str(g["id"]), g["name"], "Archived" if g["archived_at"] else "")
@@ -319,7 +319,7 @@ def manage_group_actions(screen, path, gid):
             if action in ("archive", "restore"):
                 initial = "restore" if action == "archive" else "archive"
         except (ValueError, OSError, sqlite3.Error) as exc:
-            choose(screen, "Error: " + str(exc), [Item("back", "Back")])
+            choose(screen, "Error: " + str(exc), [Item("back", "Back")], searchable=False)
 
 
 def execute_group_action(screen, path, gid, group, rows, unfinished, action):
@@ -333,12 +333,12 @@ def execute_group_action(screen, path, gid, group, rows, unfinished, action):
         choose(screen, group["name"], [
             Item(str(r["id"]), r["name"] or "(unnamed)",
                  "Archived" if r["archived"] else "Completed" if r["completed"] else "Unfinished")
-            for r in rows] or [Item("back", "Back")])
+            for r in rows] or [Item("back", "Back")], searchable=bool(rows))
     elif action == "repair":
         result = collect_steps(
             lambda earlier, previous: prompt(screen, "Maximum questions per repair examination", previous or "50"),
             lambda earlier, previous: choose_at(screen, "Repair examination mode", [
-                Item("adaptive", "Adaptive"), Item("conventional", "Conventional")], previous),
+                Item("adaptive", "Adaptive"), Item("conventional", "Conventional")], previous, searchable=False),
         )
         if result is not None:
             maximum, mode = result
@@ -347,7 +347,7 @@ def execute_group_action(screen, path, gid, group, rows, unfinished, action):
             created = repair_group(path, gid, int(maximum),
                 adaptive=mode == "adaptive", mastery_policy=load_config().policy)
             choose(screen, "Allocation repair", [
-                Item("back", f"{len(created)} repair examinations created")])
+                Item("back", f"{len(created)} repair examinations created")], searchable=False)
     elif action == "verify":
         report = verify_group(path, gid)
         items = [Item("summary", "Allocation valid" if report["valid"] else "Allocation discrepancies",
@@ -367,7 +367,7 @@ def execute_group_action(screen, path, gid, group, rows, unfinished, action):
             Item("allocated", "Target allocated", f"{report['allocated']}/{report['target']}"),
             Item("practiced", "Target practiced in group", f"{report['practiced']}/{report['target']}"),
             Item("mastered", "Target mastered (all examinations)", f"{report['globally_mastered']}/{report['target']}"),
-            Item("accuracy", "Group attempt accuracy (includes fillers)", f"{report['correct']}/{report['attempts']} ({accuracy})")])
+            Item("accuracy", "Group attempt accuracy (includes fillers)", f"{report['correct']}/{report['attempts']} ({accuracy})")], searchable=False)
     elif action == "rename":
         name = prompt(screen, "Group name", group["name"])
         if name is not None:
@@ -422,7 +422,7 @@ def managed_subset_action(screen, path, action):
     while True:
         names = members(path)
         if not names:
-            choose(screen, "No managed subsets", [Item("back", "Back")])
+            choose(screen, "No managed subsets", [Item("back", "Back")], searchable=False)
             return None
         name = choose_at(screen, "Select subset", [Item(n, n) for n in names], initial)
         if name is None:
@@ -471,7 +471,7 @@ def select_existing_exam(screen, path, action):
     from .groups import fold_group
     items = grouped_picker(path, list_sessions(path, include_archived=True), action)
     if not items:
-        choose(screen, "No eligible examinations", [Item("back", "Back")])
+        choose(screen, "No eligible examinations", [Item("back", "Back")], searchable=False)
         return None
 
     def folded(key, value):
@@ -520,7 +520,7 @@ def prepare_existing_exam(screen, path, action, sid):
         population, _ = review_population(db, sid)
         items = focus_items(db, population, at, config.retention, review=True)
     result = collect_steps(
-        lambda earlier, previous: choose_at(screen, "Review population", items, previous),
+        lambda earlier, previous: choose_at(screen, "Review population", items, previous, searchable=False),
         lambda earlier, previous: prompt(screen, "Study minutes (blank = unlimited)"),
     )
     if result is None:
@@ -566,7 +566,7 @@ def select_action(screen, path, navigation=None):
             if result is not None:
                 return result
         except (ValueError, OSError, sqlite3.Error) as exc:
-            choose(screen, "Error: " + str(exc), [Item("back", "Back")])
+            choose(screen, "Error: " + str(exc), [Item("back", "Back")], searchable=False)
 
 
 def launch(path):
@@ -586,7 +586,7 @@ def manage(screen, path):
     while True:
         rows = list_sessions(path, include_archived=True)
         if not rows:
-            choose(screen, "No retained examinations", [Item("back", "Back")])
+            choose(screen, "No retained examinations", [Item("back", "Back")], searchable=False)
             return
         items = [Item(str(r["id"]), r["name"] or "(unnamed)",
                       f'#{r["id"]} | ' +
@@ -628,7 +628,7 @@ def manage_exam_actions(screen, path, sid):
                     discard_session(path, sid)
                     return
         except (ValueError, OSError, sqlite3.Error) as exc:
-            choose(screen, "Error: " + str(exc), [Item("back", "Back")])
+            choose(screen, "Error: " + str(exc), [Item("back", "Back")], searchable=False)
 
 
 def subset_exam(screen, path, source=None, *, saved_result=None):
@@ -648,7 +648,7 @@ def subset_exam(screen, path, source=None, *, saved_result=None):
         questions = load_subset(path, Path(filename).expanduser())
         return choose_at(screen, f"Fixed subset: {len(questions)} questions",
                          [Item("adaptive", "Adaptive examination"),
-                          Item("conventional", "Conventional examination")], previous)
+                          Item("conventional", "Conventional examination")], previous, searchable=False)
 
     def configure(earlier, previous):
         nonlocal config, fields, field_source
@@ -680,7 +680,7 @@ def subset_exam(screen, path, source=None, *, saved_result=None):
 def export_subset(screen, path, managed=False):
     rows = list_sessions(path, include_archived=True)
     if not rows:
-        choose(screen, "No retained examinations", [Item("back", "Back")])
+        choose(screen, "No retained examinations", [Item("back", "Back")], searchable=False)
         return
     items = [Item(str(r["id"]), r["name"] or "(unnamed)",
                   f'#{r["id"]} | {r["population"]} questions') for r in rows]
@@ -700,7 +700,7 @@ def export_subset(screen, path, managed=False):
     else:
         target = Path(output).expanduser()
     save_subset(path, int(sid), target)
-    choose(screen, "Subset saved: " + output, [Item("back", "Back")])
+    choose(screen, "Subset saved: " + output, [Item("back", "Back")], searchable=False)
 
 
 def subset_library(screen, path):
@@ -712,7 +712,7 @@ def subset_library(screen, path):
             Item("save-managed", "Save examination as subset"),
             Item("rename-managed", "Rename subset"),
             Item("delete-managed", "Delete subset")],
-            initial_key=initial)
+            initial_key=initial, searchable=False)
         if action is None:
             return None
         initial = action

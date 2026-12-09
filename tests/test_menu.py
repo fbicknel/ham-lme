@@ -109,8 +109,9 @@ def test_focus_counts(tmp_path):
 
 
 def test_coverage_menu_unique_keys(sample_db, monkeypatch):
-    def choose(screen, title, items, *, informational=False):
+    def choose(screen, title, items, *, informational=False, searchable=True):
         assert not informational
+        assert not searchable
         assert [item.key for item in items] == ["Total", "T", "G", "E"]
         assert all("Practiced:" in item.label and "Exam coverage:" in item.label for item in items)
         return None
@@ -157,8 +158,9 @@ def test_coverage_menu_summary(monkeypatch):
     empty = dict(population=0, answered=0, allocated=0)
     monkeypatch.setattr(coverage, "coverage_report",
                         lambda path: dict(row, classes={"T": row, "G": empty}))
-    def choose(screen, title, items, *, informational=False):
+    def choose(screen, title, items, *, informational=False, searchable=True):
         assert not informational
+        assert not searchable
         assert [i.label for i in items] == [
             "Total: Practiced: 35% | Exam coverage: 99%",
             "T: Practiced: 35% | Exam coverage: 99%",
@@ -194,7 +196,7 @@ def test_coverage_study_scope(monkeypatch, selection, expected):
     row = dict(population=10, answered=3, allocated=5)
     empty = dict(population=0, answered=0, allocated=0)
     monkeypatch.setattr(coverage, "coverage_report", lambda path: dict(row, classes={"T": row, "G": empty, "E": row}))
-    monkeypatch.setattr(menu, "choose", lambda *a: selection)
+    monkeypatch.setattr(menu, "choose", lambda *a, **kw: selection)
     calls = []
     monkeypatch.setattr(menu, "new_exam", lambda *a, **kw: calls.append(kw) or (7, {}))
     assert menu.show_coverage(None, "db") == ((7, {}) if expected else None)

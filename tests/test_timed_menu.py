@@ -17,7 +17,7 @@ def test_study_validation():
 
 def test_timed_subset(monkeypatch):
     monkeypatch.setattr(menu,"load_subset",lambda *a: [object()])
-    monkeypatch.setattr(menu,"choose",lambda *a: "conventional")
+    monkeypatch.setattr(menu,"choose",lambda *a, **kw: "conventional")
     monkeypatch.setattr(menu,"edit_form",lambda *a: ("start",dict(name="Study",
         minutes="5",instant=True,active_right=False,show_active_mastery=False)))
     def create(*a,**kw):

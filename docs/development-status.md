@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #185.
-- Last owner-reported local test count: 629 passing.
+- Last owner-accepted PR: #187.
+- Last owner-reported local test count: 655 passing.
 - Release baseline: v1.3.0 (published 2026-12-09).
 - Current milestone: IIIa.1, interface architecture (v1.4.0 target); IIIa complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -27,11 +27,11 @@ PR #183 merged; owner requested localized palette panels and correction of the b
 
 PR #185 accepted with 629 local passes; owner says cascading menus look OK, requests ASCII lineage and full Vim/arrow horizontal movement.
 
-PR #186 merged (expected 645 local tests, owner count not yet reported). Owner reports disruptive recentering during vertical navigation in cascading layout and requests stationary active panels, adjacent previews and visible deeper lineage with horizontal shifts on depth changes.
+PR #186 and #187 accepted in combined local regression count of 655. Owner visually confirmed improved cascading stability. Horizontal Vim/arrow navigation and stable ancestor panels are implemented; first-letter cycling remains deferred.
 
-Current corrective slice: reserve a child slot sized from all available children independently of the highlighted row; keep the active panel stationary on vertical movement. Render the full ancestor chain when room permits, dropping oldest ancestors on narrow terminals and suppressing previews consistently if an active panel plus reserve cannot fit. Preserve current keyboard behavior and centered layout.
+Current proposed slice: selective search. Keep explicit / filtering for record lists and potentially large reports, including folded records; omit search from fixed choices, pool selection, coverage summaries, collective result summaries and notices. Reclaim the search row without changing multiple-selection, folding or action semantics. Preserve navigation layout and keys.
 
-Next: owner review, merge, local test count and visual verification of stable cascading layout; then selective search and IIIa.1 acceptance/release. Last confirmed owner baseline remains #185 / 629 until newer local count is reported.
+Next: owner review, merge and local acceptance; manual IIIa.1 acceptance of keyboard, appearance, responsive geometry, search and learner workflows, then signed v1.4.0 release before IIIb.
 
 
 ## Recovery

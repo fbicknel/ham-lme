@@ -121,3 +121,49 @@ def test_group_keyboard_aliases(keys, expected):
     events = []
     choose(Screen(keys), "Groups", items, on_fold=lambda group, folded: events.append((group, folded)))
     assert events == expected
+
+
+class RecordingScreen(Screen):
+    def __init__(self, keys, size=(12, 80)):
+        super().__init__(keys)
+        self.size = size
+        self.frames = []
+
+    def getmaxyx(self):
+        return self.size
+
+    def erase(self):
+        self.frames.append([])
+
+    def addnstr(self, y, x, text, length, attr):
+        assert 0 <= y < self.size[0]
+        self.frames[-1].append((y, text[:length]))
+
+
+@pytest.mark.parametrize("multiple", [False, True])
+def test_fixed_choice_search_disabled(multiple):
+    screen = RecordingScreen(["/", "j", " ", "\n"] if multiple else ["/", "j", "\n"])
+    assert choose(screen, "Fixed choices", ITEMS, multiple=multiple, searchable=False) == (
+        ("asset-security",) if multiple else "asset-security")
+    for frame in screen.frames:
+        assert not any("Search:" in text or "/ search" in text for _, text in frame)
+        assert any(y == 1 and "Security and Risk Management" in text for y, text in frame)
+
+
+def test_searchable_data_list_keeps_filter():
+    screen = RecordingScreen(["/", "n", "e", "t", "\n", "\n"])
+    assert choose(screen, "Saved records", ITEMS) == "network"
+    assert any("Search:" in text for _, text in screen.frames[0])
+    assert any("Search: net" in text for _, text in screen.frames[-1])
+
+
+def test_fixed_choice_recovers_search_row():
+    screen = RecordingScreen(["\n"], size=(6, 80))
+    assert choose(screen, "Fixed choices", ITEMS, searchable=False) == "security-risk"
+    assert sum("Security" in text for y, text in screen.frames[0] if y in (1, 2)) == 2
+
+
+def test_search_still_reaches_folded_records():
+    items = [Item("g", "Group", folded=True), Item("a", "Hidden child", parent="g")]
+    screen = RecordingScreen(["/", "h", "i", "d", "\n", "\n"])
+    assert choose(screen, "Records", items) == "a"
