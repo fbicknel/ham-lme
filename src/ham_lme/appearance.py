@@ -20,18 +20,22 @@ PALETTES = {
     "monochrome": "Monochrome",
 }
 SPACING = {"relaxed": "Relaxed", "compact": "Compact"}
+LAYOUTS = {"centered": "Centered", "cascading": "Cascading"}
 
 
 @dataclass(frozen=True)
 class Appearance:
     palette: str = "terminal"
     spacing: str = "relaxed"
+    layout: str = "centered"
 
     def __post_init__(self):
         if not isinstance(self.palette, str) or self.palette not in PALETTES:
             raise ValueError("Unsupported appearance palette")
         if not isinstance(self.spacing, str) or self.spacing not in SPACING:
             raise ValueError("Unsupported menu spacing")
+        if not isinstance(self.layout, str) or self.layout not in LAYOUTS:
+            raise ValueError("Unsupported menu layout")
 
 
 def appearance_path():
@@ -49,7 +53,7 @@ def load_appearance(path=None):
         raise ValueError(f"Invalid appearance YAML: {exc}") from exc
     if data is None:
         return Appearance()
-    if not isinstance(data, dict) or set(data) - {"palette", "spacing"}:
+    if not isinstance(data, dict) or set(data) - {"palette", "spacing", "layout"}:
         raise ValueError("Unsupported appearance configuration fields")
     return Appearance(**data)
 
@@ -92,7 +96,7 @@ def palette_attributes(preferences):
     """
     fallback = {"normal": curses.A_NORMAL, "title": curses.A_BOLD,
                 "selected": curses.A_REVERSE, "disabled": curses.A_DIM,
-                "canvas": curses.A_NORMAL}
+                "canvas": curses.A_NORMAL, "trail": curses.A_REVERSE | curses.A_DIM}
     if preferences.palette in ("terminal", "monochrome"):
         return fallback, None
 
@@ -125,6 +129,7 @@ def palette_attributes(preferences):
             "selected": selected | curses.A_BOLD,
             "disabled": normal | curses.A_DIM,
             "canvas": canvas,
+            "trail": selected | curses.A_DIM,
         }, canvas
     except curses.error:
         return fallback, None

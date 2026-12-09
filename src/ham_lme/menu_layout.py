@@ -1,6 +1,6 @@
 """Geometry for framed navigation menus, independent of curses and domain data."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -15,6 +15,15 @@ class MenuLine:
 class MenuFrame:
     page: int
     lines: tuple[MenuLine, ...]
+
+
+def preferred_width(state, title, *, include_detail=True):
+    return min(72, max(
+        32, len(title) + 6,
+        max((len(item.label) + 6 for item in state.visible), default=0),
+        max((len(item.detail) + 4 for item in state.visible), default=0)
+        if include_detail else 0,
+    ))
 
 
 def navigation_frame(state, title, height, width, *, relaxed=True):
@@ -60,11 +69,7 @@ def navigation_frame(state, title, height, width, *, relaxed=True):
     window = state.window(page)
     rows = max(1, len(window))
     frame_height = 5 + (rows - 1) * step
-    frame_width = min(usable, 72, max(
-        32, len(title) + 6,
-        max((len(item.label) + 6 for item in state.visible), default=0),
-        max((len(item.detail) + 4 for item in state.visible), default=0),
-    ))
+    frame_width = min(usable, preferred_width(state, title))
     left = (usable - frame_width) // 2
     top = (height - 1 - frame_height) // 2
     inside = frame_width - 2
@@ -100,3 +105,62 @@ def navigation_frame(state, title, height, width, *, relaxed=True):
         footer = f"{state.index + 1}/{len(state.visible)} | " + footer
     add(height - 1, max(0, (usable - len(footer)) // 2), footer, "canvas")
     return MenuFrame(page, tuple(lines))
+
+
+def adjacent_frame(left, left_title, right, right_title, height, width, *,
+                   active="left", relaxed=True):
+    """Render adjacent framed panels, or return None when they cannot fit.
+
+    Only the active panel accepts input. The inactive panel is a preview or
+    a record of the parent selection. Preserve choice labels before help text
+    when squeezing panels into the available width.
+    """
+    gap = 4
+    available = width - 1 - gap
+    left_min = preferred_width(left, left_title, include_detail=False)
+    right_min = preferred_width(right, right_title, include_detail=False)
+    if height < 7 or available < left_min + right_min:
+        return None
+    left_width = preferred_width(left, left_title)
+    right_width = preferred_width(right, right_title)
+    while left_width + right_width > available:
+        if left_width - left_min >= right_width - right_min and left_width > left_min:
+            left_width -= 1
+        else:
+            right_width -= 1
+
+    lf = navigation_frame(left, left_title, height, left_width + 1, relaxed=relaxed)
+    rf = navigation_frame(right, right_title, height, right_width + 1, relaxed=relaxed)
+    left_lines = [line for line in lf.lines if line.role != "canvas"]
+    right_lines = [line for line in rf.lines if line.role != "canvas"]
+    if not left_lines or not right_lines:
+        return None
+    x = (width - 1 - left_width - right_width - gap) // 2
+    right_x = x + left_width + gap
+    anchor = next((line.y for line in left_lines if line.role == "selected"), left_lines[0].y)
+    right_top = min(line.y for line in right_lines)
+    right_bottom = max(line.y for line in right_lines)
+    right_height = right_bottom - right_top + 1
+    # Align the submenu beside the highlighted choice when space permits.
+    offset = min(anchor, height - 1 - right_height) - right_top
+    lines = []
+    for side, entries, shift_x, shift_y in (
+        ("left", left_lines, x, 0), ("right", right_lines, right_x, offset)
+    ):
+        for line in entries:
+            role = line.role
+            if role == "selected" and side != active:
+                role = "trail" if side == "left" else "normal"
+            lines.append(replace(line, x=line.x + shift_x,
+                                 y=line.y + shift_y, role=role))
+    if right_top + offset <= anchor <= right_bottom + offset:
+        lines.append(MenuLine(anchor, x + left_width, " -->", "canvas"))
+    current = lf if active == "left" else rf
+    # Use the active panel's full keyboard guidance, not a panel-width clip.
+    state = left if active == "left" else right
+    guidance = "Up/Down move | Enter select | Esc/Q back"
+    if len(state.visible) > current.page:
+        guidance = f"{state.index + 1}/{len(state.visible)} | " + guidance
+    lines.append(MenuLine(height - 1, max(0, (width - 1 - len(guidance)) // 2),
+                          guidance[:width - 1], "canvas"))
+    return MenuFrame(current.page, tuple(lines))

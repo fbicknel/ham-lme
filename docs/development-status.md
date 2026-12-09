@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #182.
-- Last owner-reported local test count: 580 passing.
+- Last owner-accepted PR: #184.
+- Last owner-reported local test count: 611 passing.
 - Release baseline: v1.3.0 (published 2026-12-09).
 - Current milestone: IIIa.1, interface architecture (v1.4.0 target); IIIa complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -23,11 +23,11 @@ PR #181 accepted with 567 local passes; staged learner workflows retain prior ch
 
 PR #182 accepted with 580 local passes; management, coverage and subset/export nested navigation audit implemented.
 
-PR #183 merged; owner visually tested palette selection and requested that named palette colors be limited to the menu panel, with a black surrounding canvas. Local test count has not yet been reported for #183; retain #182 / 580 as the last confirmed test baseline.
+PR #183 merged; owner requested localized palette panels and correction of the basic ANSI blue. PR #184 accepted with 611 local passes, covering the combined appearance and palette work. Owner confirms terminal advertises 256 colors; corrected visual appearance still needs explicit manual confirmation. First-letter navigation and Q cycling deferred; preserve Vim-style keys.
 
-Current corrective slice: separate canvas and panel color roles; use black canvas and neutral footer for named palettes while preserving terminal-default/monochrome behavior and fallback. Use extended dark-blue and pale-yellow indices for Classic on 256-color terminals in response to owner feedback that the ANSI blue appeared sky blue. Retain basic-color fallback, appearance preferences and explicit Save/Cancel. Add regression coverage for colored panel boundaries and insufficient color-pair capacity. Owner also explicitly deferred first-letter navigation and Q cycling (preserve Vim-style keys).
+Current proposed slice: #175 selectable cascading layout, with adjacent current/child preview panels or immediate parent/current panels. Render only one active input panel; fall back to centered menus when insufficient room. Save layout in appearance.yaml with centered default for existing users. Preview the actual draft cascading layout. Keep existing palette, spacing, keyboard and data-selector behavior.
 
-Next: owner review, merge, local test count and visual confirmation of localized palettes. Then implement cascading layout and selective search, followed by manual acceptance and signed v1.4.0 before IIIb.
+Next: owner review, merge and local acceptance; verify wide/narrow terminal transitions, adjacent panel selection and preview/save/cancel. Complete selective search, then manual acceptance and signed v1.4.0 before IIIb.
 
 
 ## Recovery
