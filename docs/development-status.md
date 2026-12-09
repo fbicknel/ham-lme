@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted PR: #188.
-- Last owner-reported local test count: 660 passing.
+- Last owner-accepted PR: #190.
+- Last owner-reported local test count: 695 passing.
 - Release baseline: v1.3.0 (published 2026-12-09).
 - Current milestone: IIIa.1, interface architecture (v1.4.0 target); IIIa complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -31,11 +31,11 @@ PR #186 and #187 accepted in combined local regression count of 655. Owner visua
 
 PR #188 accepted with 660 local passes. Selective search complete.
 
-PR #189 merged (expected 683 local passes; local count not yet reported). Owner manually confirmed Ctrl-Q works and otherwise reports good behavior, but the confirmation clears the menu and appears left-aligned. Global quit and scoped terminal policy remain unchanged.
+PR #189 and #190 accepted at the combined local count of 695. Owner confirmed global quit works; final visual confirmation of modal overlay remains outstanding. Owner requests continuous line-drawing borders before release.
 
-Current corrective slice: centered framed quit confirmation over the current menu, including cascading panels and current draft palette. Redraw the backdrop in the buffer before painting the dialog and on resize; no intermediate refresh. Cancel preserves the current selection, search or unsaved form/prompt text. Compact fallback on tiny terminals.
+Current proposed slice: shared Unicode box drawing for navigation panels, cascade junctions and quit/reinforcement dialogs, with encoding-based ASCII fallback. Preserve geometry, palettes, input, and evaluation feedback borders. Initial #191 CI failed ten existing reinforcement-dialog tests because their mock screen supplied a non-string encoding; validate the encoding type before probing glyph support, fall back to the locale for missing/invalid-type values, and add five regressions. Unknown codec names fall back to ASCII.
 
-Next: owner review, merge, local regression count and visual confirmation of the dialog; integrated IIIa.1 manual acceptance and signed v1.4.0 before IIIb. Last confirmed local baseline remains #188 / 660 until newer count reported.
+Next: owner review, merge, local regression count and visual acceptance of connected borders and modal overlay; integrated IIIa.1 manual acceptance and signed v1.4.0 release before IIIb. Release preparation deferred until this correction is accepted.
 
 
 ## Recovery

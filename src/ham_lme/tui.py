@@ -6,6 +6,7 @@ import random
 import textwrap
 import time
 from .config import load_config
+from .box_drawing import box_glyphs
 from .terminal_policy import interactive_wrapper
 from .figure_viewer import FigureManager
 from .desktop_viewer import DesktopViewer
@@ -395,10 +396,11 @@ def reinforcement_choice(screen):
         width = min(52, w - 2)
         if width >= 4 and h >= 7:
             x, y = (w - width) // 2, (h - 7) // 2
-            screen.addnstr(y, x, "+" + "-" * (width - 2) + "+", width)
+            glyphs = box_glyphs(screen)
+            screen.addnstr(y, x, glyphs.tl + glyphs.horizontal * (width - 2) + glyphs.tr, width)
             for offset in range(1, 6):
-                screen.addnstr(y + offset, x, "|" + " " * (width - 2) + "|", width)
-            screen.addnstr(y + 6, x, "+" + "-" * (width - 2) + "+", width)
+                screen.addnstr(y + offset, x, glyphs.vertical + " " * (width - 2) + glyphs.vertical, width)
+            screen.addnstr(y + 6, x, glyphs.bl + glyphs.horizontal * (width - 2) + glyphs.br, width)
             screen.addnstr(y + 1, x + 2, "Incorrect supplementary question", width - 4, curses.A_BOLD)
             screen.addnstr(y + 2, x + 2, "Reinforce it in this examination?", width - 4)
             if width >= 38:

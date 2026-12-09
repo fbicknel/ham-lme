@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import curses
 from .appearance import menu_appearance, navigation_style
 from .menu_layout import cascade_frame, navigation_frame
+from .box_drawing import box_glyphs
 from .menu_commands import read_menu_key
 
 
@@ -165,6 +166,7 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
     original_query = ""
     ancestors = ancestor_panels or ((parent_panel,) if parent_panel is not None else ())
     screen.keypad(True)
+    glyphs = box_glyphs(screen)
     def redraw():
         height, width = screen.getmaxyx()
         screen.erase()
@@ -181,10 +183,10 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
                     state, title,
                     {key: (panel.selection(), panel.title)
                      for key, panel in (child_panels or {}).items()},
-                    height, width, relaxed=relaxed)
+                    height, width, relaxed=relaxed, glyphs=glyphs)
             if frame is None:
                 frame = navigation_frame(state, title, height, width, relaxed=relaxed,
-                                         hierarchical=bool(ancestors or child_panels))
+                                         hierarchical=bool(ancestors or child_panels), glyphs=glyphs)
             page = frame.page
             for entry in frame.lines:
                 screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attributes[entry.role])

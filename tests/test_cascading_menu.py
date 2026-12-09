@@ -91,6 +91,7 @@ def test_settings_layout_preview(monkeypatch, finish):
 
 
 class Screen:
+    encoding = 'utf-8'
     def __init__(self, keys):
         self.keys = iter(keys)
         self.size = (25, 100)
@@ -220,13 +221,13 @@ def test_horizontal_navigation_preserves_selection(monkeypatch, keys):
 def test_ascii_lineage_joins_panels(active):
     frame = adjacent_frame(Selection(LEFT), "Main Menu", Selection(RIGHT),
                            "New examination", 25, 100, active=active)
-    connector = next(line for line in frame.lines if line.text == "--->")
+    connector = next(line for line in frame.lines if line.text == "────")
     before = next(line for line in frame.lines if line.y == connector.y
                   and line.x + len(line.text) == connector.x)
     after = next(line for line in frame.lines if line.y == connector.y
                  and line.x == connector.x + len(connector.text))
-    assert before.text.endswith("+")
-    assert after.text.startswith("+")
+    assert before.text.endswith("├")
+    assert after.text.startswith(("┬", "┤", "┴", "┼"))
 
 
 def test_preview_horizontal_round_trip(monkeypatch):
@@ -243,7 +244,7 @@ def test_preview_horizontal_round_trip(monkeypatch):
 
 
 def panel_position(frame, title):
-    line = next(line for line in frame.lines if line.text.startswith("+") and title in line.text)
+    line = next(line for line in frame.lines if line.text.startswith(("┌", "┬")) and title in line.text)
     return line.x, line.y, len(line.text)
 
 
@@ -278,7 +279,7 @@ def test_three_panel_lineage_and_reverse_depth():
     initial = cascade_frame((), root, "Root", root_children, 25, 150)
     deeper = cascade_frame(((root, "Root"),), middle, "Middle", middle_children, 25, 150)
     assert panel_position(deeper, "Root")[0] < panel_position(initial, "Root")[0]
-    assert sum(line.text == "--->" for line in deeper.lines) == 2
+    assert sum(line.text == "────" for line in deeper.lines) == 2
     assert sum(line.role == "selected" for line in deeper.lines) == 1
     assert any(line.role == "trail" and "New examination" in line.text for line in deeper.lines)
     assert any("Third" in line.text for line in deeper.lines)
@@ -346,7 +347,7 @@ def test_keyboard_vertical_movement_keeps_panel_geometry():
             self.positions.append([])
         def addnstr(self, y, x, text, length, attr):
             super().addnstr(y, x, text, length, attr)
-            if text.startswith("+") and "Main Menu" in text:
+            if text.startswith(("┌", "┬")) and "Main Menu" in text:
                 self.positions[-1].append((x, y, len(text)))
     screen = PositionScreen(["j", "k", "j", "q"])
     assert choose(screen, "Main Menu", LEFT, navigation=True,

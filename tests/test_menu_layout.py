@@ -21,7 +21,7 @@ def test_centered_relaxed_frame():
     selected = next(line for line in frame.lines if line.role == "selected")
     resume = next(line for line in frame.lines if "Resume examination" in line.text)
     top = frame.lines[0]
-    assert top.text.startswith("+") and top.text.endswith("+")
+    assert top.text.startswith("┌") and top.text.endswith("┐")
     assert "Main Menu" in top.text
     assert abs(top.x - (79 - len(top.text) - top.x)) <= 1
     assert resume.y - selected.y == 2

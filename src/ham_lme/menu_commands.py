@@ -1,5 +1,6 @@
 """Global quit handling for menu input, separate from examination actions."""
 import curses
+from .box_drawing import box_glyphs
 
 
 class QuitApplication(Exception):
@@ -39,11 +40,11 @@ def draw_quit_dialog(screen, yes, attributes=None):
     height = min(7, h)
     y = (h - height) // 2
     inside = width - 2
-    border = "+" + "-" * inside + "+"
-    put(y, x, border, "title")
+    glyphs = box_glyphs(screen)
+    put(y, x, glyphs.tl + glyphs.horizontal * inside + glyphs.tr, "title")
     for row in range(1, height - 1):
-        put(y + row, x, "|" + " " * inside + "|")
-    put(y + height - 1, x, border, "title")
+        put(y + row, x, glyphs.vertical + " " * inside + glyphs.vertical)
+    put(y + height - 1, x, glyphs.bl + glyphs.horizontal * inside + glyphs.br, "title")
 
     def centered(row, text, role="normal"):
         text = text[:inside]
