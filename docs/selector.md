@@ -28,3 +28,7 @@ Run `ham-lme` or `ham-lme menu` after initialization. New examination displays n
 ## 05c management
 
 Manage examinations lists active and archived records. Select a record to rename, archive, restore or permanently delete it. An empty name clears the name. Permanent deletion requires typing the exact confirmation `DELETE <ID>`; cancellation or any other input leaves the record intact. Existing session APIs perform the database changes, including mastery reconciliation on deletion. The menu refreshes after each operation.
+
+## IIIa.2 report and notice presentation
+
+Menu coverage, group allocation and collective results, membership and other record reports use the shared selector. Single-Back notices (including errors and saved confirmations) wrap their full message and support Up/Down, j/k and Page Up/Down scrolling; Enter or Esc returns as before. The standalone timed-expiration result uses the saved menu palette and wrapped scrollable text, with duration input and validation kept separate from the scrolling results. Its E/U/R/Q/Esc actions are unchanged. Active examination screens and CLI report formats are intentionally unchanged.

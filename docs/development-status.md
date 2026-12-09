@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #194.
-- Last owner-reported local test count: 733 passing.
+- Last owner-accepted development regression baseline: #195.
+- Last owner-reported local test count: 747 passing.
 - Release baseline: v1.4.0 (published 2026-12-09; GitHub confirms all five assets).
 - Current milestone: IIIa.2, corrective interface consistency (v1.4.1 target); IIIa and IIIa.1 released.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -41,9 +41,11 @@ Owner changed IIIa.2 target to v1.4.1 (corrective presentation work) before IIIb
 
 PR #194 accepted with 733 local passes; both Tests and Release packages CI passed. Shared framed non-navigation selectors preserve search, folding, record details, multiple selection and keyboard behavior. Manual terminal appearance confirmation remains separate.
 
-Current slice: apply shared appearance roles and continuous borders to single-panel forms and literal text prompts, retaining editing, validation, save/start/cancel, global quit and compact scrolling. Long focused values show their latest characters without changing stored content; validation remains in the same form. No change to active examination UI, database or learning policy.
+PR #195 accepted with 747 local passes; both Tests and Release packages CI passed. Forms and literal text prompts share framed appearance, responsive scrolling and palette-aware quit overlays. Manual terminal verification remains separate.
 
-Next: review, merge, local regression acceptance and visual confirmation of forms/prompts; audit remaining reports, notices and dialogs; then integrated v1.4.1 acceptance and signed release before IIIb. Existing Makefile release commands unchanged.
+Current slice: audit menu reports/notices/dialogs. All menu navigation, group membership/results/allocation reports, repertoire coverage, subset/examination lists, confirmation text prompts and Settings already use shared selection or input rendering. Single-Back notices now wrap and scroll their full text with shared palette/box glyphs. Standalone timed-expiration results use the same wrapped message frame, keeping duration input visible when space is constrained; existing E/U/R/Q/Esc behavior and session retention are unchanged. Menu quit already uses palette-aware framed overlay. Active-examination evaluation, help, pause, and reinforcement modal retain existing examination styling and behavior (reinforcement already uses shared box glyphs); no expansion of active examination redesign. CLI text/JSON/CSV reports and desktop figure windows remain separate.
+
+Next: review, merge and local regression acceptance, then integrated manual terminal/learner verification of IIIa.2; address any reported defects before preparing the signed v1.4.1 release. IIIb scope unchanged.
 
 
 ## Recovery

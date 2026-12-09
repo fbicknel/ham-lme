@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #194, 733 tests passing locally (owner report). Published release baseline: v1.4.0 (2026-12-09); IIIa and IIIa.1 released.
+Accepted development baseline: PR #195, 747 tests passing locally (owner report). Published release baseline: v1.4.0 (2026-12-09); IIIa and IIIa.1 released.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -45,7 +45,7 @@ Owner-approved follow-up before IIIb. Keep IIIb scope unchanged; deliver focused
 
 Scheduled after v1.4.0 and before IIIb following owner feedback on remaining legacy leaf menus (#175). Standardize fixed-choice menus, searchable/foldable/multi-select data selectors, forms, prompts, reports and notices on the shared presentation components. Preserve specialized controls and data density where appropriate; apply the selected palette, continuous borders, appropriate spacing, highlighting and responsive geometry consistently. Preserve backtracking, global quit, record identity and learner evidence. Settings must participate in actual main-menu ancestry and cascading picker previews, with draft appearance and Save/Cancel retained. Do not turn this into a broad redesign of the active examination screen or implement deferred first-letter cycling.
 
-Settings integration accepted in #193 (718 local passes). Framed selectors accepted in #194 (733 local passes). Current slice: framed forms and literal text prompts; next remaining reports/notices/dialogs audit and integrated acceptance.
+Settings integration accepted in #193 (718 local passes). Framed selectors accepted in #194 (733 local passes). Framed forms and literal text prompts accepted in #195 (747 local passes). Current slice: remaining reports/notices/dialogs audit, wrap/scroll notices and standalone expiration results; next integrated acceptance.
 
 Acceptance: inventory and migrate remaining legacy menu surfaces, regression coverage for selection/editing/folding/search/resize/cancellation, owner terminal verification and signed v1.4.1 release acceptance. Keep IIIb scope unchanged.
 
