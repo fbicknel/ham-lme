@@ -15,7 +15,7 @@ class Item:
 
 
 class Selection:
-    def __init__(self, items, *, multiple=False, selected=()):
+    def __init__(self, items, *, multiple=False, selected=(), initial_key=None):
         self.items = tuple(items)
         keys = {item.key for item in self.items}
         if len(keys) != len(self.items):
@@ -26,6 +26,12 @@ class Selection:
         self.query = ""
         self.index = 0
         self.offset = 0
+        self.restore(initial_key)
+
+    def restore(self, key):
+        """Restore a visible enabled item by identity, or choose the first enabled item."""
+        self.index = next((n for n, item in enumerate(self.visible)
+                           if item.key == key and item.enabled), 0)
         self.move(0)
 
     @property
@@ -113,13 +119,13 @@ class Selection:
 
 
 def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, informational=False,
-           navigation=False):
+           navigation=False, initial_key=None):
     """Return a key or tuple of keys; None means cancelled.
 
     Navigation menus are framed and omit search; data selectors retain their
     existing compact rows, filtering, multiple selection and folding.
     """
-    state = Selection(items, multiple=multiple, selected=selected)
+    state = Selection(items, multiple=multiple, selected=selected, initial_key=initial_key)
     if navigation and (multiple or any(i.parent is not None for i in state.items)):
         raise ValueError("Navigation menus must be flat, single-choice menus")
     searching = False
