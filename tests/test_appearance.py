@@ -118,8 +118,10 @@ def test_palette_pairs(monkeypatch, palette, colors):
     assert background == attrs["canvas"] == 4 << 8
     assert attrs["selected"] != attrs["normal"]
     if palette == "classic":
-        assert calls[0] == (1, curses.COLOR_YELLOW, curses.COLOR_BLUE)
-        assert calls[2] == (3, curses.COLOR_BLUE, curses.COLOR_YELLOW)
+        yellow, blue = (227, 18) if colors >= 256 else (curses.COLOR_YELLOW, curses.COLOR_BLUE)
+        assert calls[0] == (1, yellow, blue)
+        assert calls[1] == (2, yellow, blue)
+        assert calls[2] == (3, blue, yellow)
 
 
 @pytest.mark.parametrize("palette", ["terminal", "monochrome"])

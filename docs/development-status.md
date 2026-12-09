@@ -25,7 +25,7 @@ PR #182 accepted with 580 local passes; management, coverage and subset/export n
 
 PR #183 merged; owner visually tested palette selection and requested that named palette colors be limited to the menu panel, with a black surrounding canvas. Local test count has not yet been reported for #183; retain #182 / 580 as the last confirmed test baseline.
 
-Current corrective slice: separate canvas and panel color roles; use black canvas and neutral footer for named palettes while preserving terminal-default/monochrome behavior and fallback. Retain appearance preferences and explicit Save/Cancel. Add regression coverage for colored panel boundaries and insufficient color-pair capacity. Owner also explicitly deferred first-letter navigation and Q cycling (preserve Vim-style keys).
+Current corrective slice: separate canvas and panel color roles; use black canvas and neutral footer for named palettes while preserving terminal-default/monochrome behavior and fallback. Use extended dark-blue and pale-yellow indices for Classic on 256-color terminals in response to owner feedback that the ANSI blue appeared sky blue. Retain basic-color fallback, appearance preferences and explicit Save/Cancel. Add regression coverage for colored panel boundaries and insufficient color-pair capacity. Owner also explicitly deferred first-letter navigation and Q cycling (preserve Vim-style keys).
 
 Next: owner review, merge, local test count and visual confirmation of localized palettes. Then implement cascading layout and selective search, followed by manual acceptance and signed v1.4.0 before IIIb.
 

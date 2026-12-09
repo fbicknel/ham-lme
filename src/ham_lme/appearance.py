@@ -112,7 +112,7 @@ def palette_attributes(preferences):
         }[preferences.palette]
         if curses.COLORS >= 256:
             pairs = {
-                "classic": pairs,
+                "classic": ((227, 18), (227, 18), (18, 227)),
                 "contemporary": ((253, 234), (80, 234), (234, 80)),
                 "midnight": ((253, 17), (222, 17), (17, 222)),
             }[preferences.palette]
