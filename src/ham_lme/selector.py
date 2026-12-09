@@ -132,15 +132,15 @@ class Selection:
 
 def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, informational=False,
            navigation=False, initial_key=None, appearance=None,
-           parent_panel=None, child_panels=None, ancestor_panels=()):
+           parent_panel=None, child_panels=None, ancestor_panels=(), searchable=True):
     """Return a key or tuple of keys; None means cancelled.
 
     Navigation menus use saved or explicit preview appearance. Data selectors
-    retain their existing compact rows, filtering and folding.
+    retain compact rows and folding. Fixed-choice selectors can opt out of search.
     """
     options = dict(multiple=multiple, selected=selected, on_fold=on_fold,
                    informational=informational, navigation=navigation,
-                   initial_key=initial_key)
+                   initial_key=initial_key, searchable=searchable and not navigation)
     if navigation:
         preferences = appearance if appearance is not None else menu_appearance()
         with navigation_style(screen, preferences) as attributes:
@@ -154,7 +154,7 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, i
 
 def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
             navigation, initial_key, attributes=None, relaxed=True,
-            parent_panel=None, child_panels=None, ancestor_panels=(), cascading=False):
+            parent_panel=None, child_panels=None, ancestor_panels=(), cascading=False, searchable=True):
     state = Selection(items, multiple=multiple, selected=selected, initial_key=initial_key)
     if navigation and (multiple or any(i.parent is not None for i in state.items)):
         raise ValueError("Navigation menus must be flat, single-choice menus")
@@ -189,22 +189,25 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
                 screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attributes[entry.role])
         else:
             line(0, title, curses.A_BOLD)
-            line(1, "Search: " + state.query + ("_" if searching else ""))
-            page = max(1, height - 5)
-            if height >= 6:
+            start = 2 if searchable else 1
+            if searchable:
+                line(1, "Search: " + state.query + ("_" if searching else ""))
+            page = max(1, height - start - 3)
+            if height >= start + 4:
                 for n, item in enumerate(state.window(page)):
                     active = state.offset + n == state.index
                     prefix = ("[x] " if item.key in state.selected else "[ ] ") if multiple else ""
-                    line(n + 2, prefix + ("    " if item.parent else "  ") + (("> " if item.key in state.folded else "v ") if item.key in parents else "") + item.label +
+                    line(n + start, prefix + ("    " if item.parent else "  ") + (("> " if item.key in state.folded else "v ") if item.key in parents else "") + item.label +
                          ("  " + item.detail if item.detail else ""),
                          curses.A_DIM if not item.enabled else curses.A_REVERSE if active else 0)
                 if not state.visible:
-                    line(2, "No matching items")
+                    line(start, "No matching items" if searchable else "No items")
             line(height - 3, f"{len(state.visible)}/{len(state.items)} items" +
                  (f" | {len(state.selected)} selected" if multiple else ""))
             line(height - 2, "Type to filter | Enter: finish search | Esc: undo search" if searching
                  else "Up/Down navigate | Enter or Esc back" if informational
-                 else "Up/Down navigate | / search | Enter select | Esc back")
+                 else "Up/Down navigate | / search | Enter select | Esc back" if searchable
+                 else "Up/Down navigate | Enter select | Esc back")
             if parents and not multiple and not searching:
                 line(height - 1, "Left/Right fold/expand | Space toggle | + expand all | - collapse all")
             if multiple and not searching:
@@ -260,7 +263,7 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
             result = state.result()
             if result is not None:
                 return result
-        elif key == "/" and not navigation:
+        elif key == "/" and searchable:
             original_query = state.query
             searching = True
         elif key in ("j", curses.KEY_DOWN):

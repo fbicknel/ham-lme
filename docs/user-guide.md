@@ -19,6 +19,8 @@ Run `ham-lme` or `ham-lme menu`. New creates an examination, Resume continues an
 
 New examination > Configure examination opens the pool, mode and settings workflow. Back/Esc returns to the preceding menu or setup step, with previous selections retained. In the menu hierarchy, j/k or Down/Up move the highlight, l/Right opens a submenu, and h/Left returns to the parent. Enter selects an action. Horizontal keys do not activate leaf actions or quit from the root; data-selector fold controls and form editing are unchanged. Main Menu > Settings changes menu colors, spacing and centered/cascading layout; Preview shows the draft, Save applies it, and Cancel discards it. See [menu appearance](configuration.md#menu-appearance).
 
+Search is available in record lists (examinations, review histories, groups, subsets and detailed allocation reports). Press / to filter by key, label or detail; Enter finishes editing the filter and Esc restores the previous filter. Search can reveal folded records. Short fixed-choice menus, pool selection, coverage summaries and simple notices omit search; use arrows or j/k instead.
+
 The examination configuration form displays its settings together. Tab/Shift-Tab or Up/Down moves focus; Enter advances. Space toggles checkboxes, Left/Right changes choices, Backspace edits text and Ctrl-U clears text. At the final action row, Left/Right selects Start, Save or Cancel and Enter activates it. Escape returns to the preceding step without creating an examination. Save retains the selected population and presentation options for interactive Resume without starting a sitting. Discarding that later sitting restores its entry checkpoint rather than deleting the saved examination.
 
 ## Choose a study mode
