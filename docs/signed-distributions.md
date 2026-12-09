@@ -58,7 +58,7 @@ After acceptance, sign and push the release tag at the tested commit.
 The release workflow creates a draft with independently built artifacts and
 unsigned SHA256SUMS. Wait for CI to finish, authenticate GitHub CLI (`gh auth login`), then run
 `make publish`. This requires an existing stable draft and a clean checkout
-at the signed, pushed tag. It uploads only missing signed assets, downloads
+at the signed, pushed tag. Before local artifact verification, it checks that the stable draft and required CI assets are accessible. If missing, it reports the observed Release packages workflow status and exits nonzero; inspect CI failures or access problems rather than assuming the draft is merely pending. Retry `make publish` once the workflow succeeds and the draft is ready. Other GitHub CLI lookup errors retain their diagnostics. It uploads only missing signed assets, downloads
 and compares them, verifies the pinned tag and archive signatures, checks CI package checksums,
 and adds or updates a marked curated notes section while preserving generated PR history.
 Existing signed assets are checked before any upload. It refuses
