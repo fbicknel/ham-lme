@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import curses
 from .appearance import menu_appearance, navigation_style
-from .menu_layout import cascade_frame, navigation_frame, data_frame
+from .menu_layout import cascade_frame, navigation_frame, data_frame, message_frame
 from .box_drawing import box_glyphs
 from .menu_commands import read_menu_key
 
@@ -165,6 +165,10 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
     ancestors = ancestor_panels or ((parent_panel,) if parent_panel is not None else ())
     screen.keypad(True)
     glyphs = box_glyphs(screen)
+    if (not navigation and not searchable and not multiple and len(state.items) == 1
+            and state.items[0].key == "back" and state.items[0].enabled):
+        return _notice(screen, title, state.items[0], attributes, glyphs)
+
     def redraw():
         height, width = screen.getmaxyx()
         screen.erase()
@@ -263,3 +267,42 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
             state.select_all()
         elif key == "A":
             state.clear_visible()
+
+
+def _notice(screen, title, item, attributes, glyphs):
+    """Read-only acknowledgement with scrollable message text."""
+    offset = 0
+    messages = [title]
+    if item.label != "Back":
+        messages.append(item.label)
+    if item.detail:
+        messages.append(item.detail)
+
+    def redraw():
+        nonlocal offset
+        height, width = screen.getmaxyx()
+        screen.erase()
+        frame, offset = message_frame(
+            "Notice", messages, offset, height, width,
+            guidance="Up/Down or PgUp/PgDn | Enter/Esc back | Ctrl-Q quit",
+            glyphs=glyphs)
+        for entry in frame.lines:
+            screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attributes[entry.role])
+        return frame.page
+
+    while True:
+        page = redraw()
+        screen.refresh()
+        key = read_menu_key(screen, redraw=redraw, attributes=attributes)
+        if key in ("\n", "\r", curses.KEY_ENTER):
+            return item.key
+        if key in ("\x1b", "q", "Q"):
+            return None
+        if key in ("j", curses.KEY_DOWN):
+            offset += 1
+        elif key in ("k", curses.KEY_UP):
+            offset -= 1
+        elif key == curses.KEY_NPAGE:
+            offset += page
+        elif key == curses.KEY_PPAGE:
+            offset -= page

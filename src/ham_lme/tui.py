@@ -7,6 +7,8 @@ import textwrap
 import time
 from .config import load_config
 from .box_drawing import box_glyphs
+from .appearance import menu_appearance, navigation_style
+from .menu_layout import message_frame
 from .terminal_policy import interactive_wrapper
 from .figure_viewer import FigureManager
 from .desktop_viewer import DesktopViewer
@@ -306,21 +308,36 @@ def expiration_lines(path, sid, menu=False):
 
 
 def expiration_choice(screen, path, sid, menu):
+    # This screen runs in its own terminal context after the active exam exits.
+    with navigation_style(screen, menu_appearance()) as attributes:
+        return _expiration_choice(screen, path, sid, menu, attributes)
+
+
+def _expiration_choice(screen, path, sid, menu, attributes):
     import math
     screen.keypad(True)
     entry = ""
     action = None
     error = ""
+    offset = 0
+    glyphs = box_glyphs(screen)
     while True:
         screen.erase()
         h, w = screen.getmaxyx()
         lines = expiration_lines(path, sid, menu)
-        if action:
-            lines += [f"Minutes: {entry}", error]
-        for y, line in enumerate(lines[:h]):
-            screen.addnstr(y, 0, line, max(0, w-1))
+        pinned = ((f"Minutes: {entry}", "selected"), (error, "title")) if action else ()
+        frame, offset = message_frame(
+            "Time expired", lines, offset, h, w, pinned=pinned, glyphs=glyphs,
+            guidance=("Enter accept | Q/Esc back | Up/Down scroll" if action else
+                      "E extend | U untimed | R restart | Q/Esc back | Up/Down scroll"))
+        for line in frame.lines:
+            screen.addnstr(line.y, line.x, line.text, len(line.text), attributes[line.role])
         screen.refresh()
         key = screen.getch()
+        if key in (curses.KEY_UP, curses.KEY_DOWN, curses.KEY_PPAGE, curses.KEY_NPAGE):
+            offset += {curses.KEY_UP: -1, curses.KEY_DOWN: 1,
+                       curses.KEY_PPAGE: -frame.page, curses.KEY_NPAGE: frame.page}[key]
+            continue
         if key == 27 or key in (ord("q"), ord("Q")):
             return None, None
         if action:

@@ -1,6 +1,7 @@
 """Geometry for framed navigation menus, independent of curses and domain data."""
 
 from dataclasses import dataclass, replace
+import textwrap
 from .box_drawing import UNICODE
 
 
@@ -426,4 +427,64 @@ def input_frame(title, rows, focus, offset, height, width, *, guidance,
         if n == 0 and len(rows) > page:
             line = f"{focus+1}/{len(rows)} | " + line
         add(height-len(guidance)+n, max(0, (usable-len(line))//2), line, "canvas")
+    return MenuFrame(page, tuple(lines)), offset
+
+
+def message_frame(title, messages, offset, height, width, *, guidance,
+                  pinned=(), glyphs=UNICODE):
+    """Frame wrapped, scrollable messages with optional fixed input/status rows.
+
+    The returned offset is clamped after resize. Pinned rows have priority
+    over message text on tiny terminals; keyboard guidance is on the canvas.
+    """
+    if height <= 0 or width <= 1:
+        return MenuFrame(1, ()), 0
+    usable = width - 1
+    framed = usable >= 16 and height >= 6 + len(pinned)
+    panel_width = min(usable, 72) if framed else usable
+    inside = panel_width - 2 if framed else panel_width
+    wrapped = [part for message in messages for part in
+               (textwrap.wrap(message, width=inside) or [""])] or [""]
+    lines = []
+
+    def add(y, x, text, role="normal"):
+        if 0 <= y < height and 0 <= x < usable:
+            lines.append(MenuLine(y, x, text[:usable-x], role))
+
+    if framed:
+        page = max(1, height - 3 - len(pinned))
+        offset = max(0, min(offset, len(wrapped)-page))
+        visible = wrapped[offset:offset+page]
+        panel_height = len(visible)+len(pinned)+2
+        left = (usable-panel_width)//2
+        top = (height-1-panel_height)//2
+        caption = (" " + title + " ")[:inside-2]
+        before = (inside-len(caption))//2
+        add(top, left, glyphs.tl + glyphs.horizontal*before + caption +
+            glyphs.horizontal*(inside-before-len(caption)) + glyphs.tr, "title")
+
+        for n, (value, role) in enumerate(
+                [(line, "normal") for line in visible]+list(pinned)):
+            y = top+1+n
+            add(y, left, glyphs.vertical)
+            add(y, left+1, value[:inside].ljust(inside), role)
+            add(y, left+panel_width-1, glyphs.vertical)
+        add(top+panel_height-1, left,
+            glyphs.bl+glyphs.horizontal*inside+glyphs.br, "title")
+        footer = True
+    else:
+        fixed = tuple(pinned[:max(0, height-1)]) if height > 1 else tuple(pinned[:1])
+        footer = height >= len(fixed)+2
+        page = max(1, height-len(fixed)-int(footer))
+        offset = max(0, min(offset, len(wrapped)-page))
+        visible = wrapped[offset:offset+page]
+        for n, (value, role) in enumerate(fixed):
+            add(n, 0, value, role)
+        for n, value in enumerate(visible):
+            add(len(fixed)+n, 0, value)
+
+    if footer:
+        if len(wrapped) > page:
+            guidance = f"{offset+1}-{min(offset+page, len(wrapped))}/{len(wrapped)} | " + guidance
+        add(height-1, max(0, (usable-len(guidance))//2), guidance, "canvas")
     return MenuFrame(page, tuple(lines)), offset
