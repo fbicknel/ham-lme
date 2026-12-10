@@ -7,5 +7,5 @@ install.sh
 vfychksum
 README.md
 docs/verification.md
-dist/ham_lme-1.4.0-py3-none-any.whl
-dist/ham_lme-1.4.0.tar.gz
+dist/ham_lme-1.4.1-py3-none-any.whl
+dist/ham_lme-1.4.1.tar.gz
