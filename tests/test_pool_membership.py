@@ -214,3 +214,118 @@ def test_rebuild_foreign_key_failure_is_atomic(tmp_path, monkeypatch):
         assert db.execute("PRAGMA user_version").fetchone()[0]==22
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
         assert not db.execute("SELECT name FROM sqlite_master WHERE name='shared_pool_question'").fetchall()
+
+
+def test_scoped_selection_distinct_union_and_no_double_weight(shared_db):
+    from ham_lme.engine import select_scoped_ids
+    path, _, _, shared, only_ase, only_esa = shared_db
+    result = select_scoped_ids(path,None,"aaa",["ASE","ESA"],as_of=DAY,seed=42,
+                               shuffle_questions=False)
+    assert result.question_ids == (shared,only_ase,only_esa)
+    assert result.telemetry["memberships"] == {
+        "ASE":[shared,only_ase],"ESA":[shared,only_esa]}
+    assert result.telemetry["eligible"] == [[qid,1.0] for qid in result.question_ids]
+    for seed_value in range(12):
+        one = select_scoped_ids(path,1,"aaa",["ASE","ESA"],as_of=DAY,seed=seed_value)
+        repeated = select_scoped_ids(path,1,"aaa",["ESA","ASE","ASE"],as_of=DAY,seed=seed_value)
+        assert one.question_ids == repeated.question_ids
+    assert set(select_scoped_ids(path,None,"aaa",["ESA"],as_of=DAY).question_ids) == {shared,only_esa}
+
+
+def _legacy_fixture_snapshot(qid):
+    # Four-choice test fixture for exercising the existing evidence writer.
+    # This is not a generalized session creation API.
+    from ham_lme.engine import Question
+    return Question(qid,"shared","ASE","2026","Identical wording is not identity",
+                    tuple((c,c) for c in "ABCD"),"A",None)
+
+
+def test_scoped_focus_uses_shared_mastery_and_due_evidence(shared_db):
+    from datetime import datetime, timezone
+    from ham_lme.engine import select_scoped_ids
+    path, _, _, shared, only_ase, only_esa = shared_db
+    sid = create_session(path,[_legacy_fixture_snapshot(shared)],adaptive=True)
+    pos,_ = next_question(path,sid)
+    submit(path,sid,pos,"AC",1.0)
+    with closing(database.connect(path)) as db, db:
+        db.execute("INSERT INTO question_mastery VALUES (?,'reinforcing',0)", (only_esa,))
+    future = datetime(2100,1,1,tzinfo=timezone.utc)
+    result = select_scoped_ids(path,None,"aaa",["ESA"],as_of=DAY,seed=4,
+                               retention_at=future,weak=True,due=True)
+    assert set(result.question_ids) == {shared,only_esa}
+    assert set(dict(result.telemetry["eligible"])) == {shared,only_esa}
+    assert dict(result.telemetry["eligible"])[shared] > 1
+    assert select_scoped_ids(path,None,"aaa",["ESA"],as_of=DAY,weak=True).question_ids == (only_esa,)
+
+
+def test_scoped_unseen_and_coverage_first_respect_shared_allocation(shared_db):
+    from ham_lme.engine import select_scoped_ids
+    path, _, _, shared, only_ase, only_esa = shared_db
+    create_session(path,[_legacy_fixture_snapshot(shared)])
+    assert select_scoped_ids(path,None,"aaa",["ESA"],as_of=DAY,unseen=True).question_ids == (only_esa,)
+    selected = select_scoped_ids(path,1,"aaa",["ESA"],as_of=DAY,coverage_first=True,seed=1)
+    assert selected.question_ids == (only_esa,)
+    assert selected.telemetry["priority"] == [only_esa]
+
+
+def test_scoped_coverage_counts_shared_evidence_in_both_not_twice_in_total(shared_db):
+    from ham_lme.coverage import scoped_coverage_report
+    path, _, _, shared, only_ase, only_esa = shared_db
+    sid = create_session(path,[_legacy_fixture_snapshot(shared)])
+    report = scoped_coverage_report(path,"aaa",["ASE","ESA"],as_of=DAY)
+    assert (report["population"],report["allocated"],report["answered"]) == (3,1,0)
+    pos,_ = next_question(path,sid)
+    submit(path,sid,pos,"AC",1.0)
+    before = path.read_bytes()
+    report = scoped_coverage_report(path,"aaa",["ASE","ESA"],as_of=DAY)
+    assert (report["population"],report["allocated"],report["answered"]) == (3,1,1)
+    assert report["coverage"] == 1/3
+    for row in report["qualifications"].values():
+        assert (row["population"],row["allocated"],row["answered"],row["coverage"]) == (2,1,1,0.5)
+    assert [r["qualifications"] for r in report["questions"] if r["revision_id"]==shared] == [["ASE","ESA"]]
+    assert path.read_bytes() == before
+
+
+def test_scoped_selection_invalid_empty_and_expired(shared_db):
+    from ham_lme.coverage import scoped_coverage_report
+    from ham_lme.engine import select_scoped_ids
+    from ham_lme.retention_selection import NoEligibleQuestions
+    path,*_ = shared_db
+    with pytest.raises(ValueError,match="only 3 available"):
+        select_scoped_ids(path,4,"aaa",["ASE","ESA"],as_of=DAY)
+    with pytest.raises(ValueError,match="positive"):
+        select_scoped_ids(path,0,"aaa",["ASE"],as_of=DAY)
+    with pytest.raises(ValueError,match="Coverage-first"):
+        select_scoped_ids(path,1,"aaa",["ASE"],as_of=DAY,weak=True,coverage_first=True)
+    with pytest.raises(NoEligibleQuestions):
+        select_scoped_ids(path,1,"aaa",["ASE"],as_of=DAY,weak=True)
+    assert select_scoped_ids(path,None,"aaa",["ASE"],as_of="2030-01-01").question_ids == ()
+    report = scoped_coverage_report(path,"aaa",["ASE"],as_of="2030-01-01")
+    assert report["coverage"] is None and report["qualifications"]["ASE"]["population"] == 0
+
+
+@pytest.mark.parametrize("mode", ["uniform","weighted","coverage-first","unseen","weak"])
+def test_scoped_radio_selection_matches_legacy_policy(sample_db, mode):
+    from datetime import datetime, timezone
+    from ham_lme.engine import select_scoped_ids
+    from ham_lme.coverage import coverage_report, scoped_coverage_report
+    population = select_questions(sample_db,None,"T",synthetic=True,as_of=DAY)
+    create_session(sample_db,population[:2])
+    with closing(database.connect(sample_db)) as db, db:
+        db.execute("INSERT INTO question_mastery VALUES (?,'reinforcing',0)", (population[0].id,))
+    options = {
+        "uniform":{},
+        "weighted":{"retention_at":datetime(2026,12,9,tzinfo=timezone.utc)},
+        "coverage-first":{"coverage_first":True},
+        "unseen":{"unseen":True},
+        "weak":{"weak":True},
+    }[mode]
+    legacy = select_questions(sample_db,3,"T",synthetic=True,as_of=DAY,seed=42,**options)
+    scoped = select_scoped_ids(sample_db,3,"amateur-radio",["T"],synthetic=True,as_of=DAY,
+                               seed=42,**options)
+    assert scoped.question_ids == tuple(q.id for q in legacy)
+    assert scoped.telemetry["eligible"] == legacy.telemetry["eligible"]
+    assert scoped.telemetry["priority"] == legacy.telemetry["priority"]
+    old = coverage_report(sample_db,["T"],synthetic=True,as_of=DAY)
+    new = scoped_coverage_report(sample_db,"amateur-radio",["T"],synthetic=True,as_of=DAY)
+    assert new["qualifications"]["T"] == old["classes"]["T"]
