@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #198, 766 tests passing locally (owner report). Published release baseline: v1.4.0 (2026-12-09); IIIa and IIIa.1 released.
+Accepted development baseline: PR #198, 766 tests passing locally (owner report). Published release baseline: v1.4.1 (owner confirmed); IIIa, IIIa.1 and initial IIIa.2 release published.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -8,7 +8,7 @@ The milestone sequence below is owner-approved. Detailed acceptance criteria are
 | --- | --- | --- |
 | IIIa | Learner-first experience | Complete, v1.3.0 |
 | IIIa.1 | Interface architecture | Complete, v1.4.0 |
-| IIIa.2 | Interface consistency | Current priority, v1.4.1 target |
+| IIIa.2 | Interface consistency | v1.4.1 published; v1.4.2 corrective follow-up |
 | IIIb | Generalized examination architecture | Core architectural expansion; v1.5.0 provisional |
 | IIIc | Instructional content and topics | Educational depth |
 | IIId | Intelligent guided study | Product differentiation |
@@ -41,13 +41,13 @@ Owner-approved follow-up before IIIb. Keep IIIb scope unchanged; deliver focused
 - Defer arbitrary themes, general learning-policy/examination-default editors, graphical UI and broad examination-screen redesign. Preserve all existing actions, CLI compatibility and learner evidence.
 - Acceptance: focused renderer/navigation/settings regressions, owner terminal acceptance including small/resized terminals, keyboard behavior, persistence and all existing learner actions; signed v1.4.0 release verification before IIIa.2.
 
-## IIIa.2 — Interface consistency (v1.4.1 target)
+## IIIa.2 — Interface consistency (v1.4.1 and v1.4.2)
 
 Scheduled after v1.4.0 and before IIIb following owner feedback on remaining legacy leaf menus (#175). Standardize fixed-choice menus, searchable/foldable/multi-select data selectors, forms, prompts, reports and notices on the shared presentation components. Preserve specialized controls and data density where appropriate; apply the selected palette, continuous borders, appropriate spacing, highlighting and responsive geometry consistently. Preserve backtracking, global quit, record identity and learner evidence. Settings must participate in actual main-menu ancestry and cascading picker previews, with draft appearance and Save/Cancel retained. Do not turn this into a broad redesign of the active examination screen or implement deferred first-letter cycling.
 
-Settings integration accepted in #193 (718 local passes). Framed selectors accepted in #194 (733 local passes). Framed forms and literal text prompts accepted in #195 (747 local passes). Remaining reports/notices/dialogs audit and wrapped notices/standalone expiration results accepted in #196–197 (766 local passes). Empty-repertoire report traced to isolated shell without official pools, and normal CLI coverage confirmed. PR #198 accepted at 766 tests and initial signed build verified. Current slice: explanatory notice for empty focused study options found during clean-install acceptance. Rebuild candidate after regression acceptance; manual acceptance and publication remain outstanding.
+Settings integration accepted in #193 (718 local passes). Framed selectors accepted in #194 (733 local passes). Framed forms and literal text prompts accepted in #195 (747 local passes). Remaining reports/notices/dialogs audit and wrapped notices/standalone expiration results accepted in #196–197 (766 local passes). Empty-repertoire report traced to isolated shell without official pools, and normal CLI coverage confirmed. PR #198 accepted at 766 tests and initial signed build verified. Owner confirmed v1.4.1 publication. Current slice (#201): explanatory notice for empty focused study options found during clean-install acceptance. Release as v1.4.2, retaining the existing published v1.4.1 tag and assets. Regression acceptance, signed build, manual verification and v1.4.2 publication remain outstanding.
 
-Acceptance: inventory and migrate remaining legacy menu surfaces, regression coverage for selection/editing/folding/search/resize/cancellation, owner terminal verification and signed v1.4.1 release acceptance. Keep IIIb scope unchanged.
+Acceptance: inventory and migrate remaining legacy menu surfaces, regression coverage for selection/editing/folding/search/resize/cancellation, owner terminal verification and signed v1.4.2 follow-up release acceptance. Keep IIIb scope unchanged.
 
 ## IIIb — Generalized examination architecture
 
@@ -55,7 +55,7 @@ Proposed scope: decouple amateur-radio-specific assumptions from the examination
 Proposed acceptance: demonstrate a non-radio pool alongside existing pools without regressions or data loss.
 
 - #199 (owner-approved): shared examination results dashboard at completion and later read-only inspection of retained exams, with question drill-down and access to associated instructional material as available; coordinate IIIc integration. No retake or mutation on inspection.
-- #200 (proposed for owner design review): harmonize active examination exit confirmation with menu conventions while preserving explicit retain/discard and rollback semantics. Existing active-examination commands remain unchanged in v1.4.1.
+- #200 (proposed for owner design review): harmonize active examination exit confirmation with menu conventions while preserving explicit retain/discard and rollback semantics. Existing active-examination commands remain unchanged in v1.4.2.
 
 ## IIIc — Instructional content and topics
 

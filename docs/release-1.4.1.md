@@ -5,7 +5,7 @@ Corrective interface consistency update following v1.4.0:
 - Settings participates in the actual cascading main-menu ancestry, with live picker previews and draft Save/Cancel retained.
 - Fixed-choice menus and record selectors share framed presentation, palette roles and continuous borders, preserving search, folding, multi-selection, highlighting and compact fallback.
 - Forms and literal text prompts use the same appearance, focused-field scrolling, validation and quit confirmation without changing stored input.
-- Notices and standalone timed-expiration results wrap and scroll. Empty official repertoire displays an explanatory notice with database and pool-status guidance rather than an all-disabled selector. A populated repertoire without weak or due questions explains the empty focused scope and directs learners to standard adaptive study.
+- Notices and standalone timed-expiration results wrap and scroll. Empty official repertoire displays an explanatory notice with database and pool-status guidance rather than an all-disabled selector.
 - Regression coverage includes populated and empty official-mode repertoire workflows and path-independent wrapped notice assertions.
 
 No database schema change, learning policy change or active examination redesign. First-letter navigation remains deferred. CLI formats, learner evidence, history and configuration remain compatible.
@@ -31,7 +31,7 @@ ham-lme analyze coverage
 make test
 ```
 
-Expect v1.4.1, the intended development executable and database, and 769 local passes (expected after the focused-study notice correction). A pyenv shim is normal; `pyenv which ham-lme` identifies the executable behind it. The executable must not come from an earlier isolated acceptance directory. Check XDG paths if results are unexpected.
+Expect v1.4.1, the intended development executable and database, and 766 local passes. A pyenv shim is normal; `pyenv which ham-lme` identifies the executable behind it. The executable must not come from an earlier isolated acceptance directory. Check XDG paths if results are unexpected.
 
 Representative manual checks:
 
@@ -43,7 +43,6 @@ Representative manual checks:
 | Form and text prompt: long input, validation, backtracking, resize, quit declined | Focus and entered values retained; no clipping of active control; literal colon input |
 | Coverage with official pools | Percentages reconcile with CLI (rounded); selectable Total and available classes; correct scoped study actions |
 | Empty repertoire in disposable environment | Readable explanatory notice; long path and command accessible by scrolling; Enter/Esc back |
-| Fresh official pools, no weak/due evidence | Coverage selectable; focused scope explains unavailable options and returns to coverage; standard adaptive study remains available |
 | Reports, saved confirmations and errors | Readable details, appropriate search/scrolling, correct return to prior screen |
 | Timed expiration and duration entry | Results scroll, duration/error visible when space permits, E/U/R/Q/Esc semantics unchanged |
 | Representative learner workflows | New, Resume, Review, Manage, subsets and existing history remain usable; active exam behavior unchanged |
