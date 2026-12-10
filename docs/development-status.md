@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #195.
-- Last owner-reported local test count: 747 passing.
+- Last owner-accepted development regression baseline: #197.
+- Last owner-reported local test count: 766 passing.
 - Release baseline: v1.4.0 (published 2026-12-09; GitHub confirms all five assets).
 - Current milestone: IIIa.2, corrective interface consistency (v1.4.1 target); IIIa and IIIa.1 released.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -47,9 +47,11 @@ Current slice: audit menu reports/notices/dialogs. All menu navigation, group me
 
 Owner reports all repertoire coverage rows n/a and unselectable after #195 acceptance. Investigation: coverage only counts currently effective non-synthetic questions, and empty rows are deliberately disabled. Root cause of owner's zero eligible population is unverified; request same-database CLI coverage and pool status diagnostics. This slice replaces the all-disabled screen with an actionable notice, and adds end-to-end coverage menu regressions against temporary populated official-mode and empty/expired fixtures. Do not alter pool eligibility or learner evidence.
 
-PR #196 merged; Tests CI on the exact head reported 761 passed, 3 skipped; Release packages CI passed. Owner reported 762 passed, 2 failed, both empty coverage notice assertions. The original test inspected raw draw calls including borders and padding; wrapping depends on the temporary database path. A path that splits the command across rows reproduces the fragile assertion. Corrective PR exercises deterministic split-command paths in regular and narrow terminal sizes, strips decorative borders and normalizes whitespace, and checks scrollable content. No application change. #196 is not accepted; last accepted baseline remains #195 (747 local passes).
+PR #196 merged; Tests CI on the exact head reported 761 passed, 3 skipped; Release packages CI passed. Owner reported 762 passed, 2 failed, both empty coverage notice assertions. The original test inspected raw draw calls including borders and padding; wrapping depends on the temporary database path. A path that splits the command across rows reproduces the fragile assertion. Corrective PR exercises deterministic split-command paths in regular and narrow terminal sizes, strips decorative borders and normalizes whitespace, and checks scrollable content. No application change. #196 initially not accepted; superseded by combined acceptance below.
 
-Next: review, merge and local regression acceptance of the corrective PR, diagnose owner coverage discrepancy, then integrated manual terminal/learner verification of IIIa.2; address any reported defects before preparing the signed v1.4.1 release. IIIb scope unchanged.
+PR #197 accepted with 766 local passes, both Tests and Release packages CI green; combined acceptance includes #196. Owner confirmed the empty repertoire originated in the isolated v1.4.0 acceptance shell with no installed pools. Normal pyenv environment reports 409 T, 423 G, 599 E (1431 total), 337 practiced and 921 allocated; totals reconcile. Coverage diagnostic blocker cleared; no application regression demonstrated. Retain improved empty-repertoire notice and regression tests. Owner's CLI result is not manual terminal acceptance.
+
+Current slice: prepare v1.4.1 candidate metadata and release acceptance notes, with explicit shell isolation exit guidance. No logic/schema changes; no tag, signing or publication by assistant. Owner must review, merge, locally test (expected 766), complete integrated terminal verification, resolve any defects, verify signed build, clean install and isolated upgrade from v1.4.0 before tagging/publication. IIIb scope unchanged; begin only after owner release acceptance.
 
 
 ## Recovery
