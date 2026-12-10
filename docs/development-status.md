@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #203.
-- Last owner-reported local test count: 779 passing.
+- Last owner-accepted development regression baseline: #204.
+- Last owner-reported local test count: 794 passing.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -61,6 +61,8 @@ IIIb #202: owner approved variable-count single-choice (including true/false) an
 PR #203 accepted with 779 local passes; both CI workflows green. Owner approved source-defined question membership and shared mastery/retention evidence, per-qualification coverage and distinct union population without duplicate selection weight. Similar wording does not establish identity; formal simulations follow provider specifications independent of mastery. New program acquisition chooses whether multi-qualification study is enabled (default single); later changes through configuration, no dedicated compatibility menu. Existing T/G/E capability retained. Settings selects persistent active program; multiple programs coexist in one database. New/Resume/Review/Coverage scoped by active program, with cross-program historical access planned. Current slice: schema 23 pool namespace and explicit source revision identity, shared pool membership and read-only eligible population queries. Preserves existing question IDs and all existing evidence; generalized import, answer formats, actual selection and coverage integration deferred to upcoming slices. Migration rebuilds only pool parent table, with FK enforcement temporarily suspended for the atomic migration and foreign_key_check required before commit. Generic pools cannot enter legacy T/G/E selectors; radio status/staging/shuffle stay radio-specific. Legacy pool owner preserves question/figure provenance. Expected 794 local passes; CI and owner acceptance pending.
 
 PR #204 initial CI failed in five existing instructional reconciliation cases: two fixture inserts used positional `INSERT INTO pool VALUES` with the old seven-column layout. All new membership/migration tests passed (786 passed, 3 skipped, 5 failed overall). Correct the fixture inserts to name the original columns explicitly; preserve the assertions, reconciliation implementation and schema. Expected 794 local passes unchanged; revised-head CI pending.
+
+PR #204 accepted with 794 local passes after correction of five legacy positional fixture inserts. Current slice: format-neutral scoped selection and coverage APIs based on distinct eligible revision IDs; reuse radio focus and sampling machinery without changing legacy question snapshots, telemetry v1 or report schema. Generic selection telemetry v2 records program, selected qualifications and membership, unique eligible IDs and weights; not persisted until generalized session scope is implemented. Coverage counts shared evidence in each qualification and once in total; retain existing allocation semantics. Generic formal quotas, active program configuration and learner-facing entry points remain subsequent work. No schema migration. Expected 804 local passes; CI and owner acceptance pending.
 
 ## Recovery
 

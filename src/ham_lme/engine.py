@@ -47,6 +47,102 @@ def allocated_ids(db):
     """)}
 
 
+def _focus_population(db, rows, count, selection_at, retention_policy,
+                      weak, due, unseen, coverage_first, include=(), quotas=None):
+    if coverage_first and (weak or due or unseen):
+        raise ValueError('Coverage-first cannot be combined with explicit focus')
+    priority = {r['id'] for r in rows} - allocated_ids(db) if coverage_first else set()
+    if unseen:
+        if weak or due or include or quotas is not None:
+            raise ValueError("Unseen selection cannot be combined with focus, required IDs or quotas")
+        allocated = allocated_ids(db)
+        rows = [r for r in rows if r["id"] not in allocated]
+        if not rows:
+            raise NoEligibleQuestions("No unseen questions remain in the selected repertoire")
+        count = min(count,len(rows)) if count is not None else len(rows)
+    if weak or due:
+        if include or quotas is not None:
+            raise ValueError('Focused selection cannot use required IDs or quotas')
+        ranked = focused_ids(db, (r['id'] for r in rows),
+            selection_at, retention_policy, weak=weak, due=due)
+        if not ranked:
+            raise NoEligibleQuestions('No eligible weak or due questions')
+        by_revision = {r['id']: r for r in rows}
+        rows = [by_revision[qid] for qid in ranked]
+        count = min(count, len(rows)) if count is not None else len(rows)
+    if count is None:
+        count = len(rows)
+    if count > len(rows):
+        raise ValueError(f"Requested {count} questions; only {len(rows)} available")
+    return rows, count, priority
+
+
+def _population_sampler(db, rows, priority, selection_at, retention_policy,
+                        rng, coverage_first, weak, due, retention_at):
+    weights = selection_weights(db, (r['id'] for r in rows), selection_at, retention_policy) if (coverage_first or weak or due or retention_at is not None) else None
+    def sample(items, n):
+        if coverage_first:
+            fresh = [r for r in items if r['id'] in priority]
+            first = rng.sample(fresh, min(n, len(fresh)))
+            rest = [r for r in items if r['id'] not in priority]
+            return first + weighted_sample(rest, n-len(first), weights, rng, key=lambda r: r['id']) if n > len(first) else first
+        return weighted_sample(items, n, weights, rng, key=lambda r: r['id']) if weights is not None else rng.sample(items, n)
+    return weights, sample
+
+
+@dataclass(frozen=True)
+class ScopedSelection:
+    """Format-independent initial population and its reproducible selection record.
+
+    Not an executable examination snapshot: answer/presentation and session
+    scope integration are separate subsequent steps.
+    """
+    question_ids: tuple[int, ...]
+    telemetry: dict
+
+
+def select_scoped_ids(path, count, program_code, qualification_codes, *,
+                      synthetic=False, as_of=None, seed=None,
+                      shuffle_questions=True, retention_at=None,
+                      retention_policy=RetentionPolicy(), weak=False, due=False,
+                      unseen=False, coverage_first=False):
+    """Select distinct eligible question revisions using the existing learning policy.
+
+    Qualification combinations here are explicitly supplied by the caller.
+    Acquisition/configuration policy and formal-profile quotas are not yet
+    exposed through this internal study-selection API.
+    """
+    from .catalog import eligible_memberships
+    if count is not None and (type(count) is not int or count < 1):
+        raise ValueError("Question count must be positive")
+    day = as_of or date.today().isoformat()
+    selection_at = retention_at or datetime.now(timezone.utc)
+    rng = random.Random(seed)
+    # Match the radio engine's question RNG stream, reserving the answer seed.
+    rng.getrandbits(128)
+    with closing(connect(path)) as db:
+        db.execute("BEGIN")
+        memberships = eligible_memberships(db, program_code, qualification_codes,
+                                           as_of=day, synthetic=synthetic)
+        rows = [{"id": qid} for qid in sorted({qid for ids in memberships.values() for qid in ids})]
+        rows, count, priority = _focus_population(db, rows, count, selection_at,
+            retention_policy, weak, due, unseen, coverage_first)
+        weights, sample = _population_sampler(db, rows, priority, selection_at,
+            retention_policy, rng, coverage_first, weak, due, retention_at)
+        selected = [row["id"] for row in sample(rows, count)]
+        if not shuffle_questions:
+            selected.sort()
+    return ScopedSelection(tuple(selected), {
+        "version": 2, "program": program_code, "qualifications": list(memberships),
+        "as_of": day, "synthetic": synthetic, "at": selection_at.isoformat(),
+        "memberships": {code: list(ids) for code, ids in memberships.items()},
+        "mode": "coverage-first" if coverage_first else ("weighted" if weights is not None else "uniform"),
+        "priority": sorted(priority), "weak": weak, "due": due, "unseen": unseen,
+        "eligible": [[row["id"], weights[row["id"]] if weights is not None else 1.0] for row in rows],
+        "selected": selected, "ordered": not shuffle_questions,
+    })
+
+
 def select_questions(path, count, classes, *, synthetic=False, as_of=None,
                      seed=None, shuffle_questions=True, shuffle_answers=True,
                      include=(), quotas=None, retention_at=None, retention_policy=RetentionPolicy(), weak=False, due=False, unseen=False, coverage_first=False):
@@ -74,31 +170,8 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             FROM question q JOIN eligible p ON p.id=q.pool_id
             WHERE p.rank=1 AND q.withdrawn=0 ORDER BY q.id
         """, (int(synthetic), day, day, *classes)).fetchall()
-        if coverage_first and (weak or due or unseen):
-            raise ValueError('Coverage-first cannot be combined with explicit focus')
-        priority = {r['id'] for r in rows} - allocated_ids(db) if coverage_first else set()
-        if unseen:
-            if weak or due or include or quotas is not None:
-                raise ValueError("Unseen selection cannot be combined with focus, required IDs or quotas")
-            allocated = allocated_ids(db)
-            rows = [r for r in rows if r["id"] not in allocated]
-            if not rows:
-                raise NoEligibleQuestions("No unseen questions remain in the selected repertoire")
-            count = min(count,len(rows)) if count is not None else len(rows)
-        if weak or due:
-            if include or quotas is not None:
-                raise ValueError('Focused selection cannot use required IDs or quotas')
-            ranked = focused_ids(db, (r['id'] for r in rows),
-                selection_at, retention_policy, weak=weak, due=due)
-            if not ranked:
-                raise NoEligibleQuestions('No eligible weak or due questions')
-            by_revision = {r['id']: r for r in rows}
-            rows = [by_revision[qid] for qid in ranked]
-            count = min(count, len(rows)) if count is not None else len(rows)
-        if count is None:
-            count = len(rows)
-        if count > len(rows):
-            raise ValueError(f"Requested {count} questions; only {len(rows)} available")
+        rows, count, priority = _focus_population(db, rows, count, selection_at, retention_policy,
+                                                 weak, due, unseen, coverage_first, include, quotas)
         include = tuple(include)
         by_id = {r["official_id"]: r for r in rows}
         if len(set(include)) != len(include) or len(include) > count:
@@ -108,14 +181,8 @@ def select_questions(path, count, classes, *, synthetic=False, as_of=None,
             raise ValueError("Unavailable required questions: " + ", ".join(sorted(missing)))
         selected = [by_id[i] for i in include]
         remaining = [r for r in rows if r["official_id"] not in include]
-        weights = selection_weights(db, (r['id'] for r in rows), selection_at, retention_policy) if (coverage_first or weak or due or retention_at is not None) else None
-        def sample(items, n):
-            if coverage_first:
-                fresh = [r for r in items if r['id'] in priority]
-                first = rng.sample(fresh, min(n, len(fresh)))
-                rest = [r for r in items if r['id'] not in priority]
-                return first + weighted_sample(rest, n-len(first), weights, rng, key=lambda r: r['id']) if n > len(first) else first
-            return weighted_sample(items, n, weights, rng, key=lambda r: r['id']) if weights is not None else rng.sample(items, n)
+        weights, sample = _population_sampler(db, rows, priority, selection_at, retention_policy,
+                                              rng, coverage_first, weak, due, retention_at)
         if quotas is None:
             selected += sample(remaining, count-len(selected))
         else:
