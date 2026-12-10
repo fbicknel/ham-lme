@@ -240,14 +240,23 @@ def _legacy_fixture_snapshot(qid):
                     tuple((c,c) for c in "ABCD"),"A",None)
 
 
-def test_scoped_focus_uses_shared_mastery_and_due_evidence(shared_db):
+def test_scoped_focus_uses_shared_mastery_and_due_evidence(shared_db, monkeypatch):
     from datetime import datetime, timezone
     from ham_lme.engine import select_scoped_ids
+    from ham_lme import scheduler
     path, _, _, shared, only_ase, only_esa = shared_db
+    # Exercise deterministic answer shuffling, rather than assuming A is
+    # still the displayed correct answer after adaptive scheduling.
+    monkeypatch.setattr(scheduler.random, "shuffle", lambda choices: choices.reverse())
     sid = create_session(path,[_legacy_fixture_snapshot(shared)],adaptive=True)
-    pos,_ = next_question(path,sid)
-    submit(path,sid,pos,"AC",1.0)
+    pos,presented = next_question(path,sid)
+    label = next(d for d,c in zip("ABCD",presented.choices)
+                 if c[0] == presented.correct_choice)
+    assert label == "D"
+    assert submit(path,sid,pos,label+"C",1.0).correct
     with closing(database.connect(path)) as db, db:
+        assert db.execute("SELECT status FROM question_mastery WHERE question_id=?",
+                          (shared,)).fetchone()[0] == "mastered"
         db.execute("INSERT INTO question_mastery VALUES (?,'reinforcing',0)", (only_esa,))
     future = datetime(2100,1,1,tzinfo=timezone.utc)
     result = select_scoped_ids(path,None,"aaa",["ESA"],as_of=DAY,seed=4,
