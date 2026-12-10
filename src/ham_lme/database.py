@@ -621,9 +621,9 @@ MIGRATIONS = (
     WHEN NOT EXISTS (SELECT 1 FROM pool WHERE id=NEW.pool_id AND source_id=NEW.source_id)
       OR EXISTS (
         SELECT 1 FROM source_revision_member m
-        JOIN source_question_revision old ON old.question_id=m.question_id
-        JOIN source_question_revision new ON new.question_id=NEW.question_id
-        WHERE m.pool_id=NEW.pool_id AND old.source_question=new.source_question)
+        JOIN source_question_revision prior ON prior.question_id=m.question_id
+        JOIN source_question_revision candidate ON candidate.question_id=NEW.question_id
+        WHERE m.pool_id=NEW.pool_id AND prior.source_question=candidate.source_question)
     BEGIN SELECT RAISE(ABORT,'Invalid or duplicate source revision membership'); END;
     CREATE TRIGGER source_member_immutable BEFORE UPDATE ON source_revision_member
     BEGIN SELECT RAISE(ABORT,'Source revision membership is immutable'); END;
