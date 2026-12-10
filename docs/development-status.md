@@ -1,9 +1,9 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #198.
-- Last owner-reported local test count: 766 passing.
-- Release baseline: v1.4.1 (owner reports published; signed distribution verification and 766 local passes recorded on #198). Preserve its published tag and assets.
-- Current milestone: IIIa.2, corrective interface consistency (v1.4.2 follow-up); IIIa, IIIa.1 and initial IIIa.2 release published.
+- Last owner-accepted development regression baseline: #201.
+- Last owner-reported local test count: 769 passing.
+- Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
+- Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
 - Workflow: [development-workflow.md](development-workflow.md).
 
@@ -53,6 +53,10 @@ PR #197 accepted with 766 local passes, both Tests and Release packages CI green
 
 PR #198 accepted at 766 local passes, both CI workflows green. Owner verified signed candidate distribution (8 files) and manually confirmed empty-repertoire notice. During clean-install review, owner observed all-disabled focused study options on a fresh official pool and existing active-examination quit behavior. No selection or learning regression: unseen questions are not weak/due. Current slice adds an explanatory notice and returns to coverage when no focused options exist; preserves focused choices when available. No learning/schema changes. Expected 769 local tests. Owner subsequently confirmed v1.4.1 was published and agreed to preserve its tag and assets rather than replace a published signed distribution. PR #201 now targets v1.4.2 with version/manifest updates and separate release notes; original v1.4.1 notes restored. Owner reported 766 passes again, consistent with the existing baseline, not acceptance of unmerged #201. After both CI workflows pass on the revised head, merge and verify expected 769 local passes, rebuild/sign v1.4.2 and verify clean installation and retained-data upgrade before publication. Full prior manual acceptance details were not separately reported. #199 results/inspection explicitly deferred to IIIb; #200 active examination exit consistency proposed for IIIb design; neither changes active examination behavior in v1.4.2. No tag/signing/publication by assistant.
 
+
+PR #201 accepted: 769 local passes explicitly confirmed; both CI workflows passed, signed distribution verified (8 files), isolated v1.4.1 upgrade and focused-scope notice/return and retained history/appearance accepted. Owner published v1.4.2; GitHub confirms all five assets. Earlier clean-install/terminal checklist was not separately reported in full; publication is owner release approval. IIIa.2 complete.
+
+IIIb #202: owner approved variable-count single-choice (including true/false) and multiple-selection operational handlers; architectural provision only for free-text, numeric tolerance, matching and ordering. Confidence separate from answer encoding, legacy CREG preserved. Current slice: additive schema 22 catalog of programs, program-scoped qualifications and arbitrarily nested subjects, read-only legacy pool scope projection, catalog query interface and migration regressions. Existing pool/question/session/attempt tables, snapshots and topic tags are untouched; no new pool ingestion or generic answer handling yet. Proposed structural choice: stable subject keys per program and immutable parent identity for this slice; labels and ordering may change; reparenting and mapping existing tags require later design. No new CLI/menu behavior. Expected 779 local passes. Next: review/merge/local acceptance, then generalized pool storage and selection identity while preserving radio defaults and old evidence. #199/#200 remain IIIb work.
 
 ## Recovery
 
