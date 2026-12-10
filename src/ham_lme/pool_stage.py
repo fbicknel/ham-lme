@@ -12,7 +12,7 @@ from ham_lme.pool_install import install_pool
 from ham_lme.pool_figures import resolve_figures, question_fingerprint
 
 def baseline(db):
-    rows = db.execute("SELECT p.id,p.license_class,p.revision,v.source_checksum FROM pool p JOIN pool_provenance v ON v.pool_id=p.id ORDER BY p.id")
+    rows = db.execute("SELECT p.id,p.license_class,p.revision,v.source_checksum FROM pool p JOIN pool_provenance v ON v.pool_id=p.id WHERE p.license_class IS NOT NULL ORDER BY p.id")
     return sha256(json.dumps([tuple(r) for r in rows]).encode()).hexdigest()
 
 def changes(db, pool, metadata):

@@ -31,7 +31,7 @@ def audit(path, *, commit=False):
         for row in db.execute("""
             SELECT q.id,q.official_id,q.wording,q.shuffle_safe,p.license_class,p.revision
             FROM question q JOIN pool p ON p.id=q.pool_id
-            WHERE p.synthetic=0 AND q.withdrawn=0 ORDER BY p.id,q.official_id
+            WHERE p.synthetic=0 AND p.license_class IS NOT NULL AND q.withdrawn=0 ORDER BY p.id,q.official_id
         """):
             choices = list(db.execute("SELECT letter,wording FROM choice WHERE question_id=? ORDER BY letter", (row["id"],)))
             if len(choices) != 4:

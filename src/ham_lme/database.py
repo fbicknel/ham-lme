@@ -365,7 +365,113 @@ MIGRATIONS = (
         SELECT id AS pool_id, 'amateur-radio' AS program_code,
                license_class AS qualification_code FROM pool;
     """,
+    """
+    DROP VIEW legacy_pool_scope;
+    CREATE TABLE pool_v23 (
+        id INTEGER PRIMARY KEY,
+        license_class TEXT,
+        revision TEXT NOT NULL,
+        effective_from TEXT NOT NULL,
+        effective_to TEXT NOT NULL,
+        source TEXT NOT NULL,
+        synthetic INTEGER NOT NULL CHECK(synthetic IN (0,1)),
+        program_code TEXT NOT NULL DEFAULT 'amateur-radio',
+        generic_qualification TEXT,
+        qualification_code TEXT GENERATED ALWAYS AS
+            (coalesce(license_class,generic_qualification)) VIRTUAL NOT NULL,
+        CHECK(effective_from<=effective_to),
+        CHECK((program_code='amateur-radio' AND license_class IS NOT NULL
+               AND license_class IN ('T','G','E') AND generic_qualification IS NULL)
+           OR (program_code<>'amateur-radio' AND license_class IS NULL
+               AND generic_qualification IS NOT NULL)),
+        UNIQUE(program_code,qualification_code,revision,synthetic),
+        FOREIGN KEY(program_code,qualification_code) REFERENCES qualification(program_code,code)
+    );
+    INSERT INTO pool_v23(id,license_class,revision,effective_from,effective_to,source,synthetic)
+        SELECT id,license_class,revision,effective_from,effective_to,source,synthetic FROM pool;
+    DROP TABLE pool;
+    ALTER TABLE pool_v23 RENAME TO pool;
+    CREATE INDEX pool_effective_scope ON pool(program_code,qualification_code,synthetic,effective_from,id);
+    CREATE VIEW legacy_pool_scope AS
+        SELECT id AS pool_id,program_code,qualification_code FROM pool
+        WHERE program_code='amateur-radio';
+    CREATE TRIGGER pool_identity_immutable
+    BEFORE UPDATE OF program_code,license_class,generic_qualification,synthetic ON pool
+    WHEN NEW.program_code IS NOT OLD.program_code
+      OR NEW.license_class IS NOT OLD.license_class
+      OR NEW.generic_qualification IS NOT OLD.generic_qualification
+      OR (OLD.program_code<>'amateur-radio' AND NEW.synthetic IS NOT OLD.synthetic)
+    BEGIN
+        SELECT RAISE(ABORT,'Pool scope identity is immutable');
+    END;
+    CREATE TABLE question_source_identity (
+        question_id INTEGER PRIMARY KEY REFERENCES question(id),
+        program_code TEXT NOT NULL REFERENCES program(code),
+        synthetic INTEGER NOT NULL CHECK(synthetic IN (0,1)),
+        source_namespace TEXT NOT NULL CHECK(length(trim(source_namespace))>0),
+        source_question TEXT NOT NULL CHECK(length(trim(source_question))>0),
+        source_revision TEXT NOT NULL CHECK(length(trim(source_revision))>0),
+        UNIQUE(program_code,synthetic,source_namespace,source_question,source_revision)
+    );
+    CREATE TRIGGER question_source_scope BEFORE INSERT ON question_source_identity
+    WHEN NOT EXISTS (
+        SELECT 1 FROM question q JOIN pool p ON p.id=q.pool_id
+        WHERE q.id=NEW.question_id AND p.program_code=NEW.program_code
+          AND p.synthetic=NEW.synthetic AND p.program_code<>'amateur-radio'
+    )
+    BEGIN
+        SELECT RAISE(ABORT,'Source identity must match the generalized owning pool');
+    END;
+    CREATE TRIGGER question_source_immutable BEFORE UPDATE ON question_source_identity
+    BEGIN
+        SELECT RAISE(ABORT,'Question source identity is immutable');
+    END;
+    CREATE TRIGGER generalized_question_owner_immutable BEFORE UPDATE OF pool_id ON question
+    WHEN NEW.pool_id<>OLD.pool_id AND EXISTS (
+        SELECT 1 FROM pool WHERE id IN (OLD.pool_id,NEW.pool_id)
+          AND program_code<>'amateur-radio'
+    )
+    BEGIN
+        SELECT RAISE(ABORT,'Generalized question ownership is immutable');
+    END;
+    CREATE TABLE shared_pool_question (
+        pool_id INTEGER NOT NULL REFERENCES pool(id),
+        question_id INTEGER NOT NULL REFERENCES question_source_identity(question_id),
+        source_reference TEXT NOT NULL CHECK(length(trim(source_reference))>0),
+        PRIMARY KEY(pool_id,question_id)
+    );
+    CREATE INDEX shared_question_pools ON shared_pool_question(question_id,pool_id);
+    CREATE TRIGGER shared_pool_question_scope BEFORE INSERT ON shared_pool_question
+    WHEN NOT EXISTS (
+        SELECT 1 FROM pool p JOIN question_source_identity s
+            ON s.program_code=p.program_code AND s.synthetic=p.synthetic
+        JOIN question q ON q.id=s.question_id
+        WHERE p.id=NEW.pool_id AND q.id=NEW.question_id
+          AND p.id<>q.pool_id AND p.program_code<>'amateur-radio'
+          AND q.withdrawn=0
+    )
+    BEGIN
+        SELECT RAISE(ABORT,'Shared membership requires an active source identity in the same program and population type');
+    END;
+    CREATE TRIGGER shared_pool_question_immutable BEFORE UPDATE ON shared_pool_question
+    BEGIN
+        SELECT RAISE(ABORT,'Shared membership is immutable');
+    END;
+    CREATE VIEW pool_question_membership AS
+        SELECT q.pool_id,q.id AS question_id
+        FROM question q JOIN pool p ON p.id=q.pool_id
+        WHERE p.program_code='amateur-radio' OR EXISTS (
+            SELECT 1 FROM question_source_identity s WHERE s.question_id=q.id
+        )
+        UNION ALL
+        SELECT pool_id,question_id FROM shared_pool_question;
+    """,
 )
+
+# SQLite requires disabling FK enforcement outside the transaction to rebuild
+# a referenced parent table. Verify every resulting reference before commit.
+POOL_REBUILD_SCHEMA = 23
+
 
 def connect(path):
     connection = sqlite3.connect(path)
@@ -408,11 +514,20 @@ def migrate(path):
             backup = _backup_before_migration(db, path, version)
             logging.getLogger(__name__).warning(
                 "Database migration %s -> %s; verified backup: %s", version, target, backup)
+        rebuild = version < POOL_REBUILD_SCHEMA <= target
         try:
+            if rebuild:
+                db.execute("PRAGMA foreign_keys = OFF")
             db.executescript("BEGIN IMMEDIATE;\n" +
                              "\n".join(MIGRATIONS[version:]) +
-                             f"\nPRAGMA user_version = {target};\nCOMMIT;")
+                             f"\nPRAGMA user_version = {target};")
+            if rebuild and db.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise sqlite3.IntegrityError("Foreign key check failed during schema migration")
+            db.commit()
         except BaseException:
             db.rollback()
             raise
+        finally:
+            if rebuild:
+                db.execute("PRAGMA foreign_keys = ON")
         return list(range(version + 1, target + 1))

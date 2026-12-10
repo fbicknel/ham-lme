@@ -47,7 +47,7 @@ def test_association_review(tmp_path, accept):
     migrate(path)
     with connect(path) as db:
         for pid in (1,2):
-            db.execute("INSERT INTO pool VALUES (?, 'T', ?, '2026-07-01', '2030-06-30', 'test', 0)", (pid,str(pid)))
+            db.execute("INSERT INTO pool(id,license_class,revision,effective_from,effective_to,source,synthetic) VALUES (?, 'T', ?, '2026-07-01', '2030-06-30', 'test', 0)", (pid,str(pid)))
             db.execute("INSERT INTO question(id,pool_id,official_id,wording,correct_choice) VALUES (?,?,'T1A01',?,'A')", (pid,pid,str(pid)))
             db.executemany("INSERT INTO choice VALUES (?,?,?)", [(pid,c,c) for c in "ABCD"])
     aid, rev = save_revision(path,"Lesson","Body",[1],provenance="test",license="test")
@@ -76,7 +76,7 @@ def test_successive_pool_revisions(tmp_path, decision):
     migrate(path)
     with connect(path) as db:
         for pid, wording in [(1,"Original"), (2,"Changed"), (3,"Original")]:
-            db.execute("INSERT INTO pool VALUES (?, 'T', ?, '2026-07-01', '2030-06-30', 'test', 0)", (pid,str(pid)))
+            db.execute("INSERT INTO pool(id,license_class,revision,effective_from,effective_to,source,synthetic) VALUES (?, 'T', ?, '2026-07-01', '2030-06-30', 'test', 0)", (pid,str(pid)))
             db.execute("INSERT INTO question(id,pool_id,official_id,wording,correct_choice) VALUES (?,?,'T1A01',?,'A')", (pid,pid,wording))
             db.executemany("INSERT INTO choice VALUES (?,?,?)", [(pid,c,c) for c in "ABCD"])
     save_revision(path,"Lesson","Body",[1],provenance="test",license="test")
