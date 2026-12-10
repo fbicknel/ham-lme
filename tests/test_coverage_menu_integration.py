@@ -97,3 +97,41 @@ def test_empty_coverage_explains_no_eligible_pools(sample_db, monkeypatch, expir
               for frame in screen.history]
     assert any("No currently eligible official questions" in text for text in frames)
     assert any("pool status" in text for text in frames)
+
+
+@pytest.mark.parametrize("keys", [["\n"], [curses.KEY_DOWN, "\n"]])
+def test_fresh_coverage_scope_explains_empty_focus(sample_db, monkeypatch, keys):
+    with closing(connect(sample_db)) as db, db:
+        db.execute("UPDATE pool SET synthetic=0")
+    monkeypatch.setattr(menu, "edit_form",
+                        lambda *a, **kw: pytest.fail("opened configuration"))
+    monkeypatch.setattr(menu, "create_session",
+                        lambda *a, **kw: pytest.fail("created examination"))
+    screen = Screen(keys + ["\n", "\x1b"])
+    assert menu.show_coverage(screen, sample_db) is None
+    frames = [" ".join(" ".join(line for line in frame
+                                if line.strip() != "│").split())
+              for frame in screen.history]
+    assert any("No weak questions or due retention reviews" in text for text in frames)
+    assert any("Standard adaptive examination" in text for text in frames)
+    assert "Repertoire coverage" in frames[-1]
+
+
+def test_coverage_with_weak_evidence_retains_study_options(sample_db, monkeypatch):
+    with closing(connect(sample_db)) as db, db:
+        db.execute("UPDATE pool SET synthetic=0")
+    q = select_questions(sample_db, 1, "T", seed=1)[0]
+    sid = create_session(sample_db, [q], adaptive=True)
+    position, presented = next_question(sample_db, sid)
+    wrong = next(d for d, c in zip("ABCD", presented.choices)
+                 if c[0] != presented.correct_choice)
+    submit(sample_db, sid, position, wrong + "C", 5)
+    configured = []
+    monkeypatch.setattr(menu, "edit_form",
+                        lambda *a, **kw: configured.append(True))
+    monkeypatch.setattr(menu, "create_session",
+                        lambda *a, **kw: pytest.fail("created examination"))
+    screen = Screen(["\n", "\n", "\x1b", "\x1b"])
+    assert menu.show_coverage(screen, sample_db) is None
+    assert configured == [True]
+    assert any("Weak questions" in line for frame in screen.history for line in frame)
