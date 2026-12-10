@@ -466,6 +466,30 @@ MIGRATIONS = (
         UNION ALL
         SELECT pool_id,question_id FROM shared_pool_question;
     """,
+    """
+    CREATE TABLE generalized_pool_provenance (
+        pool_id INTEGER PRIMARY KEY REFERENCES pool(id),
+        source_namespace TEXT NOT NULL CHECK(length(trim(source_namespace))>0),
+        source_kind TEXT NOT NULL CHECK(source_kind IN ('official','practice','synthetic')),
+        source_checksum TEXT NOT NULL CHECK(length(source_checksum)=64),
+        manifest_checksum TEXT NOT NULL CHECK(length(manifest_checksum)=64),
+        installed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TRIGGER generalized_pool_provenance_scope
+    BEFORE INSERT ON generalized_pool_provenance
+    WHEN NOT EXISTS (
+        SELECT 1 FROM pool WHERE id=NEW.pool_id AND program_code<>'amateur-radio'
+        AND synthetic=(NEW.source_kind='synthetic')
+    )
+    BEGIN
+        SELECT RAISE(ABORT,'Provenance must match generalized pool population');
+    END;
+    CREATE TRIGGER generalized_pool_provenance_immutable
+    BEFORE UPDATE ON generalized_pool_provenance
+    BEGIN
+        SELECT RAISE(ABORT,'Generalized pool provenance is immutable');
+    END;
+    """,
 )
 
 # SQLite requires disabling FK enforcement outside the transaction to rebuild
