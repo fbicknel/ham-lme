@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #201, 769 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
+Accepted development baseline: PR #203, 779 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -54,7 +54,9 @@ Acceptance: inventory and migrate remaining legacy menu surfaces, regression cov
 Proposed scope: decouple amateur-radio-specific assumptions from the examination engine; support generalized pools, import adapters, answer inputs and command namespaces.
 Proposed acceptance: demonstrate a non-radio pool alongside existing pools without regressions or data loss.
 
-#202 governs IIIb. Owner-approved answer scope: variable-count single-choice (including true/false) and multiple-selection; architectural extension points for free-text, numeric tolerance, matching and ordering, with confidence separate from answer representation and legacy CREG retained. Current slice: schema 22 additive program/qualification/subject catalog and legacy pool identity projection. Next: generalized pool storage/selection, then import/menu/CLI scope, answer handlers and non-radio demonstration. Subject classifications are separate from qualifications and support arbitrary depth. Existing flat topic tags are not silently converted into a hierarchy.
+#202 governs IIIb. Owner-approved answer scope: variable-count single-choice (including true/false) and multiple-selection; architectural extension points for free-text, numeric tolerance, matching and ordering, with confidence separate from answer representation and legacy CREG retained. Schema 22 catalog accepted (#203, 779 passes). Current slice: schema 23 generalized pool scope, explicit provider question revision identity and shared pool membership; distinct eligible population query. Next: selection/coverage integration, then import/menu/CLI scope, answer handlers and non-radio demonstration. Subject classifications are separate from qualifications and support arbitrary depth. Existing flat topic tags are not silently converted into a hierarchy.
+
+Owner-approved scope decisions (#202): acquire programs with single-qualification study by default, optionally enable multi-qualification study; subsequent configuration edits suffice, no special compatibility menu. Preserve existing radio T/G/E multi-select. Settings persists active program; multiple programs coexist in one learner DB with historical access across programs. Source assignments alone determine qualification membership; explicitly shared exact question revisions share mastery, retention and attempt evidence, count toward each qualification's coverage, and appear once in the combined eligible population without inflated weight. Materially revised questions retain distinct revision identities; formal simulations obey provider profiles independently of mastery. Do not infer identity from similar wording or topics.
 
 - #199 (owner-approved): shared examination results dashboard at completion and later read-only inspection of retained exams, with question drill-down and access to associated instructional material as available; coordinate IIIc integration. No retake or mutation on inspection.
 - #200 (proposed for owner design review): harmonize active examination exit confirmation with menu conventions while preserving explicit retain/discard and rollback semantics. Existing active-examination commands remain unchanged in v1.4.2.

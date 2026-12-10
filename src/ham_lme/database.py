@@ -458,7 +458,11 @@ MIGRATIONS = (
         SELECT RAISE(ABORT,'Shared membership is immutable');
     END;
     CREATE VIEW pool_question_membership AS
-        SELECT pool_id,id AS question_id FROM question
+        SELECT q.pool_id,q.id AS question_id
+        FROM question q JOIN pool p ON p.id=q.pool_id
+        WHERE p.program_code='amateur-radio' OR EXISTS (
+            SELECT 1 FROM question_source_identity s WHERE s.question_id=q.id
+        )
         UNION ALL
         SELECT pool_id,question_id FROM shared_pool_question;
     """,

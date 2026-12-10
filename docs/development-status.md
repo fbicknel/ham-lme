@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #201.
-- Last owner-reported local test count: 769 passing.
+- Last owner-accepted development regression baseline: #203.
+- Last owner-reported local test count: 779 passing.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -57,6 +57,8 @@ PR #198 accepted at 766 local passes, both CI workflows green. Owner verified si
 PR #201 accepted: 769 local passes explicitly confirmed; both CI workflows passed, signed distribution verified (8 files), isolated v1.4.1 upgrade and focused-scope notice/return and retained history/appearance accepted. Owner published v1.4.2; GitHub confirms all five assets. Earlier clean-install/terminal checklist was not separately reported in full; publication is owner release approval. IIIa.2 complete.
 
 IIIb #202: owner approved variable-count single-choice (including true/false) and multiple-selection operational handlers; architectural provision only for free-text, numeric tolerance, matching and ordering. Confidence separate from answer encoding, legacy CREG preserved. Current slice: additive schema 22 catalog of programs, program-scoped qualifications and arbitrarily nested subjects, read-only legacy pool scope projection, catalog query interface and migration regressions. Existing pool/question/session/attempt tables, snapshots and topic tags are untouched; no new pool ingestion or generic answer handling yet. Proposed structural choice: stable subject keys per program and immutable parent identity for this slice; labels and ordering may change; reparenting and mapping existing tags require later design. No new CLI/menu behavior. Expected 779 local passes. Next: review/merge/local acceptance, then generalized pool storage and selection identity while preserving radio defaults and old evidence. #199/#200 remain IIIb work.
+
+PR #203 accepted with 779 local passes; both CI workflows green. Owner approved source-defined question membership and shared mastery/retention evidence, per-qualification coverage and distinct union population without duplicate selection weight. Similar wording does not establish identity; formal simulations follow provider specifications independent of mastery. New program acquisition chooses whether multi-qualification study is enabled (default single); later changes through configuration, no dedicated compatibility menu. Existing T/G/E capability retained. Settings selects persistent active program; multiple programs coexist in one database. New/Resume/Review/Coverage scoped by active program, with cross-program historical access planned. Current slice: schema 23 pool namespace and explicit source revision identity, shared pool membership and read-only eligible population queries. Preserves existing question IDs and all existing evidence; generalized import, answer formats, actual selection and coverage integration deferred to upcoming slices. Migration rebuilds only pool parent table, with FK enforcement temporarily suspended for the atomic migration and foreign_key_check required before commit. Generic pools cannot enter legacy T/G/E selectors; radio status/staging/shuffle stay radio-specific. Legacy pool owner preserves question/figure provenance. Expected 794 local passes; CI and owner acceptance pending.
 
 ## Recovery
 
