@@ -317,7 +317,8 @@ def _mastery_report(db, sid):
     policy = mastery_store.session_policy(db, sid)
     classes = {c: {"population": 0, "mastered": 0} for c in "TGE"}
     for r in initial:
-        group = classes[_decode(r["snapshot"]).license_class]
+        group = classes.setdefault(_decode(r["snapshot"]).license_class,
+                                   {"population": 0, "mastered": 0})
         group["population"] += 1
         group["mastered"] += int(state(r) == Status.MASTERED)
     # Lower bound: mandatory presentations and each independent spacing chain.
