@@ -252,78 +252,83 @@ def install_revision(path, source, source_bytes, *, assignments=()):
     adapter supplies explicit lifecycle information. No evidence is rewritten.
     Optional assignments are part of the same transaction, not source identity.
     """
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        return _install_revision(db, source, source_bytes, assignments=assignments)
+
+
+def _install_revision(db, source, source_bytes, *, assignments=()):
+    """Shared transaction-bound implementation for install and staged review."""
     _validate(source,source_bytes)
     checksum = sha256(source_bytes).hexdigest()
     synthetic = int(source.source_kind == "synthetic")
-    with closing(connect(path)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        row = db.execute("""
-            SELECT id,kind,divisible FROM content_source WHERE namespace=? AND synthetic=?
-        """, (source.source_namespace,synthetic)).fetchone()
-        if row is None:
-            source_id = db.execute("INSERT INTO content_source(namespace,kind,divisible) VALUES (?,?,?)",
-                                   (source.source_namespace,source.source_kind,int(source.divisible))).lastrowid
-        else:
-            source_id = row["id"]
-            if (row["kind"],row["divisible"]) != (source.source_kind,int(source.divisible)):
-                raise ValueError("Conflicting source kind or divisibility")
-        existing = db.execute("""
-            SELECT p.id,p.effective_from,p.effective_to,g.source_checksum,g.manifest_checksum
-            FROM pool p JOIN generalized_pool_provenance g ON g.pool_id=p.id
-            WHERE p.source_id=? AND p.revision=?
-        """, (source_id,source.revision)).fetchone()
-        source = replace(source,effective_from=source.effective_from or (
-            existing["effective_from"] if existing else date.today().isoformat()),
-            effective_to=source.effective_to or "9999-12-31")
-        if source.effective_from > source.effective_to:
-            raise ValueError("Invalid effective date range")
-        manifest = _manifest(source)
-        if existing is not None:
-            if (existing["source_checksum"],existing["manifest_checksum"]) != (checksum,manifest):
-                raise ValueError("Conflicting installed source revision")
-            for assignment in assignments:
-                _assign(db,source_id,assignment)
-            return existing["id"]
-        previous = db.execute("""
-            SELECT id,effective_from FROM pool WHERE source_id=?
-            ORDER BY effective_from DESC,id DESC LIMIT 1
-        """, (source_id,)).fetchone()
-        known = {r[0] for r in db.execute(
-            "SELECT source_question FROM source_question WHERE source_id=?", (source_id,))}
-        if previous:
-            if source.effective_from < previous["effective_from"]:
-                raise ValueError("Install source revisions in chronological order")
-            prior = {r[0] for r in db.execute("""
-                SELECT r.source_question FROM source_revision_member m
-                JOIN source_question_revision r ON r.question_id=m.question_id
-                WHERE m.pool_id=? AND m.status IN ('active','deprecated')
-            """, (previous["id"],))}
-            missing = prior - {q.source_question for q in source.questions}
-            if missing:
-                raise ValueError("Source reconciliation required for unexplained missing identities: "
-                                 + ", ".join(sorted(missing)))
-        pid = db.execute("""
-            INSERT INTO pool(program_code,source_id,revision,effective_from,effective_to,source,synthetic)
-            VALUES (NULL,?,?,?,?,?,?)
-        """, (source_id,source.revision,source.effective_from,source.effective_to,source.source,synthetic)).lastrowid
-        db.execute("""
-            INSERT INTO generalized_pool_provenance
-                (pool_id,source_namespace,source_kind,source_checksum,manifest_checksum)
-            VALUES (?,?,?,?,?)
-        """, (pid,source.source_namespace,source.source_kind,checksum,manifest))
-        current = {}
-        for q in source.questions:
-            qid = _question_id(db,source_id,q,pid)
-            db.execute("INSERT INTO source_revision_member VALUES (?,?,?,?,?)",
-                       (pid,source_id,qid,q.status,q.source_reference))
-            current[q.source_question] = (qid,q.status)
-            if q.source_question not in known and q.status in ("active","deprecated"):
-                db.execute("""
-                    INSERT INTO new_question_review(assignment_id,source_id,source_question,introduced_pool_id)
-                    SELECT id,source_id,?,? FROM qualification_source WHERE source_id=? AND mode='subset'
-                """, (q.source_question,pid,source_id))
-        if previous:
-            _reconcile_instructions(db,previous["id"],pid,current)
+    row = db.execute("""
+        SELECT id,kind,divisible FROM content_source WHERE namespace=? AND synthetic=?
+    """, (source.source_namespace,synthetic)).fetchone()
+    if row is None:
+        source_id = db.execute("INSERT INTO content_source(namespace,kind,divisible) VALUES (?,?,?)",
+                               (source.source_namespace,source.source_kind,int(source.divisible))).lastrowid
+    else:
+        source_id = row["id"]
+        if (row["kind"],row["divisible"]) != (source.source_kind,int(source.divisible)):
+            raise ValueError("Conflicting source kind or divisibility")
+    existing = db.execute("""
+        SELECT p.id,p.effective_from,p.effective_to,g.source_checksum,g.manifest_checksum
+        FROM pool p JOIN generalized_pool_provenance g ON g.pool_id=p.id
+        WHERE p.source_id=? AND p.revision=?
+    """, (source_id,source.revision)).fetchone()
+    source = replace(source,effective_from=source.effective_from or (
+        existing["effective_from"] if existing else date.today().isoformat()),
+        effective_to=source.effective_to or "9999-12-31")
+    if source.effective_from > source.effective_to:
+        raise ValueError("Invalid effective date range")
+    manifest = _manifest(source)
+    if existing is not None:
+        if (existing["source_checksum"],existing["manifest_checksum"]) != (checksum,manifest):
+            raise ValueError("Conflicting installed source revision")
         for assignment in assignments:
             _assign(db,source_id,assignment)
-        return pid
+        return existing["id"]
+    previous = db.execute("""
+        SELECT id,effective_from FROM pool WHERE source_id=?
+        ORDER BY effective_from DESC,id DESC LIMIT 1
+    """, (source_id,)).fetchone()
+    known = {r[0] for r in db.execute(
+        "SELECT source_question FROM source_question WHERE source_id=?", (source_id,))}
+    if previous:
+        if source.effective_from < previous["effective_from"]:
+            raise ValueError("Install source revisions in chronological order")
+        prior = {r[0] for r in db.execute("""
+            SELECT r.source_question FROM source_revision_member m
+            JOIN source_question_revision r ON r.question_id=m.question_id
+            WHERE m.pool_id=? AND m.status IN ('active','deprecated')
+        """, (previous["id"],))}
+        missing = prior - {q.source_question for q in source.questions}
+        if missing:
+            raise ValueError("Source reconciliation required for unexplained missing identities: "
+                             + ", ".join(sorted(missing)))
+    pid = db.execute("""
+        INSERT INTO pool(program_code,source_id,revision,effective_from,effective_to,source,synthetic)
+        VALUES (NULL,?,?,?,?,?,?)
+    """, (source_id,source.revision,source.effective_from,source.effective_to,source.source,synthetic)).lastrowid
+    db.execute("""
+        INSERT INTO generalized_pool_provenance
+            (pool_id,source_namespace,source_kind,source_checksum,manifest_checksum)
+        VALUES (?,?,?,?,?)
+    """, (pid,source.source_namespace,source.source_kind,checksum,manifest))
+    current = {}
+    for q in source.questions:
+        qid = _question_id(db,source_id,q,pid)
+        db.execute("INSERT INTO source_revision_member VALUES (?,?,?,?,?)",
+                   (pid,source_id,qid,q.status,q.source_reference))
+        current[q.source_question] = (qid,q.status)
+        if q.source_question not in known and q.status in ("active","deprecated"):
+            db.execute("""
+                INSERT INTO new_question_review(assignment_id,source_id,source_question,introduced_pool_id)
+                SELECT id,source_id,?,? FROM qualification_source WHERE source_id=? AND mode='subset'
+            """, (q.source_question,pid,source_id))
+    if previous:
+        _reconcile_instructions(db,previous["id"],pid,current)
+    for assignment in assignments:
+        _assign(db,source_id,assignment)
+    return pid
