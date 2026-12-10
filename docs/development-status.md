@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #204.
-- Last owner-reported local test count: 794 passing.
+- Last owner-accepted development regression baseline: #206 (includes #205).
+- Last owner-reported local test count: 804 passing.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -65,6 +65,8 @@ PR #204 initial CI failed in five existing instructional reconciliation cases: t
 PR #204 accepted with 794 local passes after correction of five legacy positional fixture inserts. Current slice: format-neutral scoped selection and coverage APIs based on distinct eligible revision IDs; reuse radio focus and sampling machinery without changing legacy question snapshots, telemetry v1 or report schema. Generic selection telemetry v2 records program, selected qualifications and membership, unique eligible IDs and weights; not persisted until generalized session scope is implemented. Coverage counts shared evidence in each qualification and once in total; retain existing allocation semantics. Generic formal quotas, active program configuration and learner-facing entry points remain subsequent work. No schema migration. Expected 804 local passes; CI and owner acceptance pending.
 
 PR #205 merged after CI correction of the mastery report's legacy T/G/E-only class accumulator. Owner reported 803 passed, 1 failed locally in the shared mastery/due regression. Root cause: adaptive scheduler shuffles answer choices by default; test submitted AC regardless of presented order. Corrected regression deterministically reverses displayed choices, maps correct original choice to display D, asserts correct submission and mastered evidence before checking weak/due membership. No application/schema/learning policy change. #205 not accepted until combined correction passes locally; last accepted #204 / 794, latest owner report 803 passed and 1 failed. Expected 804 passes; fresh CI and owner acceptance required.
+
+PR #206 merged; both CI workflows green and owner confirms 804 local passes, accepting #205/#206. Owner raised nondeterministic-test risk. Before the next source-neutral ingestion slice, this focused test-hygiene PR records deterministic regression practices and expands the shared mastery/due regression to all four correct-answer display positions with explicit evidence timestamp and evaluation time. Targeted review of scheduler, session, rollback, adaptive acceptance and focused-selection tests found existing snapshot-derived answer patterns; this is not a full-suite flakiness audit. No production code, schema, policy or CI retry behavior change. Expected 807 local passes (three additional parameter cases). Next: after acceptance, resume generalized source-neutral ingestion, followed by configuration/menu/CLI scope and answer/session integration.
 
 ## Recovery
 

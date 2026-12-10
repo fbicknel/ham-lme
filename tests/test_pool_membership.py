@@ -240,31 +240,37 @@ def _legacy_fixture_snapshot(qid):
                     tuple((c,c) for c in "ABCD"),"A",None)
 
 
-def test_scoped_focus_uses_shared_mastery_and_due_evidence(shared_db, monkeypatch):
+@pytest.mark.parametrize("correct_position", range(4), ids=list("ABCD"))
+def test_scoped_focus_uses_shared_mastery_and_due_evidence(shared_db, monkeypatch, correct_position):
     from datetime import datetime, timezone
     from ham_lme.engine import select_scoped_ids
     from ham_lme import scheduler
     path, _, _, shared, only_ase, only_esa = shared_db
-    # Exercise deterministic answer shuffling, rather than assuming A is
-    # still the displayed correct answer after adaptive scheduling.
-    monkeypatch.setattr(scheduler.random, "shuffle", lambda choices: choices.reverse())
+    # Exercise every possible displayed answer position deterministically.
+    # The scheduler sorts the source choices before invoking shuffle.
+    def controlled_shuffle(choices):
+        choices.insert(correct_position, choices.pop(0))
+    monkeypatch.setattr(scheduler.random, "shuffle", controlled_shuffle)
     sid = create_session(path,[_legacy_fixture_snapshot(shared)],adaptive=True)
     pos,presented = next_question(path,sid)
     label = next(d for d,c in zip("ABCD",presented.choices)
                  if c[0] == presented.correct_choice)
-    assert label == "D"
+    assert label == "ABCD"[correct_position]
     assert submit(path,sid,pos,label+"C",1.0).correct
     with closing(database.connect(path)) as db, db:
         assert db.execute("SELECT status FROM question_mastery WHERE question_id=?",
                           (shared,)).fetchone()[0] == "mastered"
         db.execute("INSERT INTO question_mastery VALUES (?,'reinforcing',0)", (only_esa,))
-    future = datetime(2100,1,1,tzinfo=timezone.utc)
+        db.execute("UPDATE attempt SET answered_at=? WHERE session_id=?",
+                   ("2026-12-09 12:00:00", sid))
+    future = datetime(2026,12,12,12,tzinfo=timezone.utc)
     result = select_scoped_ids(path,None,"aaa",["ESA"],as_of=DAY,seed=4,
                                retention_at=future,weak=True,due=True)
     assert set(result.question_ids) == {shared,only_esa}
     assert set(dict(result.telemetry["eligible"])) == {shared,only_esa}
     assert dict(result.telemetry["eligible"])[shared] > 1
-    assert select_scoped_ids(path,None,"aaa",["ESA"],as_of=DAY,weak=True).question_ids == (only_esa,)
+    assert select_scoped_ids(path,None,"aaa",["ESA"],as_of=DAY,
+                             retention_at=future,weak=True).question_ids == (only_esa,)
 
 
 def test_scoped_unseen_and_coverage_first_respect_shared_allocation(shared_db):
