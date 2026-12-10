@@ -315,6 +315,56 @@ MIGRATIONS = (
             ON DELETE CASCADE
     );
     """,
+    """
+    CREATE TABLE program (
+        code TEXT NOT NULL PRIMARY KEY CHECK(length(code)>0 AND code=trim(code)),
+        label TEXT NOT NULL CHECK(length(trim(label))>0)
+    );
+    CREATE TABLE qualification (
+        program_code TEXT NOT NULL REFERENCES program(code),
+        code TEXT NOT NULL CHECK(length(code)>0 AND code=trim(code)),
+        label TEXT NOT NULL CHECK(length(trim(label))>0),
+        ordinal INTEGER NOT NULL DEFAULT 0 CHECK(ordinal>=0),
+        PRIMARY KEY(program_code,code)
+    );
+    CREATE TABLE subject (
+        program_code TEXT NOT NULL REFERENCES program(code),
+        code TEXT NOT NULL CHECK(length(code)>0 AND code=trim(code)),
+        label TEXT NOT NULL CHECK(length(trim(label))>0),
+        parent_code TEXT,
+        ordinal INTEGER NOT NULL DEFAULT 0 CHECK(ordinal>=0),
+        PRIMARY KEY(program_code,code),
+        FOREIGN KEY(program_code,parent_code) REFERENCES subject(program_code,code),
+        CHECK(parent_code IS NULL OR parent_code<>code)
+    );
+    CREATE INDEX subject_children ON subject(program_code,parent_code,ordinal,code);
+    -- Parents must already exist, including within multi-row inserts.
+    -- Structural identities are immutable in this first catalog slice.
+    CREATE TRIGGER subject_existing_parent BEFORE INSERT ON subject
+    WHEN NEW.parent_code IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM subject WHERE program_code=NEW.program_code AND code=NEW.parent_code
+    )
+    BEGIN
+        SELECT RAISE(ABORT,'Subject parent must already exist in the same program');
+    END;
+    CREATE TRIGGER subject_immutable_structure BEFORE UPDATE OF program_code,code,parent_code ON subject
+    WHEN NEW.program_code IS NOT OLD.program_code OR NEW.code IS NOT OLD.code
+         OR NEW.parent_code IS NOT OLD.parent_code
+    BEGIN
+        SELECT RAISE(ABORT,'Subject identity and parent are immutable');
+    END;
+    INSERT INTO program(code,label) VALUES ('amateur-radio','Amateur radio');
+    INSERT INTO qualification(program_code,code,label,ordinal) VALUES
+        ('amateur-radio','T','Technician',0),
+        ('amateur-radio','G','General',1),
+        ('amateur-radio','E','Amateur Extra',2);
+    -- A compatibility projection, not a second source of pool identity.
+    -- All existing pool rows (including synthetic and superseded revisions)
+    -- are radio pools until the generalized pool-storage migration.
+    CREATE VIEW legacy_pool_scope AS
+        SELECT id AS pool_id, 'amateur-radio' AS program_code,
+               license_class AS qualification_code FROM pool;
+    """,
 )
 
 def connect(path):
