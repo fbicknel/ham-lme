@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #206 (includes #205).
-- Last owner-reported local test count: 804 passing.
+- Last owner-accepted development regression baseline: #207.
+- Last owner-reported local test count: 807 passing.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -67,6 +67,8 @@ PR #204 accepted with 794 local passes after correction of five legacy positiona
 PR #205 merged after CI correction of the mastery report's legacy T/G/E-only class accumulator. Owner reported 803 passed, 1 failed locally in the shared mastery/due regression. Root cause: adaptive scheduler shuffles answer choices by default; test submitted AC regardless of presented order. Corrected regression deterministically reverses displayed choices, maps correct original choice to display D, asserts correct submission and mastered evidence before checking weak/due membership. No application/schema/learning policy change. #205 not accepted until combined correction passes locally; last accepted #204 / 794, latest owner report 803 passed and 1 failed. Expected 804 passes; fresh CI and owner acceptance required.
 
 PR #206 merged; both CI workflows green and owner confirms 804 local passes, accepting #205/#206. Owner raised nondeterministic-test risk. Before the next source-neutral ingestion slice, this focused test-hygiene PR records deterministic regression practices and expands the shared mastery/due regression to all four correct-answer display positions with explicit evidence timestamp and evaluation time. Targeted review of scheduler, session, rollback, adaptive acceptance and focused-selection tests found existing snapshot-derived answer patterns; this is not a full-suite flakiness audit. No production code, schema, policy or CI retry behavior change. Expected 807 local passes (three additional parameter cases). Next: after acceptance, resume generalized source-neutral ingestion, followed by configuration/menu/CLI scope and answer/session integration.
+
+PR #207 accepted with 807 local passes. PR #208 revised following the closed #202 design discussion; original qualification-bound ingestion and original-head CI are superseded. Schema 24 now separates source acquisition, source revision identity and whole/subset qualification assignment; exact historical IDs and NCVEC behavior are retained. New source questions require per-subset decisions; missing identities block import pending reconciliation, deprecated questions remain eligible, and explicit retirement/archival removes current eligibility. Changed instructional associations require review. Tests compare complete prior table rows on rollback and populate historical examination/answer/instruction data before upgrade. First revised head 52b8119: Tests CI reported 827 passed, 3 skipped, 2 failed; Release packages failed at pytest. Corrected the source membership trigger's SQL alias collision with SQLite's NEW pseudo-row, preserving the multi-question lifecycle and manifest-order assertions. Corrected-head CI and owner acceptance are pending. Next: resolve any revised-head CI failures, then owner merge/pull/local test count; continue source discovery, stage/review/commit acquisition and scope configuration, then answer/session handling and learner/admin separation. No official delivery or RBAC enforcement in this slice.
 
 ## Recovery
 

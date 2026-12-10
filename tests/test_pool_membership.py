@@ -164,6 +164,7 @@ def test_scope_validation(shared_db):
 
 def test_schema22_upgrade_preserves_all_prior_data(tmp_path, monkeypatch):
     path = tmp_path / "legacy.db"
+    monkeypatch.setattr(database, "MIGRATIONS", database.MIGRATIONS[:23])
     with monkeypatch.context() as patch:
         patch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:22])
         seed(path)

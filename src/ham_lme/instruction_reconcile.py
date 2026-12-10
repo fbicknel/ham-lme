@@ -109,8 +109,12 @@ def resolve_review(path, revision_id, old_question_id, pool_id, *,
         """, key).fetchone():
             raise ValueError("Association already reviewed")
         if target_question_id is not None:
-            if not db.execute("SELECT 1 FROM question WHERE id=? AND pool_id=? AND withdrawn=0",
-                              (target_question_id,pool_id)).fetchone():
+            if not db.execute("""SELECT 1 FROM question q WHERE q.id=? AND q.withdrawn=0
+                    AND (q.pool_id=? OR EXISTS (SELECT 1 FROM source_revision_member m
+                        WHERE m.pool_id=? AND m.question_id=q.id AND m.status IN ('active','deprecated')))
+                    AND NOT EXISTS (SELECT 1 FROM source_revision_member m
+                        WHERE m.pool_id=? AND m.question_id=q.id AND m.status IN ('retired','archived'))""",
+                              (target_question_id,pool_id,pool_id,pool_id)).fetchone():
                 raise ValueError("Target must be an active question in the destination pool")
             db.execute("INSERT OR IGNORE INTO instructional_question VALUES (?,?)",
                        (revision_id,target_question_id))
