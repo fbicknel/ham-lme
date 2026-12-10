@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #197, 766 tests passing locally (owner report). Published release baseline: v1.4.0 (2026-12-09); IIIa and IIIa.1 released.
+Accepted development baseline: PR #198, 766 tests passing locally (owner report). Published release baseline: v1.4.0 (2026-12-09); IIIa and IIIa.1 released.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -45,7 +45,7 @@ Owner-approved follow-up before IIIb. Keep IIIb scope unchanged; deliver focused
 
 Scheduled after v1.4.0 and before IIIb following owner feedback on remaining legacy leaf menus (#175). Standardize fixed-choice menus, searchable/foldable/multi-select data selectors, forms, prompts, reports and notices on the shared presentation components. Preserve specialized controls and data density where appropriate; apply the selected palette, continuous borders, appropriate spacing, highlighting and responsive geometry consistently. Preserve backtracking, global quit, record identity and learner evidence. Settings must participate in actual main-menu ancestry and cascading picker previews, with draft appearance and Save/Cancel retained. Do not turn this into a broad redesign of the active examination screen or implement deferred first-letter cycling.
 
-Settings integration accepted in #193 (718 local passes). Framed selectors accepted in #194 (733 local passes). Framed forms and literal text prompts accepted in #195 (747 local passes). Remaining reports/notices/dialogs audit and wrapped notices/standalone expiration results accepted in #196–197 (766 local passes). Empty-repertoire report traced to isolated shell without official pools, and normal CLI coverage confirmed. Current slice: v1.4.1 candidate metadata and integrated terminal/release acceptance; manual acceptance and publication remain outstanding.
+Settings integration accepted in #193 (718 local passes). Framed selectors accepted in #194 (733 local passes). Framed forms and literal text prompts accepted in #195 (747 local passes). Remaining reports/notices/dialogs audit and wrapped notices/standalone expiration results accepted in #196–197 (766 local passes). Empty-repertoire report traced to isolated shell without official pools, and normal CLI coverage confirmed. PR #198 accepted at 766 tests and initial signed build verified. Current slice: explanatory notice for empty focused study options found during clean-install acceptance. Rebuild candidate after regression acceptance; manual acceptance and publication remain outstanding.
 
 Acceptance: inventory and migrate remaining legacy menu surfaces, regression coverage for selection/editing/folding/search/resize/cancellation, owner terminal verification and signed v1.4.1 release acceptance. Keep IIIb scope unchanged.
 
@@ -53,6 +53,9 @@ Acceptance: inventory and migrate remaining legacy menu surfaces, regression cov
 
 Proposed scope: decouple amateur-radio-specific assumptions from the examination engine; support generalized pools, import adapters, answer inputs and command namespaces.
 Proposed acceptance: demonstrate a non-radio pool alongside existing pools without regressions or data loss.
+
+- #199 (owner-approved): shared examination results dashboard at completion and later read-only inspection of retained exams, with question drill-down and access to associated instructional material as available; coordinate IIIc integration. No retake or mutation on inspection.
+- #200 (proposed for owner design review): harmonize active examination exit confirmation with menu conventions while preserving explicit retain/discard and rollback semantics. Existing active-examination commands remain unchanged in v1.4.1.
 
 ## IIIc — Instructional content and topics
 

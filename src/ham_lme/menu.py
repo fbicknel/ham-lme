@@ -155,6 +155,12 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None):
             items = focus_items(db, population, at, config.retention)
         if coverage:
             items = [i for i in items if i.key in ("weak", "due", "both")]
+            if not any(i.enabled for i in items):
+                choose(screen, "No weak questions or due retention reviews in this scope. "
+                       "Unseen questions are not weak or due. To study unseen questions, "
+                       "choose New examination > Configure examination > Standard adaptive examination.",
+                       [Item("back", "Back")], searchable=False)
+                return None
         return choose_at(screen, "Study options" if coverage else "Select examination type", items, previous, searchable=False)
 
     def configure(earlier, previous):

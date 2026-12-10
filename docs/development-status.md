@@ -1,6 +1,6 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #197.
+- Last owner-accepted development regression baseline: #198.
 - Last owner-reported local test count: 766 passing.
 - Release baseline: v1.4.0 (published 2026-12-09; GitHub confirms all five assets).
 - Current milestone: IIIa.2, corrective interface consistency (v1.4.1 target); IIIa and IIIa.1 released.
@@ -51,7 +51,7 @@ PR #196 merged; Tests CI on the exact head reported 761 passed, 3 skipped; Relea
 
 PR #197 accepted with 766 local passes, both Tests and Release packages CI green; combined acceptance includes #196. Owner confirmed the empty repertoire originated in the isolated v1.4.0 acceptance shell with no installed pools. Normal pyenv environment reports 409 T, 423 G, 599 E (1431 total), 337 practiced and 921 allocated; totals reconcile. Coverage diagnostic blocker cleared; no application regression demonstrated. Retain improved empty-repertoire notice and regression tests. Owner's CLI result is not manual terminal acceptance.
 
-Current slice: prepare v1.4.1 candidate metadata and release acceptance notes, with explicit shell isolation exit guidance. No logic/schema changes; no tag, signing or publication by assistant. Owner must review, merge, locally test (expected 766), complete integrated terminal verification, resolve any defects, verify signed build, clean install and isolated upgrade from v1.4.0 before tagging/publication. IIIb scope unchanged; begin only after owner release acceptance.
+PR #198 accepted at 766 local passes, both CI workflows green. Owner verified signed candidate distribution (8 files) and manually confirmed empty-repertoire notice. During clean-install review, owner observed all-disabled focused study options on a fresh official pool and existing active-examination quit behavior. No selection or learning regression: unseen questions are not weak/due. Current slice adds an explanatory notice and returns to coverage when no focused options exist; preserves focused choices when available. No learning/schema changes. Expected 769 local tests. Candidate must be rebuilt and signed after this correction; clean-install and isolated-upgrade acceptance and publication remain outstanding. #199 results/inspection explicitly deferred to IIIb; #200 active examination exit consistency proposed for IIIb design; neither changes active examination behavior in v1.4.1. No tag/signing/publication by assistant.
 
 
 ## Recovery
