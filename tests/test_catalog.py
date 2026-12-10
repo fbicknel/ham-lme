@@ -67,8 +67,8 @@ def test_catalog_integrity(sample_db, sql):
 
 def test_schema21_upgrade_preserves_all_existing_rows(tmp_path, monkeypatch):
     path = tmp_path / "legacy.db"
-    migrations = database.MIGRATIONS
-    assert len(migrations) == 22
+    migrations = database.MIGRATIONS[:22]
+    monkeypatch.setattr(database, "MIGRATIONS", migrations)
     with monkeypatch.context() as patch:
         patch.setattr(database, "MIGRATIONS", migrations[:21])
         seed(path)

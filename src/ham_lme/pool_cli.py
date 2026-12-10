@@ -59,6 +59,7 @@ def execute(args):
                            (SELECT count(*) FROM question q WHERE q.pool_id=p.id AND q.withdrawn=0) AS active,
                            (SELECT count(*) FROM withdrawn_question w WHERE w.pool_id=p.id) AS withdrawn
                     FROM pool p JOIN pool_provenance v ON v.pool_id=p.id
+                    WHERE p.license_class IS NOT NULL
                     ORDER BY p.license_class,p.effective_from,p.id
                 """)]
                 result = {"installed": rows}
