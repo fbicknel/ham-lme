@@ -467,6 +467,110 @@ MIGRATIONS = (
         SELECT pool_id,question_id FROM shared_pool_question;
     """,
     """
+    CREATE TABLE content_source (
+        id INTEGER PRIMARY KEY,
+        namespace TEXT NOT NULL CHECK(length(trim(namespace))>0),
+        kind TEXT NOT NULL CHECK(kind IN ('official','practice','synthetic')),
+        synthetic INTEGER GENERATED ALWAYS AS (kind='synthetic') STORED,
+        divisible INTEGER NOT NULL DEFAULT 0 CHECK(divisible IN (0,1)),
+        radio_class TEXT CHECK(radio_class IN ('T','G','E')),
+        UNIQUE(namespace,synthetic),
+        CHECK(radio_class IS NULL OR (divisible=0 AND kind IN ('official','synthetic')))
+    );
+    CREATE TRIGGER source_identity_immutable BEFORE UPDATE ON content_source
+    BEGIN SELECT RAISE(ABORT,'Source identity and divisibility are immutable'); END;
+    INSERT INTO content_source(namespace,kind,radio_class)
+        SELECT 'ncvec:'||code,'official',code FROM qualification WHERE program_code='amateur-radio'
+        UNION ALL SELECT 'ncvec:'||code,'synthetic',code FROM qualification WHERE program_code='amateur-radio';
+
+    DROP VIEW legacy_pool_scope;
+    DROP VIEW pool_question_membership;
+    DROP TRIGGER question_source_scope;
+    DROP TRIGGER shared_pool_question_scope;
+    DROP TRIGGER generalized_question_owner_immutable;
+    DROP TRIGGER pool_identity_immutable;
+    CREATE TABLE pool_v24 (
+        id INTEGER PRIMARY KEY,
+        license_class TEXT,
+        revision TEXT NOT NULL,
+        effective_from TEXT NOT NULL,
+        effective_to TEXT NOT NULL,
+        source TEXT NOT NULL,
+        synthetic INTEGER NOT NULL CHECK(synthetic IN (0,1)),
+        program_code TEXT DEFAULT 'amateur-radio',
+        generic_qualification TEXT,
+        qualification_code TEXT GENERATED ALWAYS AS
+            (coalesce(license_class,generic_qualification)) VIRTUAL,
+        source_id INTEGER REFERENCES content_source(id),
+        CHECK(effective_from<=effective_to),
+        CHECK((source_id IS NOT NULL AND program_code IS NULL
+               AND license_class IS NULL AND generic_qualification IS NULL)
+           OR (source_id IS NULL AND program_code IS NOT NULL AND
+              ((program_code='amateur-radio' AND license_class IS NOT NULL
+               AND license_class IN ('T','G','E') AND generic_qualification IS NULL)
+               OR (program_code<>'amateur-radio' AND license_class IS NULL
+               AND generic_qualification IS NOT NULL)))),
+        UNIQUE(program_code,qualification_code,revision,synthetic),
+        UNIQUE(source_id,revision),
+        FOREIGN KEY(program_code,qualification_code) REFERENCES qualification(program_code,code)
+    );
+    INSERT INTO pool_v24(id,license_class,revision,effective_from,effective_to,source,synthetic,
+                         program_code,generic_qualification)
+        SELECT id,license_class,revision,effective_from,effective_to,source,synthetic,
+               program_code,generic_qualification FROM pool;
+    DROP TABLE pool;
+    ALTER TABLE pool_v24 RENAME TO pool;
+    CREATE INDEX pool_effective_scope ON pool(program_code,qualification_code,synthetic,effective_from,id);
+    CREATE INDEX source_effective_scope ON pool(source_id,effective_from,id);
+    CREATE VIEW legacy_pool_scope AS
+        SELECT id AS pool_id,program_code,qualification_code FROM pool
+        WHERE program_code='amateur-radio';
+    CREATE TRIGGER pool_source_population BEFORE INSERT ON pool
+    WHEN NEW.source_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM content_source WHERE id=NEW.source_id AND synthetic=NEW.synthetic
+          AND radio_class IS NULL)
+    BEGIN SELECT RAISE(ABORT,'Source pool population mismatch'); END;
+    CREATE TRIGGER pool_identity_immutable
+    BEFORE UPDATE OF program_code,license_class,generic_qualification,synthetic,source_id ON pool
+    WHEN NEW.program_code IS NOT OLD.program_code OR NEW.license_class IS NOT OLD.license_class
+      OR NEW.generic_qualification IS NOT OLD.generic_qualification
+      OR NEW.source_id IS NOT OLD.source_id
+      OR (OLD.program_code IS NOT 'amateur-radio' AND NEW.synthetic IS NOT OLD.synthetic)
+    BEGIN SELECT RAISE(ABORT,'Pool scope identity is immutable'); END;
+    CREATE TRIGGER question_source_scope BEFORE INSERT ON question_source_identity
+    WHEN NOT EXISTS (
+        SELECT 1 FROM question q JOIN pool p ON p.id=q.pool_id
+        WHERE q.id=NEW.question_id AND p.program_code=NEW.program_code
+          AND p.synthetic=NEW.synthetic AND p.program_code<>'amateur-radio'
+    )
+    BEGIN
+        SELECT RAISE(ABORT,'Source identity must match the generalized owning pool');
+    END;
+    CREATE TRIGGER shared_pool_question_scope BEFORE INSERT ON shared_pool_question
+    WHEN NOT EXISTS (
+        SELECT 1 FROM pool p JOIN question_source_identity s
+            ON s.program_code=p.program_code AND s.synthetic=p.synthetic
+        JOIN question q ON q.id=s.question_id
+        WHERE p.id=NEW.pool_id AND q.id=NEW.question_id
+          AND p.id<>q.pool_id AND p.program_code<>'amateur-radio'
+          AND q.withdrawn=0
+    )
+    BEGIN
+        SELECT RAISE(ABORT,'Shared membership requires an active source identity in the same program and population type');
+    END;
+    CREATE TRIGGER generalized_question_owner_immutable BEFORE UPDATE OF pool_id ON question
+    WHEN NEW.pool_id<>OLD.pool_id AND EXISTS (
+        SELECT 1 FROM pool WHERE id IN (OLD.pool_id,NEW.pool_id)
+          AND program_code IS NOT 'amateur-radio')
+    BEGIN SELECT RAISE(ABORT,'Generalized question ownership is immutable'); END;
+    CREATE VIEW pool_question_membership AS
+        SELECT q.pool_id,q.id AS question_id
+        FROM question q JOIN pool p ON p.id=q.pool_id
+        WHERE p.program_code='amateur-radio' OR EXISTS (
+            SELECT 1 FROM question_source_identity s WHERE s.question_id=q.id
+        )
+        UNION ALL
+        SELECT pool_id,question_id FROM shared_pool_question;
     CREATE TABLE generalized_pool_provenance (
         pool_id INTEGER PRIMARY KEY REFERENCES pool(id),
         source_namespace TEXT NOT NULL CHECK(length(trim(source_namespace))>0),
@@ -475,20 +579,92 @@ MIGRATIONS = (
         manifest_checksum TEXT NOT NULL CHECK(length(manifest_checksum)=64),
         installed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
-    CREATE TRIGGER generalized_pool_provenance_scope
-    BEFORE INSERT ON generalized_pool_provenance
+    CREATE TRIGGER generalized_pool_provenance_scope BEFORE INSERT ON generalized_pool_provenance
     WHEN NOT EXISTS (
-        SELECT 1 FROM pool WHERE id=NEW.pool_id AND program_code<>'amateur-radio'
-        AND synthetic=(NEW.source_kind='synthetic')
-    )
-    BEGIN
-        SELECT RAISE(ABORT,'Provenance must match generalized pool population');
-    END;
-    CREATE TRIGGER generalized_pool_provenance_immutable
-    BEFORE UPDATE ON generalized_pool_provenance
-    BEGIN
-        SELECT RAISE(ABORT,'Generalized pool provenance is immutable');
-    END;
+        SELECT 1 FROM pool p JOIN content_source s ON s.id=p.source_id
+        WHERE p.id=NEW.pool_id AND s.namespace=NEW.source_namespace AND s.kind=NEW.source_kind)
+    BEGIN SELECT RAISE(ABORT,'Provenance must match source identity'); END;
+    CREATE TRIGGER generalized_pool_provenance_immutable BEFORE UPDATE ON generalized_pool_provenance
+    BEGIN SELECT RAISE(ABORT,'Generalized pool provenance is immutable'); END;
+
+    CREATE TABLE source_question (
+        source_id INTEGER NOT NULL REFERENCES content_source(id),
+        source_question TEXT NOT NULL CHECK(length(trim(source_question))>0),
+        PRIMARY KEY(source_id,source_question)
+    );
+    CREATE TABLE source_question_revision (
+        question_id INTEGER PRIMARY KEY REFERENCES question(id),
+        source_id INTEGER NOT NULL,
+        source_question TEXT NOT NULL,
+        source_revision TEXT NOT NULL CHECK(length(trim(source_revision))>0),
+        UNIQUE(source_id,source_question,source_revision),
+        UNIQUE(source_id,question_id),
+        FOREIGN KEY(source_id,source_question) REFERENCES source_question(source_id,source_question)
+    );
+    CREATE TRIGGER source_question_owner BEFORE INSERT ON source_question_revision
+    WHEN NOT EXISTS (
+        SELECT 1 FROM question q JOIN pool p ON p.id=q.pool_id
+        WHERE q.id=NEW.question_id AND p.source_id=NEW.source_id)
+    BEGIN SELECT RAISE(ABORT,'Question revision must belong to its source'); END;
+    CREATE TRIGGER source_question_revision_immutable BEFORE UPDATE ON source_question_revision
+    BEGIN SELECT RAISE(ABORT,'Source question revision is immutable'); END;
+    CREATE TABLE source_revision_member (
+        pool_id INTEGER NOT NULL REFERENCES pool(id),
+        source_id INTEGER NOT NULL,
+        question_id INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('active','deprecated','retired','archived')),
+        source_reference TEXT NOT NULL CHECK(length(trim(source_reference))>0),
+        PRIMARY KEY(pool_id,question_id),
+        FOREIGN KEY(source_id,question_id) REFERENCES source_question_revision(source_id,question_id)
+    );
+    CREATE TRIGGER source_member_scope BEFORE INSERT ON source_revision_member
+    WHEN NOT EXISTS (SELECT 1 FROM pool WHERE id=NEW.pool_id AND source_id=NEW.source_id)
+      OR EXISTS (
+        SELECT 1 FROM source_revision_member m
+        JOIN source_question_revision old ON old.question_id=m.question_id
+        JOIN source_question_revision new ON new.question_id=NEW.question_id
+        WHERE m.pool_id=NEW.pool_id AND old.source_question=new.source_question)
+    BEGIN SELECT RAISE(ABORT,'Invalid or duplicate source revision membership'); END;
+    CREATE TRIGGER source_member_immutable BEFORE UPDATE ON source_revision_member
+    BEGIN SELECT RAISE(ABORT,'Source revision membership is immutable'); END;
+    CREATE TABLE qualification_source (
+        id INTEGER PRIMARY KEY,
+        program_code TEXT NOT NULL,
+        qualification_code TEXT NOT NULL,
+        source_id INTEGER NOT NULL REFERENCES content_source(id),
+        mode TEXT NOT NULL CHECK(mode IN ('whole','subset')),
+        authority TEXT NOT NULL CHECK(authority IN ('local','provider')),
+        UNIQUE(program_code,qualification_code,source_id),
+        UNIQUE(id,source_id),
+        FOREIGN KEY(program_code,qualification_code) REFERENCES qualification(program_code,code)
+    );
+    CREATE TRIGGER qualification_source_divisibility BEFORE INSERT ON qualification_source
+    WHEN NEW.mode='subset' AND NOT EXISTS (
+        SELECT 1 FROM content_source WHERE id=NEW.source_id AND divisible=1)
+    BEGIN SELECT RAISE(ABORT,'Source is indivisible'); END;
+    CREATE TRIGGER qualification_source_immutable BEFORE UPDATE ON qualification_source
+    BEGIN SELECT RAISE(ABORT,'Qualification source assignment is immutable'); END;
+    CREATE TABLE qualification_source_question (
+        assignment_id INTEGER NOT NULL,
+        source_id INTEGER NOT NULL,
+        source_question TEXT NOT NULL,
+        PRIMARY KEY(assignment_id,source_question),
+        FOREIGN KEY(assignment_id,source_id) REFERENCES qualification_source(id,source_id),
+        FOREIGN KEY(source_id,source_question) REFERENCES source_question(source_id,source_question)
+    );
+    CREATE TRIGGER qualification_subset_scope BEFORE INSERT ON qualification_source_question
+    WHEN NOT EXISTS (SELECT 1 FROM qualification_source WHERE id=NEW.assignment_id AND mode='subset')
+    BEGIN SELECT RAISE(ABORT,'Subset requires a divisible source assignment'); END;
+    CREATE TABLE new_question_review (
+        assignment_id INTEGER NOT NULL,
+        source_id INTEGER NOT NULL,
+        source_question TEXT NOT NULL,
+        introduced_pool_id INTEGER NOT NULL REFERENCES pool(id),
+        decision TEXT NOT NULL DEFAULT 'pending' CHECK(decision IN ('pending','include','leave-out')),
+        PRIMARY KEY(assignment_id,source_question),
+        FOREIGN KEY(assignment_id,source_id) REFERENCES qualification_source(id,source_id),
+        FOREIGN KEY(source_id,source_question) REFERENCES source_question(source_id,source_question)
+    );
     """,
 )
 
@@ -538,7 +714,7 @@ def migrate(path):
             backup = _backup_before_migration(db, path, version)
             logging.getLogger(__name__).warning(
                 "Database migration %s -> %s; verified backup: %s", version, target, backup)
-        rebuild = version < POOL_REBUILD_SCHEMA <= target
+        rebuild = (version < POOL_REBUILD_SCHEMA <= target or version < 24 <= target)
         try:
             if rebuild:
                 db.execute("PRAGMA foreign_keys = OFF")

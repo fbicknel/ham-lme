@@ -61,6 +61,8 @@ def pool_scope(db, pool_id):
            WHERE id=?""", (pool_id,)).fetchone()
     if row is None:
         raise ValueError("Unknown pool")
+    if row[0] is None:
+        raise ValueError("Source-owned pool has no single qualification scope")
     return PoolScope(*row)
 
 
@@ -96,7 +98,43 @@ def eligible_memberships(db, program_code, qualification_codes, *, as_of, synthe
     """, (program_code,int(synthetic),day,day)):
         if code in result:
             result[code].append(qid)
-    return {code: tuple(ids) for code, ids in result.items()}
+    # Source-owned revisions use explicit assignments, independent of program.
+    # Radio sources project the existing NCVEC effective-pool behavior.
+    for code, qid in db.execute("""
+        WITH current_source AS (
+            SELECT p.*, row_number() OVER (
+                PARTITION BY source_id ORDER BY effective_from DESC,id DESC
+            ) AS rank
+            FROM pool p WHERE source_id IS NOT NULL AND effective_from<=?
+        ), current_radio AS (
+            SELECT p.*, row_number() OVER (
+                PARTITION BY license_class,synthetic ORDER BY effective_from DESC,id DESC
+            ) AS rank
+            FROM pool p WHERE program_code='amateur-radio' AND effective_from<=?
+              AND effective_to>=?
+        )
+        SELECT a.qualification_code,m.question_id
+        FROM qualification_source a JOIN content_source s ON s.id=a.source_id
+        JOIN current_source p ON p.source_id=s.id
+        JOIN source_revision_member m ON m.pool_id=p.id
+        JOIN source_question_revision r ON r.question_id=m.question_id
+        JOIN question q ON q.id=m.question_id
+        WHERE a.program_code=? AND s.synthetic=? AND p.rank=1 AND p.effective_to>=?
+          AND q.withdrawn=0 AND m.status IN ('active','deprecated')
+          AND (a.mode='whole' OR EXISTS (
+              SELECT 1 FROM qualification_source_question x
+              WHERE x.assignment_id=a.id AND x.source_question=r.source_question))
+        UNION
+        SELECT a.qualification_code,q.id
+        FROM qualification_source a JOIN content_source s ON s.id=a.source_id
+        JOIN current_radio p ON p.license_class=s.radio_class AND p.synthetic=s.synthetic
+        JOIN question q ON q.pool_id=p.id
+        WHERE a.program_code=? AND s.synthetic=? AND p.rank=1 AND q.withdrawn=0
+        ORDER BY 1,2
+    """, (day,day,day,program_code,int(synthetic),day,program_code,int(synthetic))):
+        if code in result:
+            result[code].append(qid)
+    return {code: tuple(sorted(set(ids))) for code, ids in result.items()}
 
 
 def eligible_question_ids(db, program_code, qualification_codes, *, as_of, synthetic=False):

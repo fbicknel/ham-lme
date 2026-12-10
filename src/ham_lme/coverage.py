@@ -47,8 +47,8 @@ def scoped_coverage_report(path, program_code, qualification_codes, *, synthetic
         for row in db.execute("""
             SELECT q.id AS revision_id,q.official_id,p.revision
             FROM question q JOIN pool p ON p.id=q.pool_id
-            WHERE p.program_code=? AND p.synthetic=? ORDER BY q.id
-        """, (program_code, int(synthetic))):
+            WHERE p.synthetic=? ORDER BY q.id
+        """, (int(synthetic),)):
             qid = row["revision_id"]
             if qid in by_id:
                 rows.append(dict(row, qualifications=by_id[qid],
