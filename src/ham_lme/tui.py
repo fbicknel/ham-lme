@@ -3,7 +3,7 @@ import curses
 from importlib.metadata import version
 import re
 import random
-import textwrap
+from .terminal_text import safe_text, wrap, write
 import time
 from .config import load_config
 from .box_drawing import box_glyphs
@@ -266,10 +266,10 @@ def retention_lines(states, *, now=None):
 def wrap_lines(lines, width):
     result = []
     for line in lines:
-        for paragraph in line.split("\n"):
+        for paragraph in safe_text(line,multiline=True).split("\n"):
             prefix = re.match(r"^(?:[A-D]|[1-9][0-9]*)\. ",paragraph)
             indent = " " * len(prefix[0]) if prefix and width > len(prefix[0])+1 else ""
-            result.extend(textwrap.wrap(paragraph,width=width,subsequent_indent=indent) or [""])
+            result.extend(wrap(paragraph,width,subsequent_indent=indent))
     return result
 
 def prompt_row(height, visible_lines):
@@ -340,7 +340,7 @@ def pause_screen(screen):
                 y,x = position
                 for i,line in enumerate(lines):
                     if y+i < h and width > x:
-                        screen.addnstr(y+i,x,line,width-x)
+                        write(screen,y+i,x,line,width-x)
                 screen.refresh()
             if screen.getch() in (27, ord(" ")):
                 return time.monotonic() - began
@@ -390,7 +390,7 @@ def _expiration_choice(screen, path, sid, menu, attributes):
             guidance=("Enter accept | Q/Esc back | Up/Down scroll" if action else
                       "E extend | U untimed | R restart | Q/Esc back | Up/Down scroll"))
         for line in frame.lines:
-            screen.addnstr(line.y, line.x, line.text, len(line.text), attributes[line.role])
+            write(screen,line.y, line.x, line.text, len(line.text), attributes[line.role])
         screen.refresh()
         key = screen.getch()
         if key in (curses.KEY_UP, curses.KEY_DOWN, curses.KEY_PPAGE, curses.KEY_NPAGE):
@@ -473,18 +473,18 @@ def reinforcement_choice(screen):
         if width >= 4 and h >= 7:
             x, y = (w - width) // 2, (h - 7) // 2
             glyphs = box_glyphs(screen)
-            screen.addnstr(y, x, glyphs.tl + glyphs.horizontal * (width - 2) + glyphs.tr, width)
+            write(screen,y, x, glyphs.tl + glyphs.horizontal * (width - 2) + glyphs.tr, width)
             for offset in range(1, 6):
-                screen.addnstr(y + offset, x, glyphs.vertical + " " * (width - 2) + glyphs.vertical, width)
-            screen.addnstr(y + 6, x, glyphs.bl + glyphs.horizontal * (width - 2) + glyphs.br, width)
-            screen.addnstr(y + 1, x + 2, "Incorrect supplementary question", width - 4, curses.A_BOLD)
-            screen.addnstr(y + 2, x + 2, "Reinforce it in this examination?", width - 4)
+                write(screen,y + offset, x, glyphs.vertical + " " * (width - 2) + glyphs.vertical, width)
+            write(screen,y + 6, x, glyphs.bl + glyphs.horizontal * (width - 2) + glyphs.br, width)
+            write(screen,y + 1, x + 2, "Incorrect supplementary question", width - 4, curses.A_BOLD)
+            write(screen,y + 2, x + 2, "Reinforce it in this examination?", width - 4)
             if width >= 38:
-                screen.addnstr(y + 4, x + 2, "Yes - Reinforce", 15, curses.A_REVERSE if reinforce else 0)
-                screen.addnstr(y + 4, x + 20, "No - Defer", 10, 0 if reinforce else curses.A_REVERSE)
+                write(screen,y + 4, x + 2, "Yes - Reinforce", 15, curses.A_REVERSE if reinforce else 0)
+                write(screen,y + 4, x + 20, "No - Defer", 10, 0 if reinforce else curses.A_REVERSE)
             else:
-                screen.addnstr(y + 4, x + 2, "Yes" if reinforce else "No (defer)", width - 4, curses.A_REVERSE)
-            screen.addnstr(y + 5, x + 2, "Y/N | Left/Right + Enter | Esc: defer", width - 4)
+                write(screen,y + 4, x + 2, "Yes" if reinforce else "No (defer)", width - 4, curses.A_REVERSE)
+            write(screen,y + 5, x + 2, "Y/N | Left/Right + Enter | Esc: defer", width - 4)
         screen.refresh()
         key = screen.getch()
         if key == curses.KEY_LEFT:
@@ -552,7 +552,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             started = last_activity = time.monotonic()
             continue
         if h < 12 or w < 64:
-            screen.addnstr(0,0,"Resize to at least 64 columns x 12 rows; Q quits.",max(0,w-1))
+            write(screen,0,0,"Resize to at least 64 columns x 12 rows; Q quits.",max(0,w-1))
             screen.refresh()
             if current and timer.deadline is not None:
                 screen.timeout(250)
@@ -639,14 +639,14 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                     feedback = previous_feedback if i == 0 else active_feedback
                     category = progress_category(line, feedback.get("status") if feedback else None)
                     attr |= palette.get(category, 0)
-                screen.addnstr(y+(2 if i == 0 else 0),x,line,width,attr | styles.get(y+offset,0))
+                write(screen,y+(2 if i == 0 else 0),x,line,width,attr | styles.get(y+offset,0))
             if i == 1:
                 visible = min(capacity,len(wrapped)-offsets[i])
                 if len(wrapped)>capacity:
-                    screen.addnstr(capacity,x,f"Lines {offsets[i]+1}-{offsets[i]+visible}/{len(wrapped)}",width)
+                    write(screen,capacity,x,f"Lines {offsets[i]+1}-{offsets[i]+visible}/{len(wrapped)}",width)
         py = h-3-len(legend) if error or warning or len(wrapped)>capacity else min(h-3-len(legend),visible+1)
         if error:
-            screen.addnstr(py-1,ax,error,aw)
+            write(screen,py-1,ax,error,aw)
         prompt = (("Answer: " if instant or typed else "Answer (e.g. CC): ")+entry) if current else "" if pending is not None else "Q: exit"
         if typed and len(prompt)>aw:
             prompt = "<"+prompt[-(aw-1):]
@@ -654,19 +654,19 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             prompt = ":"+command
         if confirm:
             prompt = "Quit: Y=retain session, D=discard session, Esc=cancel"
-        screen.addnstr(py,ax,prompt,aw)
+        write(screen,py,ax,prompt,aw)
         if warning:
-            screen.addnstr(py+1,ax,warning,aw,bad)
+            write(screen,py+1,ax,warning,aw,bad)
         for i,line in enumerate(legend):
-            screen.addnstr(py+2+i,ax,line,aw,curses.A_DIM)
+            write(screen,py+2+i,ax,line,aw,curses.A_DIM)
         if help_started is not None:
             hint = "Help: PgUp/PgDn scroll | Esc close"
-            screen.addnstr(h-1,0,hint,w-1)
+            write(screen,h-1,0,hint,w-1)
             if help_flash_until is not None:
                 prefix = "Help: PgUp/PgDn scroll | "
-                screen.addnstr(h-1,len(prefix),"Esc close",w-1-len(prefix),curses.A_REVERSE | curses.A_BOLD)
+                write(screen,h-1,len(prefix),"Esc close",w-1-len(prefix),curses.A_REVERSE | curses.A_BOLD)
         else:
-            screen.addnstr(h-1,0,f"{timer.label(time.monotonic()) if current else ''}Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | Ctrl-R/T: instruction | F2/F3: figures | Q: quit",w-1)
+            write(screen,h-1,0,f"{timer.label(time.monotonic()) if current else ''}Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | Ctrl-R/T: instruction | F2/F3: figures | Q: quit",w-1)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
         if pending is not None:

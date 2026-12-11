@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #232.
-- Last owner-reported local test count: 1364 passing.
+- Last owner-accepted development regression baseline: #233.
+- Last owner-reported local test count: 1385 passing.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -116,7 +116,9 @@ Current slice: completed/expired Practice question review of exact displayed sna
 
 Current slice: IIIb security review at #231; all 27 static findings individually dispositioned in security-review.md without suppressions, reviewed dependency audit and source trust boundaries. Harden generalized ingestion: regular-file bounded descriptor reads including generic local adapter, database/candidate inode alias rejection, CSV record/line/question/choice/text limits, normalized population and control-character validation, original Unicode prose preserved. 37 new regression cases; both workflows passed at 0d084bf; #232 owner accepted at 1364 local passes. Remaining candidate verified-byte/race/size review, terminal producers and resource tests, provider-faithful profiles and acceptance/release checks remain open; no release clearance. No schema changes.
 
-Current slice: candidate integrity for both backends. One bounded descriptor snapshot per review/commit/discard; digest validated against actual parsed bytes; 256 MiB envelope cap, per-document 64 MiB; regular owner-only single-link file checks; atomic no-clobber publication, persistent cooperative POSIX lock, mutation detection before commit and cleanup preservation on detected replacement. Legacy force/pull --commit now requires pending candidate resolution first, rather than overwriting/deleting it. No schema changes. 21 regression cases; expected 1385 local passes; CI and acceptance pending. Trusted directory/account still required, no authenticity or adversarial filesystem race guarantee. Remaining terminal producers, resource tests, provider-faithful profiles and release acceptance.
+Current slice: candidate integrity for both backends. One bounded descriptor snapshot per review/commit/discard; digest validated against actual parsed bytes; 256 MiB envelope cap, per-document 64 MiB; regular owner-only single-link file checks; atomic no-clobber publication, persistent cooperative POSIX lock, mutation detection before commit and cleanup preservation on detected replacement. Legacy force/pull --commit now requires pending candidate resolution first, rather than overwriting/deleting it. No schema changes. 21 regression cases; both workflows passed at af88d51; #233 owner accepted at 1385 local passes. Trusted directory/account still required, no authenticity or adversarial filesystem race guarantee. Remaining terminal producers, resource tests, provider-faithful profiles and release acceptance.
+
+Current slice: terminal presentation integrity across framed menu/report/form geometry, Learning wrap/dynamic curses writes, global command echo, human-readable CLI and argparse diagnostics, pool reports and download retry messages. Neutralize controls, bidi formatting and surrogate/line separators; preserve multiline LF and stored bytes/keys, JSON escaping unchanged. Conservative Unicode cell width clipping/padding and wrapping. 33 new regression cases; expected 1418 local passes; CI and acceptance pending. No schema changes. Remaining: resource measurements, third-party renderer/terminal width behavior, provider fidelity and release acceptance.
 
 ## Recovery
 

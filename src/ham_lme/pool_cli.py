@@ -3,6 +3,7 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 import json
+from .terminal_text import safe_text
 from .database import connect
 from .paths import cache_dir
 from .shuffle_audit import audit
@@ -69,7 +70,7 @@ def execute(args):
     if getattr(args, "json", False):
         print(json.dumps(result, indent=2))
     else:
-        print("\n".join(report_lines(result)))
+        print("\n".join(safe_text(line) for line in report_lines(result)))
 
 
 def report_lines(result, indent=0):
