@@ -109,3 +109,30 @@ def test_confirmed_application_exit_unwinds_menu(sample_db, monkeypatch):
     with pytest.raises(QuitApplication):
         tui.run(sample_db, sid, menu=True)
     assert len(load_attempts(sample_db, sid)) == 1
+
+
+def test_timed_cancel_preserves_partial_answer_and_budget(sample_db, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    questions = select_questions(sample_db, 3, "TGE", synthetic=True, seed=42,
+                                 as_of="2026-11-27")
+    sid = create_session(sample_db, questions)
+    clock = [0.0]
+    keys = iter("A:q\nnC:wq\n")
+
+    def read():
+        key = next(keys)
+        if key == "n":
+            clock[0] += 90
+        return ord(key)
+
+    screen = Mock(encoding="utf-8")
+    screen.getmaxyx.return_value = (40, 160)
+    screen.getch.side_effect = read
+    monkeypatch.setattr(tui, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(tui.curses, "has_colors", lambda: False)
+    monkeypatch.setattr(tui.curses, "ACS_VLINE", ord("|"), raising=False)
+    boundary = tui.ExitBoundary(sample_db, sid, True)
+    assert tui._run(screen, sample_db, sid, instant=True, minutes=1, boundary=boundary) is None
+    assert len(load_attempts(sample_db, sid)) == 1
+    assert not boundary.changed()
