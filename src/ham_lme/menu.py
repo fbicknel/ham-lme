@@ -469,6 +469,8 @@ NAVIGATION_MENUS = {
         Item("practice-take","Take Practice Exam","Choose an administrator-defined examination"),
         Item("practice-resume","Resume Practice Exam","Continue a retained sitting"),
         Item("practice-results","Practice Exam results","Inspect completed or expired sittings"),
+        Item("practice-review","Review Practice answers","Inspect incorrect, unanswered or all questions"),
+        Item("practice-manage","Manage Practice sittings","Archive, restore or discard retained sittings"),
         Item("back","Back"),
     )),
     "admin-practice": ("Administration | Practice Exams", (

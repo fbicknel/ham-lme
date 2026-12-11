@@ -93,6 +93,15 @@ def execute(screen,path,action,*,context):
             show_results(screen,path,sid)
             return None
         return sid,{"practice":True,"resumed":True}
+    if action=="practice-review":
+        sid=_pick(screen,"Practice | Review completed sitting",
+                  [r for r in practice.list_sittings(path) if r["completed_at"]])
+        if sid is not None:
+            review(screen,path,sid)
+        return None
+    if action=="practice-manage":
+        manage(screen,path)
+        return None
     raise ValueError("Unknown Practice learner action")
 
 
@@ -129,7 +138,8 @@ def show_results(screen,path,sid):
     for i in range(0,r["total"],20):
         lines.append(f"{i+1}–{min(i+20,r['total'])}: "+
                      " ".join(marks[v] for v in r["questions"][i:i+20]))
-    lines.extend(["","Unanswered questions count toward the score denominator but create no learner evidence."])
+    lines.extend(["","Unanswered questions count toward the score denominator but create no learner evidence.",
+                  "Use Review Practice answers in the Practice menu for question details."])
     show_report(screen,"Practice | Results",lines)
 
 
@@ -269,3 +279,93 @@ def run(screen,path,sid,resumed=False):
         finally:
             screen.timeout(-1)
     show_results(screen,path,sid)
+
+
+def review(screen,path,sid):
+    results=practice.results(path,sid)
+    scope=choose(screen,"Practice | Review answers",[
+        Item("missed","Incorrect and unanswered"),
+        Item("incorrect","Incorrect only"),
+        Item("all","All questions")],searchable=False)
+    if scope is None:
+        return
+    items=[Item(str(i),f"Question {i+1}",outcome.title())
+           for i,outcome in enumerate(results["questions"])
+           if scope=="all" or outcome=="incorrect" or (scope=="missed" and outcome=="unanswered")]
+    if not items:
+        show_report(screen,"Practice | Review",["No questions in this category."])
+        return
+    initial=None
+    while True:
+        selected=choose(screen,"Practice | Select question",items,initial_key=initial)
+        if selected is None:
+            return
+        initial=selected
+        detail=practice.review_question(path,sid,int(selected))
+        q=detail.question
+        lines=[f"Question {int(selected)+1} | {detail.outcome.title()}",
+               _text(q.wording),"",
+               "Your selection: "+(", ".join(map(str,detail.selected)) or "Unanswered"),
+               "Correct selection: "+", ".join(map(str,detail.correct_positions)),""]
+        for n,text in enumerate(q.choices,1):
+            marks=[]
+            if n in detail.selected:
+                marks.append("selected")
+            if n in detail.correct_positions:
+                marks.append("correct")
+            lines.append(f"{n}. "+_text(text)+(" ["+", ".join(marks)+"]" if marks else ""))
+        if q.figure:
+            lines.extend(["","Figure: "+_text(q.figure)])
+        show_report(screen,"Practice | Answer review",lines)
+        if q.figure and choose(screen,"Practice | Figure",[
+            Item("back","Back"),Item("view","View question figure")],searchable=False)=="view":
+            try:
+                with DesktopViewer() as backend, FigureManager(backend) as figures:
+                    backend.check_available()
+                    figures.show(path,q)
+                    show_report(screen,"Practice | Figure",["Figure displayed. Enter closes viewer."])
+            except (ValueError,OSError):
+                show_report(screen,"Practice | Figure",["Figure unavailable; consult the administrator."])
+
+
+def manage(screen,path):
+    """Manage retained Practice sittings separately from immutable definitions."""
+    while True:
+        rows=practice.list_sittings(path,include_archived=True)
+        if not rows:
+            show_report(screen,"Practice | Manage sittings",["No retained sittings."])
+            return
+        sid=choose(screen,"Practice | Manage sittings",[
+            Item(str(r["id"]),_safe(r["label"]),
+                 f'#{r["id"]} | '+("Archived" if r["archived_at"] else "Completed" if r["completed_at"] else "Unfinished")+
+                 f' | {r["answered"]}/{r["total"]} answered') for r in rows])
+        if sid is None:
+            return
+        row=next(r for r in rows if r["id"]==int(sid))
+        sid=int(sid)
+        actions=[Item("back","Back")]
+        if row["completed_at"]:
+            actions.extend([Item("results","View results"),Item("review","Review answers"),
+                            Item("restore","Restore sitting") if row["archived_at"] else Item("archive","Archive sitting")])
+        actions.append(Item("discard","Discard sitting and its evidence"))
+        action=choose(screen,f"Practice | Manage #{sid}",actions,initial_key="back",searchable=False)
+        if action in ("back",None):
+            continue
+        if action=="results":
+            show_results(screen,path,sid)
+        elif action=="review":
+            review(screen,path,sid)
+        elif action in ("archive","restore"):
+            practice.archive(path,sid,archived=action=="archive")
+        elif action=="discard":
+            if not show_report(screen,"Discard Practice sitting?",[
+                f"Discard sitting #{sid}: "+_safe(row["label"]),
+                f'{row["answered"]} saved answers will be removed.',
+                "Mastery and retention will be reconstructed from surviving evidence.",
+                "The examination definition is retained. This cannot be undone."],enter="Continue"):
+                continue
+            if choose(screen,"Permanently discard sitting?",[
+                Item("cancel","Cancel"),Item("discard","Discard permanently")],
+                initial_key="cancel",searchable=False)=="discard":
+                practice.discard(path,sid)
+                show_report(screen,"Practice | Sitting discarded",[f"Sitting #{sid} and its evidence removed."])
