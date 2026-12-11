@@ -458,6 +458,29 @@ NAVIGATION_MENUS = {
         Item("settings", "Settings >", "Customize menu appearance"),
         Item("quit", "Quit", "Exit ham-lme"),
     )),
+    "administration": ("Administration", (
+        Item("admin-programs", "Programs >", "Create and configure program identities"),
+        Item("admin-qualifications", "Qualifications >", "Manage qualification identities"),
+        Item("admin-sources", "Sources >", "Inspect and assign acquired sources"),
+        Item("back", "Back"),
+    )),
+    "admin-programs": ("Administration | Programs", (
+        Item("admin-program-create", "Create program"),
+        Item("admin-program-rename", "Rename program"),
+        Item("admin-program-policy", "Qualification selection policy"),
+        Item("back", "Back"),
+    )),
+    "admin-qualifications": ("Administration | Qualifications", (
+        Item("admin-qualification-add", "Add qualification"),
+        Item("admin-qualification-rename", "Rename qualification"),
+        Item("back", "Back"),
+    )),
+    "admin-sources": ("Administration | Sources", (
+        Item("admin-source-inspect", "Inspect source"),
+        Item("admin-source-assign", "Assign source to qualification"),
+        Item("admin-source-review", "Resolve new-question membership"),
+        Item("back", "Back"),
+    )),
     "new": ("New examination", (
         Item("configure", "Configure examination", "Choose pools, mode and options"),
         Item("subset", "Start fixed subset", "Load a subset JSON file"),
@@ -524,6 +547,9 @@ def execute_action(screen, path, action, *, context=None):
         "new-group": new_group, "groups": manage_groups,
         "save-subset": export_subset,
     }
+    if action.startswith("admin-"):
+        from .admin_menu import execute
+        return execute(screen,path,action)
     if action == "settings":
         title, items = navigation_menu("main",context)
         ancestors = (MenuPanel(title,items,"settings"),)
@@ -621,6 +647,7 @@ def navigation_menu(name,context):
     if name=="main":
         title += " | "+context.label
         items = tuple(replace(i,detail="Select active program or appearance") if i.key=="settings" else i for i in items)
+        items = (*items[:-1],Item("administration","Administration >","Manage programs, qualifications and sources"),items[-1])
     if name=="new":
         items = tuple(replace(i,detail="Choose qualifications, mode and options") if i.key=="configure" else
                       replace(i,detail="Amateur radio fixed subset",enabled=context.program_code==RADIO and context.multi_qualification)

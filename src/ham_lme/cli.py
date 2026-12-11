@@ -4,7 +4,7 @@ import argparse
 import json
 from importlib.metadata import version as package_version
 import sqlite3
-from . import pool_cli
+from . import pool_cli, admin_cli
 from pathlib import Path
 from .database import migrate, connect, MIGRATIONS
 from contextlib import closing
@@ -63,6 +63,7 @@ def main(argv=None):
         if action == "delete":
             command.add_argument("--yes", action="store_true", required=True)
     pool_cli.configure(commands.add_parser("pool"))
+    admin_cli.configure(commands.add_parser("admin",help="Local administrator operations (not access control)"))
     commands.add_parser("seed-demo")
     demo = commands.add_parser("demo", help="Run isolated five-question mastery and retention walkthrough")
     demo.add_argument("--interactive", action="store_true", help="Advance virtual time and answer due reviews")
@@ -225,6 +226,9 @@ def main(argv=None):
             if args.command in (None, "menu"):
                 from .menu import launch
                 launch(args.db)
+                return
+            if args.command == "admin":
+                admin_cli.execute(args)
                 return
             if args.command == "program":
                 from .program_scope import select_program,active_scope
