@@ -737,7 +737,7 @@ def launch(path):
         try:
             if options.get("practice"):
                 from .practice_menu import run as run_practice
-                interactive_wrapper(run_practice,path,sid)
+                interactive_wrapper(run_practice,path,sid,options.get("resumed",False))
             else:
                 run(path, sid, menu=True, **options)
         except QuitApplication:

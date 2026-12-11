@@ -92,7 +92,7 @@ def execute(screen,path,action,*,context):
         if completed:
             show_results(screen,path,sid)
             return None
-        return sid,{"practice":True}
+        return sid,{"practice":True,"resumed":True}
     raise ValueError("Unknown Practice learner action")
 
 
@@ -140,7 +140,7 @@ def _countdown(s):
     return f"Time {remaining//60:02d}:{remaining%60:02d}"
 
 
-def run(screen,path,sid):
+def run(screen,path,sid,resumed=False):
     """Use a dedicated terminal loop, never the Learning TUI.
 
     Countdown continues during input, scrolling, quit confirmation and figures.
@@ -248,7 +248,7 @@ def run(screen,path,sid):
                             continue
                         try:
                             practice.submit(path,sid,pos,response,time.monotonic()-started,
-                                            timing_quality="interrupted" if progress["answered"] else "unknown")
+                                            timing_quality="interrupted" if resumed else "measured")
                         except ValueError:
                             if practice.status(path,sid)["completed"]:
                                 break
@@ -259,6 +259,7 @@ def run(screen,path,sid):
                                 "The response could not be recorded. Finish or discard overlapping unfinished Learning, or consult the administrator.",
                                 "The sitting is retained; its deadline continues."])
                             return
+                        resumed=False
                         break
                     elif isinstance(key,str) and key in "0123456789, " and len(value)<length_limit:
                         value+=key
