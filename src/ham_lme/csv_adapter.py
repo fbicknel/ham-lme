@@ -4,6 +4,7 @@ from collections import Counter
 from dataclasses import dataclass
 from io import StringIO
 from .pool_ingest import ChoiceQuestionRecord, SourceRevision, _validate_question
+from . import source_limits as limits
 
 REQUIRED = ("question_id","question_revision","wording","answer_kind","choice_id","choice_text","correct")
 OPTIONAL = ("source_reference","shuffle_safe","status")
@@ -13,6 +14,13 @@ def _control(value):
     # Ignore incidental horizontal padding only in schema/control fields.
     # Never trim stable IDs, question text or answer text.
     return value.strip(" \t")
+
+
+def _physical_lines(decoded):
+    for number,line in enumerate(StringIO(decoded,newline=""),1):
+        if number>limits.MAX_PHYSICAL_LINES or len(line)>limits.MAX_PHYSICAL_LINE:
+            raise ValueError(f"CSV line {number}: physical line limit exceeded")
+        yield line
 
 
 def _header(fields):
@@ -56,16 +64,20 @@ class CSVMetadata:
 
     def __call__(self,raw,location):
         """Group one row per choice by stable question ID, preserving source order."""
+        if not isinstance(raw,bytes) or len(raw)>limits.MAX_SOURCE_BYTES:
+            raise ValueError("Invalid or oversized CSV document")
         try:
             decoded = raw.decode("utf-8-sig")
         except UnicodeError as exc:
             raise ValueError(f"Invalid UTF-8 CSV document: {exc}") from exc
-        reader=csv.reader(StringIO(decoded,newline=""),strict=True)
+        reader=csv.reader(_physical_lines(decoded),strict=True)
         groups={}
         try:
             fields=_header(next(reader,None))
-            for values in reader:
+            for record,values in enumerate(reader,1):
                 line=reader.line_num
+                if record>limits.MAX_ROWS:
+                    raise ValueError(f"CSV line {line}: record count limit exceeded")
                 if not values:
                     continue
                 if len(values)!=len(fields):
@@ -77,6 +89,12 @@ class CSVMetadata:
                         value=row[field]
                         if value!=value.strip():
                             raise ValueError(f"Column {field}: surrounding whitespace is not allowed in a stable identity: {value!r}")
+                    for field in ("question_id","question_revision","choice_id"):
+                        limits.check_text(row[field],field,identifier=True)
+                    for field in ("wording","choice_text"):
+                        limits.check_text(row[field],field)
+                    if row.get("source_reference"):
+                        limits.check_text(row["source_reference"],"source_reference")
                     metadata=(row["question_revision"],row["wording"],_control(row["answer_kind"]),
                               row.get("source_reference") or f"CSV question {qid}",
                               _boolean(_control(row.get("shuffle_safe","")) or "false","shuffle_safe"),
@@ -85,6 +103,8 @@ class CSVMetadata:
                 except ValueError as exc:
                     raise ValueError(f"CSV line {line}, question {qid!r}: {exc}") from exc
                 if qid not in groups:
+                    if len(groups)>=limits.MAX_QUESTIONS:
+                        raise ValueError(f"CSV line {line}: question count limit exceeded")
                     groups[qid]=(line,metadata,[],[])
                 first,original,choices,key=groups[qid]
                 if metadata!=original:
@@ -92,6 +112,8 @@ class CSVMetadata:
                     changed=[f for f,a,b in zip(labels,original,metadata) if a!=b]
                     raise ValueError(f"CSV line {line}, question {qid!r}: inconsistent metadata in "+
                                      ", ".join(changed)+f" (first record ends at line {first})")
+                if len(choices)>=limits.MAX_CHOICES:
+                    raise ValueError(f"CSV line {line}, question {qid!r}: choice count limit exceeded")
                 choices.append((row["choice_id"],row["choice_text"]))
                 if correct:
                     key.append(row["choice_id"])

@@ -11,7 +11,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from . import acquisition, pool_stage, pool_sync, source_stage
 from .pool_ingest import SourceRevision
 
-MAX_SOURCE_BYTES = 64 * 1024 * 1024
+from .source_limits import MAX_SOURCE_BYTES
 
 
 @dataclass(frozen=True)
