@@ -36,3 +36,7 @@ ham-lme admin source discard csv
 Acquisition and administration are local trusted operations. Use only authorized sources. No public interoperability claim; QTI evaluation precedes any public exchange profile.
 
 Terminal review opens a concise staged-candidate overview, with detailed changes and complete saved report accessible through Enter. For installation or discard, select Continue in the detail selector, then explicitly confirm; Escape from the overview or details selector cancels the mutation. CLI report output is unchanged.
+
+## Choosing an import document
+
+Local and remote CSV acquisition begin with an explanation of the expected document and a revisitable **CSV format and example** help page. Local import offers **Browse for CSV file** (Zenity on GNOME, KDialog on KDE when installed), or manual path entry. The desktop chooser is optional, uses the installed system dialog and filters CSV documents. If unavailable or unsuccessful, the application offers its searchable terminal directory browser, including on SSH/headless hosts. Cancellation returns to document selection without staging. No new Python package or mandatory desktop dependency. On Linux desktops without either chooser, install the appropriate distribution package (e.g. zenity or kdialog) if desired. The terminal browser remains available without either package. CLI acquisition is unchanged.

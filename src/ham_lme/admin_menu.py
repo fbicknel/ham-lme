@@ -7,6 +7,7 @@ from .form import edit_text
 from .admin_reports import source_pages, candidate_pages, view
 from . import admin_acquisition as acquisition
 from .csv_adapter import CSVMetadata
+from .csv_import_menu import select_csv_location
 
 
 def _notice(screen,message):
@@ -86,7 +87,7 @@ def _acquire(screen,path,action):
             view(screen,"Staged source — not installed",candidate_pages(report))
         return
     if action in ("admin-stage-local","admin-stage-remote"):
-        location=edit_text(screen,"Local CSV path" if action=="admin-stage-local" else "HTTPS CSV URL")
+        location=select_csv_location(screen,remote=action=="admin-stage-remote")
         if location is None:
             return
         metadata=_csv_metadata(screen)
