@@ -1,5 +1,8 @@
 """Administrator command namespace; deliberately not an authorization boundary."""
 import json
+from pathlib import Path
+from . import admin_acquisition as acquisition
+from .csv_adapter import CSVMetadata
 from . import catalog_admin as inventory
 from . import program_scope as scope
 from .pool_ingest import Assignment, assign_source, pending_new_questions, decide_new_question
@@ -36,6 +39,24 @@ def configure(parser):
     mode=assignment.add_mutually_exclusive_group(required=True)
     mode.add_argument("--whole",action="store_true")
     mode.add_argument("--question",action="append",help="Stable source question identity; repeat for a subset")
+    source.add_parser("known")
+    source.add_parser("candidates")
+    known=source.add_parser("stage-known")
+    known.add_argument("namespace")
+    known.add_argument("--cache",type=Path)
+    known.add_argument("--force",action="store_true",help="Refresh download cache, never replace pending candidate")
+    for action,location in (("stage-local","document"),("stage-remote","url")):
+        stage=source.add_parser(action)
+        stage.add_argument(location)
+        stage.add_argument("--namespace",required=True)
+        stage.add_argument("--revision",required=True)
+        stage.add_argument("--kind",choices=("practice","official","synthetic"),default="practice")
+        stage.add_argument("--divisible",action="store_true")
+        stage.add_argument("--effective-from")
+        stage.add_argument("--effective-to")
+    for action in ("review","commit","discard"):
+        candidate=source.add_parser(action)
+        candidate.add_argument("kind",choices=acquisition.KINDS)
     source.add_parser("pending")
     decision=source.add_parser("decide")
     decision.add_argument("assignment_id",type=int)
@@ -73,6 +94,19 @@ def execute(args):
                 args.program,args.qualification,questions=None if args.whole else tuple(args.question)))}
         elif action=="pending":
             result=pending_new_questions(path)
+        elif action=="known":
+            result=acquisition.known_sources()
+        elif action=="candidates":
+            result=acquisition.candidates(path)
+        elif action=="stage-known":
+            result=acquisition.stage_known(path,args.namespace,cache=args.cache,force=args.force)
+        elif action in ("stage-local","stage-remote"):
+            metadata=CSVMetadata(args.namespace,args.revision,args.kind,args.divisible,
+                                 args.effective_from,args.effective_to)
+            result=(acquisition.stage_csv_local(path,args.document,metadata) if action=="stage-local"
+                    else acquisition.stage_csv_remote(path,args.url,metadata))
+        elif action in ("review","commit","discard"):
+            result=getattr(acquisition,action)(path,args.kind)
         else:
             decide_new_question(path,args.assignment_id,args.source_question,include=args.decision=="include")
             result={"assignment_id":args.assignment_id,"source_question":args.source_question,"decision":args.decision}

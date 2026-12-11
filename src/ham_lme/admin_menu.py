@@ -5,6 +5,8 @@ from .pool_ingest import Assignment, assign_source, pending_new_questions, decid
 from .selector import Item, choose
 from .form import edit_text
 from .pool_cli import report_lines
+from . import admin_acquisition as acquisition
+from .csv_adapter import CSVMetadata
 
 
 def _notice(screen,message):
@@ -40,7 +42,77 @@ def _source(screen,path):
     return int(value) if value is not None else None
 
 
+def _candidate(screen,path):
+    pending=acquisition.candidates(path)
+    if not pending:
+        _notice(screen,"No staged source candidates")
+        return None
+    return choose(screen,"Select staged candidate",
+        [Item(k,"NCVEC DOCX" if k=="ncvec" else "CSV choice import",v) for k,v in pending.items()])
+
+
+def _csv_metadata(screen):
+    namespace=edit_text(screen,"Stable source namespace")
+    if namespace is None:
+        return None
+    revision=edit_text(screen,"Publication revision")
+    if revision is None:
+        return None
+    kind=choose(screen,"Source kind (classification, not proof of authority)",
+        [Item("practice","Practice"),Item("official","Official (administrator assertion)"),
+         Item("synthetic","Synthetic")],searchable=False)
+    if kind is None:
+        return None
+    divisible=choose(screen,"Source divisibility (fixed at first import)",
+        [Item("no","Indivisible (entire source only)"),Item("yes","Divisible")],searchable=False)
+    if divisible is None:
+        return None
+    start=edit_text(screen,"Effective from (YYYY-MM-DD; blank = install date)")
+    if start is None:
+        return None
+    end=edit_text(screen,"Effective to (YYYY-MM-DD; blank = no expiry)")
+    if end is None:
+        return None
+    return CSVMetadata(namespace,revision,kind,divisible=="yes",start.strip() or None,end.strip() or None)
+
+
+def _acquire(screen,path,action):
+    if action=="admin-stage-known":
+        sources=acquisition.known_sources()
+        namespace=choose(screen,"Known sources",
+            [Item(s["namespace"],s["namespace"],s["cycle"]) for s in sources])
+        if namespace is not None and _confirm(screen,f"Acquire and stage {namespace}?"):
+            report=acquisition.stage_known(path,namespace)
+            _notice(screen,"Staged only (not installed). "+ " | ".join(report_lines(report)))
+        return
+    if action in ("admin-stage-local","admin-stage-remote"):
+        location=edit_text(screen,"Local CSV path" if action=="admin-stage-local" else "HTTPS CSV URL")
+        if location is None:
+            return
+        metadata=_csv_metadata(screen)
+        if metadata is None or not _confirm(screen,f"Stage {metadata.namespace} revision {metadata.revision} as {metadata.kind}?"):
+            return
+        report=(acquisition.stage_csv_local(path,location,metadata) if action=="admin-stage-local"
+                else acquisition.stage_csv_remote(path,location,metadata))
+        _notice(screen,"Staged only (not installed). "+ " | ".join(report_lines(report)))
+        return
+    kind=_candidate(screen,path)
+    if kind is None:
+        return
+    report,digest=acquisition.reviewed(path,kind)
+    _notice(screen,"Staged candidate review (not installed). "+" | ".join(report_lines(report)))
+    if action=="admin-commit-candidate" and _confirm(screen,"Install this reviewed candidate?"):
+        result=acquisition.commit(path,kind,expected=digest)
+        _notice(screen,f"Installed publication IDs: {result['installed']}. Check pending membership decisions.")
+    elif action=="admin-discard-candidate" and _confirm(screen,"Discard this reviewed candidate without installing?"):
+        acquisition.discard(path,kind,expected=digest)
+        _notice(screen,"Candidate discarded")
+
+
 def execute(screen,path,action):
+    if action in ("admin-stage-known","admin-stage-local","admin-stage-remote",
+                  "admin-review-candidate","admin-commit-candidate","admin-discard-candidate"):
+        return _acquire(screen,path,action)
     if action=="admin-program-create":
         code=edit_text(screen,"Stable program code")
         if code is None:
