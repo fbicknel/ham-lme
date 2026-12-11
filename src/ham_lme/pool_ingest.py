@@ -96,32 +96,37 @@ def _validate(source, source_bytes):
         raise ValueError("Empty or invalid question population")
     seen = set()
     for q in source.questions:
-        if not isinstance(q, (QuestionRecord, ChoiceQuestionRecord)):
-            raise ValueError("Unsupported question record")
-        for field in ("source_question", "source_revision"):
-            _text(getattr(q, field), field, identifier=True)
-        _text(q.wording, "wording")
-        _text(q.source_reference, "source reference")
+        _validate_question(q)
         if q.source_question in seen:
             raise ValueError("Duplicate source question in revision")
         seen.add(q.source_question)
-        if q.status not in ("active", "deprecated", "retired", "archived"):
-            raise ValueError("Invalid provider lifecycle status")
-        if (not isinstance(q.choices, tuple)
-                or any(not isinstance(c, tuple) or len(c) != 2 for c in q.choices)):
-            raise ValueError("Invalid choice representation")
-        for _, wording in q.choices:
-            _text(wording, "choice wording")
-        if type(q.shuffle_safe) is not bool:
-            raise ValueError("Invalid shuffle policy")
-        if isinstance(q, ChoiceQuestionRecord):
-            key = ChoiceKey(q.answer_kind, q.correct_ids)
-            ids = tuple(c[0] for c in q.choices)
-            positions = tuple(i for i,c in enumerate(ids,1) if c in key.correct_ids)
-            evaluate_choice(key, ids, ChoiceResponse(positions))
-        elif (tuple(c[0] for c in q.choices) != tuple("ABCD")
-              or q.correct_choice not in tuple("ABCD")):
-            raise ValueError("Current legacy storage requires four labeled choices and a correct choice")
+
+
+def _validate_question(q):
+    """Shared normalized-question validation used by adapters and installer."""
+    if not isinstance(q, (QuestionRecord, ChoiceQuestionRecord)):
+        raise ValueError("Unsupported question record")
+    for field in ("source_question", "source_revision"):
+        _text(getattr(q, field), field, identifier=True)
+    _text(q.wording, "wording")
+    _text(q.source_reference, "source reference")
+    if q.status not in ("active", "deprecated", "retired", "archived"):
+        raise ValueError("Invalid provider lifecycle status")
+    if (not isinstance(q.choices, tuple)
+            or any(not isinstance(c, tuple) or len(c) != 2 for c in q.choices)):
+        raise ValueError("Invalid choice representation")
+    for _, wording in q.choices:
+        _text(wording, "choice wording")
+    if type(q.shuffle_safe) is not bool:
+        raise ValueError("Invalid shuffle policy")
+    if isinstance(q, ChoiceQuestionRecord):
+        key = ChoiceKey(q.answer_kind, q.correct_ids)
+        ids = tuple(c[0] for c in q.choices)
+        positions = tuple(i for i,c in enumerate(ids,1) if c in key.correct_ids)
+        evaluate_choice(key, ids, ChoiceResponse(positions))
+    elif (tuple(c[0] for c in q.choices) != tuple("ABCD")
+          or q.correct_choice not in tuple("ABCD")):
+        raise ValueError("Current legacy storage requires four labeled choices and a correct choice")
 
 
 def _manifest(source):
