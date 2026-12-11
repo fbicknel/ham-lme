@@ -24,3 +24,5 @@ CLI subset assignment accepts explicitly supplied known stable source identities
 Source inspection opens a read-only overview with separately labeled identity and current publication fields. Enter opens the details selector: publication history, individual publication provenance (complete URL and checksum), and explicit qualification assignments. Up/Down or Page Up/Down scrolls long reports; Escape returns or cancels. Built-in radio membership is distinguished from explicit assignments.
 
 To add a qualification, choose **Administration > Qualifications > Add qualification**, then select the parent program (including a program with no qualifications yet). Enter the stable qualification code and display name in the next two screens, confirm, and acknowledge the success notice. Assign a source separately. The parent selection alone does not create a qualification.
+
+Administration > Practice Exams provides create and inspect workflows for immutable local examination definitions. See [Practice Exams](practice-exams.md) for options and limitations.

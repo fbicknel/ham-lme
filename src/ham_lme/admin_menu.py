@@ -116,6 +116,9 @@ def _acquire(screen,path,action):
 
 
 def execute(screen,path,action):
+    if action.startswith("admin-practice-"):
+        from .practice_admin_menu import execute as practice_execute
+        return practice_execute(screen,path,action)
     if action in ("admin-stage-known","admin-stage-local","admin-stage-remote",
                   "admin-review-candidate","admin-commit-candidate","admin-discard-candidate"):
         return _acquire(screen,path,action)
