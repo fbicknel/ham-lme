@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 
 from .database import connect
+from . import source_limits as limits
 from .answer_formats import ChoiceKey, ChoiceResponse, evaluate_choice
 
 
@@ -57,10 +58,7 @@ class Assignment:
 
 
 def _text(value, name, *, identifier=False):
-    if not isinstance(value, str) or not value.strip() or "\x00" in value:
-        raise ValueError(f"Invalid {name}")
-    if identifier and value != value.strip():
-        raise ValueError(f"Invalid {name}")
+    limits.check_text(value,name,identifier=identifier)
 
 
 def _digest(value):
@@ -90,13 +88,19 @@ def _validate(source, source_bytes):
         if value is not None and (not isinstance(value, str)
                 or date.fromisoformat(value).isoformat() != value):
             raise ValueError("Expected ISO effective dates")
-    if not isinstance(source_bytes, bytes) or not source_bytes:
-        raise ValueError("Source bytes are required")
+    if not isinstance(source_bytes, bytes) or not source_bytes or len(source_bytes)>limits.MAX_SOURCE_BYTES:
+        raise ValueError("Source bytes are required and must fit the size limit")
     if not isinstance(source.questions, tuple) or not source.questions:
         raise ValueError("Empty or invalid question population")
+    if len(source.questions)>limits.MAX_QUESTIONS:
+        raise ValueError("Source question count limit exceeded")
     seen = set()
+    total=0
     for q in source.questions:
         _validate_question(q)
+        total+=len(q.choices)
+        if total>limits.MAX_ROWS:
+            raise ValueError("Source choice row count limit exceeded")
         if q.source_question in seen:
             raise ValueError("Duplicate source question in revision")
         seen.add(q.source_question)
@@ -115,7 +119,10 @@ def _validate_question(q):
     if (not isinstance(q.choices, tuple)
             or any(not isinstance(c, tuple) or len(c) != 2 for c in q.choices)):
         raise ValueError("Invalid choice representation")
-    for _, wording in q.choices:
+    if len(q.choices)>limits.MAX_CHOICES:
+        raise ValueError("Question choice count limit exceeded")
+    for identity, wording in q.choices:
+        _text(identity,"choice identity",identifier=True)
         _text(wording, "choice wording")
     if type(q.shuffle_safe) is not bool:
         raise ValueError("Invalid shuffle policy")

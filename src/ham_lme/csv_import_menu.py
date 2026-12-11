@@ -34,6 +34,8 @@ def format_help(screen):
         "", "EXAMPLE (each line is one CSV row):", *EXAMPLE.splitlines(),
         "", "Namespace, publication revision, divisibility and effective dates are supplied after selecting the document.",
         "Stable IDs cannot begin or end with whitespace; internal spaces remain literal. Question and choice text are preserved. For a clean file, run ham-lme admin source example > math.csv in your shell.",
+        "Limits: 64 MiB, 20,000 questions, 200,000 records, 128 choices per question, 512 characters per ID and 32,768 per text field.",
+        "Terminal control and unsafe formatting characters are rejected; ordinary quoted multiline text is supported.",
         "This is a local import adapter, not a public interchange standard.",
     ])
 

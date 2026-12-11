@@ -6,6 +6,7 @@ from pathlib import Path
 from . import pool_stage, source_registry, source_stage
 from .csv_adapter import CSVMetadata
 from .paths import cache_dir
+from .source_limits import read_document
 
 KINDS=("ncvec","csv")
 
@@ -49,14 +50,8 @@ def stage_csv_local(path,document,metadata,*,assignments=()):
     candidate=_empty(path,"csv")
     if not isinstance(metadata,CSVMetadata):
         raise ValueError("Expected CSV import metadata")
-    document=Path(document).resolve()
-    if document==Path(path).resolve() or document==candidate.resolve():
-        raise ValueError("Source document cannot be the database or candidate")
-    with document.open("rb") as f:
-        raw=f.read(source_registry.MAX_SOURCE_BYTES+1)
-    if not raw or len(raw)>source_registry.MAX_SOURCE_BYTES:
-        raise ValueError("Empty or oversized source document")
-    return source_stage.stage(path,candidate,metadata(raw,document.as_uri()),raw,assignments=assignments)
+    raw,location=read_document(document,limit=source_registry.MAX_SOURCE_BYTES,forbidden=(path,candidate))
+    return source_stage.stage(path,candidate,metadata(raw,location),raw,assignments=assignments)
 
 
 def stage_csv_remote(path,url,metadata,*,assignments=(),opener=None):

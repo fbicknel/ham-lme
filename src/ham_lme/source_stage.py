@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .acquisition import atomic_write
 from .database import connect
+from .source_limits import read_document
 from .pool_ingest import Assignment, ChoiceQuestionRecord, QuestionRecord, SourceRevision, _install_revision
 
 # Deliberately excludes learner attempts, mastery and examination history.
@@ -128,9 +129,8 @@ def stage_local(path, candidate, document, adapter, *, assignments=()):
     It must return a normalized SourceRevision; it decides source identity,
     reference and kind. A filename is not a source identity.
     """
-    document = Path(document).resolve()
-    raw = document.read_bytes()
-    source = adapter(raw, document.as_uri())
+    raw,location=read_document(document,forbidden=(path,candidate))
+    source = adapter(raw,location)
     return stage(path, candidate, source, raw, assignments=assignments)
 
 

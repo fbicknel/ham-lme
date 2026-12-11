@@ -37,3 +37,39 @@ Manual source inspection covered csv_adapter, pool_ingest, source_stage, admin_a
 These are review targets, not confirmed exploitable vulnerabilities or completed fixes. Prioritize import/terminal/resource/staging/remote boundaries before declaring Phase IIIb security complete. Weekly CI checks support, but do not replace, monthly human-assisted review and pre-release review. Record findings and remediation against exact commits; never infer a completed review from a scheduled job alone.
 
 Initial #225 static scan (head 1c8d617c2a6b8df15e092ab2ed63e406bed9fc1a): 27 findings (20 low, 7 medium, 0 high); lower-severity findings are not blanket accepted. Review includes SQL construction, noncryptographic randomization, external viewer/chooser process invocation and literal Boolean false positives. Full disposition is a follow-up review obligation; no suppressions added.
+
+## Phase IIIb review — 2026-12-11
+
+Baseline: main f2c030659aec0a4a1f37c17d73033ed04051ee23 (#231 accepted, 1327 local tests). Reviewed the exact #231 head 149c7f7598dda2325e63cfea35c43b1b2625b93d Tests workflow (48870835430, job 150286552373): 1324 passed, 3 skipped; 27 Bandit findings, 0 high/7 medium/20 low. Release packages 48870835488 passed dependency audit and packaging. This is a manual source review and CI-log review, not an independent penetration test or a complete vulnerability scan.
+
+### Static finding dispositions (all 27, original scan locations)
+
+| Rule / severity | Locations and count | Disposition and rationale |
+|---|---|---|
+| B608 medium | coverage.py:72; engine.py:175 (2) | False-positive injection indicators: generated comma-separated question marks only, values bound separately. |
+| B608 medium | groups.py:64,80; session.py:119 (3) | Fixed literal SQL alternatives selected by Boolean conditions; IDs bound. |
+| B608 medium | session.py:335; source_stage.py:39 (2) | Fixed internal table-name tuple, no external identifier interpolation; IDs bound. |
+| B105 low | csv_adapter.py:45 (1) | False positive: lowercase Boolean token, not a credential. |
+| B311 low | engine.py:136,171,172; question_presentation.py:57; scoped_learning.py:59 (two) (6) | Reproducible Learning/choice randomization, no secrets or proctored guarantees; Practice launch uses SystemRandom. |
+| B311 low | selection_analysis.py:61; simulation.py:27,28; subsets.py:42; tui.py:331 (two) (6) | Analysis/simulation/subset sampling and screensaver position; not cryptographic operations. |
+| B404/B603 low | desktop_viewer.py:4,14,27 (3) | Intentional subprocess via current interpreter and fixed module, argument vector, temporary directory, figure name from hash and verified stored image. Environment and renderer/image decoder trusted; not sandboxed. |
+| B404/B603 low | file_chooser.py:5,37 (2) | Fixed chooser executable names resolved by PATH, fixed argument vector, no shell. Local PATH and account trusted. |
+| B606/B607 low | uninstall.py:10 (2) | Intentional exec of sh via PATH with packaged script and separately supplied positional arguments. No external script concatenation. Local PATH and package integrity trusted; script refuses root and uses explicit confirmation. |
+
+All sites reviewed in context; no rule suppressed or severity threshold weakened. Dispositions are limited to these versions and assumptions, not blanket waivers. Re-review on change. No observed SQL injection from these sites.
+
+### Boundary findings and remediation in this slice
+
+- Availability (medium): the local CSV facade previously opened arbitrary selected paths (including FIFOs) and the internal local adapter read without a byte cap. Both now use bounded regular-file descriptor checks, reject database/candidate inode aliases and handle nonblocking open. Regression coverage includes FIFO, directory and hardlink aliases.
+- Availability (medium): a 64 MiB file may still have pathological row/choice counts and long text. Added explicit CSV record/physical-line/field/population bounds and normalized population/field checks; reject before installed mutation. Caps are conservative, not benchmarked memory/CPU limits.
+- Terminal integrity (medium): generalized records could retain escape/bidi control characters in identifiers and prose. New normalized validation and CSV field checks reject these without altering legitimate punctuation, multiline content or Unicode text. Existing database content is not retroactively changed; other terminal producers (including metadata outside generalized ingestion) still need review.
+
+### Remaining IIIb review work — not release clearance
+
+1. Candidate-file review/commit races: facade digest checks and backend loads are separate reads, and the candidate is not authenticated. Review candidate byte bounds, exact verified-byte reuse, no-clobber staging and safe cleanup. Until corrected, private single-user directory and no concurrent editors are required. Do not expose staging to untrusted writers.
+2. Review terminal rendering for already-installed content, external filenames and errors, including imported metadata and legacy formats. Verify rendering and resource behavior with long lines and unusual Unicode.
+3. Remote fetch is local admin-configured HTTPS with same-origin redirects and transport byte cap; not an SSRF defense or hard overall deadline. Before any remote service/untrusted URL input, enforce network policy, redirect/DNS/egress validation and resource ceilings.
+4. Provider-faithful Practice profiles are still not implemented; local uniform generated or fixed definitions do not establish official fidelity. Verify against #202 before release; no provider-fidelity or QTI conformance claim. Review privacy of exports and trusted-local storage/clock assumptions; RBAC and official proctoring remain future milestones.
+5. CI checkout/setup actions use pinned revisions but runner logs warn about Node 20 deprecation. Review compatible action upgrades and signed release workflow before release. Manual visual/desktop acceptance and upgrade from v1.4.2 remain required.
+
+Next: focused candidate integrity and bounds remediation, then remaining acceptance-gap and release review. A clean Bandit high-severity count and passing regressions are not sufficient release clearance.
