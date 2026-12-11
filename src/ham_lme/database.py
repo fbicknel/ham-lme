@@ -912,7 +912,8 @@ MIGRATIONS = (
         session_id INTEGER PRIMARY KEY REFERENCES practice_session(session_id) ON DELETE CASCADE,
         shuffle_questions INTEGER NOT NULL CHECK(shuffle_questions IN (0,1)),
         shuffle_answers INTEGER NOT NULL CHECK(shuffle_answers IN (0,1)),
-        time_limit_seconds INTEGER CHECK(typeof(time_limit_seconds)='integer' AND time_limit_seconds BETWEEN 1 AND 86400),
+        time_limit_seconds INTEGER CHECK(time_limit_seconds IS NULL OR
+            (typeof(time_limit_seconds)='integer' AND time_limit_seconds BETWEEN 1 AND 86400)),
         started_at REAL NOT NULL CHECK(started_at>=0 AND started_at<253402300800)
     );
     INSERT INTO practice_launch(session_id,shuffle_questions,shuffle_answers,time_limit_seconds,started_at)
