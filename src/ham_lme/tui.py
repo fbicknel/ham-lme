@@ -14,9 +14,13 @@ from .figure_viewer import FigureManager
 from .desktop_viewer import DesktopViewer
 from .export import export_session
 from .question_presentation import SessionChoice, TypedAttempt
-from .session import next_question, submit, pending_mixer, decide_mixer, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback, question_history, visual_question_history, retention_feedback
+from .answer_formats import SINGLE_CHOICE
+from .typed_entry import parse_typed_entry, typed_character, typed_complete
+from .session import next_question, submit, submit_choice, pending_mixer, decide_mixer, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback, question_history, visual_question_history, retention_feedback
 
 def choice_labels(q):
+    if isinstance(q,SessionChoice):
+        return tuple(str(i) for i in range(1,len(q.choices)+1))
     return "ABCD"[:len(q.choices)]
 
 
@@ -36,10 +40,40 @@ def answer_character(entry, char, labels):
 
 
 def question_lines(q):
-    return [q.wording, ""] + [line for letter,choice in zip(choice_labels(q),q.choices) for line in (f"{letter}. {choice[1]}", "")] + (
-        ["", f"Figure: {q.figure} (F2: view active; F3: review)"] if q.figure else [])
+    lines = [q.wording, ""]
+    if isinstance(q,SessionChoice):
+        lines += ["Select one answer." if q.key.kind==SINGLE_CHOICE else "Select all correct answers.", ""]
+    lines += [line for label,choice in zip(choice_labels(q),q.choices)
+              for line in (f"{label}. {choice[1]}", "")]
+    if q.figure:
+        lines += ["", f"Figure: {q.figure} (F2: view active; F3: review)"]
+    return lines
+
+
+def _correct_positions(a):
+    if isinstance(a,TypedAttempt):
+        return tuple(i for i,c in enumerate(a.question.choices,1)
+                     if c[0] in a.question.key.correct_ids)
+    return tuple(i for i,c in enumerate(a.question.choices,1)
+                 if c[0]==a.question.correct_choice)
+
 
 def evaluation_lines(a):
+    if isinstance(a,TypedAttempt):
+        correct = _correct_positions(a)
+        chosen = set(a.displayed_positions)
+        lines = question_lines(a.question)
+        # Text markers remain meaningful without color.
+        for i in range(1,len(a.question.choices)+1):
+            marker = (" [correct, selected]" if i in correct and i in chosen
+                      else " [correct, missed]" if i in correct
+                      else " [incorrect, selected]" if i in chosen else "")
+            lines[4+2*(i-1)] += marker
+        return [f"{a.question.official_id} | Qualification {a.question.license_class}",
+                *lines,"",
+                f"Your answer: {','.join(map(str,a.displayed_positions))} ({a.confidence})",
+                f"Correct answer: {','.join(map(str,correct))}",
+                "CORRECT" if a.correct else "INCORRECT"]
     correct = next(letter for letter,choice in zip("ABCD",a.question.choices)
                    if choice[0] == a.question.correct_choice)
     return [f"{a.question.official_id} | Class {a.question.license_class}",
@@ -47,6 +81,27 @@ def evaluation_lines(a):
             f"Your answer: {a.displayed_choice} ({a.confidence})",
             f"Correct answer: {correct}",
             "CORRECT" if a.correct else "INCORRECT"]
+
+
+def evaluation_styles(a, lines, width, good, bad):
+    """Map only actual option rows to styles, including wrapped continuations."""
+    typed = isinstance(a,TypedAttempt)
+    correct = set(_correct_positions(a))
+    chosen = set(a.displayed_positions) if typed else {ord(a.displayed_choice)-ord("A")+1}
+    first = 7 if typed else 5  # two pane header rows, identity, question lines
+    rows = {first+2*(i-1):i for i in range(1,len(a.question.choices)+1)}
+    styles = {}
+    index = 0
+    for j,line in enumerate(lines):
+        parts = wrap_lines([line],width)
+        if j in rows:
+            position = rows[j]
+            style = good if position in correct else bad if position in chosen else 0
+            for k in range(len(parts)):
+                styles[index+k] = style
+        index += len(parts)
+    return styles
+
 
 def score_lines(stats):
     lines = []
@@ -229,7 +284,9 @@ def help_lines():
         return f"{label:<14} {description}"
     return ["HELP / ABOUT", "", f"ham-lme {version('ham-lme')}",
             "MIT License", "https://github.com/fbicknel/ham-lme", "",
-            "ANSWERING", key("A-D", "Select answer"),
+            "ANSWERING", key("A-D", "Select legacy answer"),
+            key("1-C", "Numbered single choice plus confidence"),
+            key("1,3-R", "Numbered multiple selection plus confidence"),
             key("Enter", "Submit (unless instant mode)"),
             key("Backspace", "Edit answer"), key("Esc", "Clear entry"), "",
             "CONFIDENCE", CREG, "",
@@ -480,8 +537,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
     pending = pending_mixer(path,sid) if current is None and path is not None else None
     export_message = None
     while True:
-        if current and isinstance(current[1],SessionChoice):
-            raise ValueError("Typed answer entry is not yet available in the terminal interface")
+        typed = bool(current and isinstance(current[1],SessionChoice))
         if current and timer.expired(time.monotonic()):
             return "time_expired"
         screen.erase()
@@ -509,8 +565,6 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         mid = w//2
         status = session_status(path,sid)
         attempts = load_attempts(path,sid)
-        if any(isinstance(a,TypedAttempt) for a in attempts):
-            raise ValueError("Typed answer review is not yet available in the terminal interface")
         stats = session_statistics(path,sid)
         report = mastery_report(path,sid)
         ax,aw = (mid+3,w-mid-5) if active_right else (2,mid-4)
@@ -544,6 +598,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             elif show_active_mastery:
                 right += [history_line(visual_question_history(path, current[1].id), width=aw), ""]
             right += question_lines(current[1])
+            if typed:
+                right += ["Enter e.g. 1-C" if current[1].key.kind==SINGLE_CHOICE else "Enter e.g. 1,3-C"]
         elif pending is not None:
             right = ["SUPPLEMENTARY QUESTION", "", "Choose whether to reinforce or defer."]
         else:
@@ -567,17 +623,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             wrapped = wrap_lines(lines,width)
             styles = {}
             if i == 0 and attempts and help_started is None:
-                a = attempts[-1]
-                correct = next(letter for letter,choice in zip("ABCD",a.question.choices)
-                               if choice[0] == a.question.correct_choice)
-                index = 0
-                for j,line in enumerate(lines):
-                    parts = wrap_lines([line],width)
-                    if j in (5,7,9,11) and re.match(r"^[A-D]\. ",line):
-                        style = good if line[0] == correct else bad if line[0] == a.displayed_choice else 0
-                        for k in range(len(parts)):
-                            styles[index+k] = style
-                    index += len(parts)
+                styles = evaluation_styles(attempts[-1],lines,width,good,bad)
             is_help = i == 0 and help_started is not None
             offset = max(0,min(help_offset if is_help else offsets[i],max(0,len(wrapped)-capacity)))
             if is_help:
@@ -600,7 +646,9 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         py = h-3-len(legend) if error or warning or len(wrapped)>capacity else min(h-3-len(legend),visible+1)
         if error:
             screen.addnstr(py-1,ax,error,aw)
-        prompt = (("Answer: " if instant else "Answer (e.g. CC): ")+entry) if current else "" if pending is not None else "Q: exit"
+        prompt = (("Answer: " if instant or typed else "Answer (e.g. CC): ")+entry) if current else "" if pending is not None else "Q: exit"
+        if typed and len(prompt)>aw:
+            prompt = "<"+prompt[-(aw-1):]
         if command is not None:
             prompt = ":"+command
         if confirm:
@@ -798,14 +846,22 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             error = ""
             warning, warning_until = "", None
         elif current and 32 <= key <= 126:
-            entry, warning = answer_character(entry, chr(key), choice_labels(current[1]))
+            if typed:
+                entry, warning = typed_character(entry,chr(key),current[1])
+            else:
+                entry, warning = answer_character(entry, chr(key), choice_labels(current[1]))
             warning_until = time.monotonic() + 3 if warning else None
             error = ""
             if warning:
                 continue
-        if current and (key in (10,13,curses.KEY_ENTER) or (instant and instant_complete(entry))):
+        complete = typed_complete(entry,current[1]) if typed else instant_complete(entry)
+        if current and (key in (10,13,curses.KEY_ENTER) or (instant and complete)):
             try:
-                if timing_quality == "measured":
+                if typed:
+                    response,confidence = parse_typed_entry(entry,current[1])
+                    submit_choice(path,sid,current[0],response,confidence,time.monotonic()-started,
+                                  timing_quality=timing_quality)
+                elif timing_quality == "measured":
                     submit(path,sid,current[0],entry,time.monotonic()-started)
                 else:
                     submit(path,sid,current[0],entry,time.monotonic()-started,timing_quality=timing_quality)
