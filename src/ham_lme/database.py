@@ -837,6 +837,76 @@ MIGRATIONS = (
     CREATE TRIGGER practice_definition_no_delete BEFORE DELETE ON practice_definition
     BEGIN SELECT RAISE(ABORT,'Practice definition is retained'); END;
     """,
+    """
+    CREATE TABLE practice_session (
+        session_id INTEGER PRIMARY KEY REFERENCES exam_session(id) ON DELETE CASCADE,
+        definition_id INTEGER NOT NULL REFERENCES practice_definition(id)
+    );
+    CREATE TRIGGER practice_session_new BEFORE INSERT ON practice_session
+    WHEN EXISTS (SELECT 1 FROM practice_session WHERE session_id=NEW.session_id)
+      OR EXISTS (SELECT 1 FROM attempt WHERE session_id=NEW.session_id)
+      OR EXISTS (SELECT 1 FROM mastery_policy WHERE session_id=NEW.session_id)
+      OR EXISTS (SELECT 1 FROM adaptive_exam WHERE session_id=NEW.session_id)
+    BEGIN SELECT RAISE(ABORT,'Practice category requires a fresh nonadaptive session'); END;
+    CREATE TRIGGER practice_session_immutable BEFORE UPDATE ON practice_session
+    BEGIN SELECT RAISE(ABORT,'Practice category is immutable'); END;
+    CREATE TRIGGER practice_session_no_delete BEFORE DELETE ON practice_session
+    WHEN EXISTS (SELECT 1 FROM exam_question WHERE session_id=OLD.session_id)
+    BEGIN SELECT RAISE(ABORT,'Practice category is retained with its population'); END;
+    DROP TRIGGER typed_attempt_scope;
+    DROP TRIGGER practice_session_new;
+    CREATE TABLE attempt_v30 (
+        session_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        displayed_choice TEXT CHECK(displayed_choice IN ('A','B','C','D')),
+        original_choice TEXT CHECK(original_choice IN ('A','B','C','D')),
+        confidence TEXT CHECK(confidence IN ('C','R','E','G')),
+        correct INTEGER NOT NULL CHECK(correct IN (0,1)),
+        elapsed_seconds REAL NOT NULL CHECK(elapsed_seconds >= 0),
+        answered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        timing_quality TEXT NOT NULL DEFAULT 'unknown'
+            CHECK(timing_quality IN ('unknown','measured','interrupted')),
+        CHECK((displayed_choice IS NULL)=(original_choice IS NULL)),
+        PRIMARY KEY(session_id, position),
+        FOREIGN KEY(session_id, position) REFERENCES exam_question(session_id, position)
+    );
+    INSERT INTO attempt_v30(rowid,session_id,position,displayed_choice,original_choice,
+        confidence,correct,elapsed_seconds,answered_at,timing_quality)
+        SELECT rowid,session_id,position,displayed_choice,original_choice,
+        confidence,correct,elapsed_seconds,answered_at,timing_quality FROM attempt;
+    DROP TABLE attempt;
+    ALTER TABLE attempt_v30 RENAME TO attempt;
+    CREATE TRIGGER practice_session_new BEFORE INSERT ON practice_session
+    WHEN EXISTS (SELECT 1 FROM practice_session WHERE session_id=NEW.session_id)
+      OR EXISTS (SELECT 1 FROM attempt WHERE session_id=NEW.session_id)
+      OR EXISTS (SELECT 1 FROM mastery_policy WHERE session_id=NEW.session_id)
+      OR EXISTS (SELECT 1 FROM adaptive_exam WHERE session_id=NEW.session_id)
+    BEGIN SELECT RAISE(ABORT,'Practice category requires a fresh nonadaptive session'); END;
+    CREATE TRIGGER typed_attempt_scope BEFORE INSERT ON typed_attempt
+    WHEN NOT EXISTS (SELECT 1 FROM attempt WHERE session_id=NEW.session_id
+        AND position=NEW.position AND displayed_choice IS NULL AND original_choice IS NULL)
+    BEGIN SELECT RAISE(ABORT,'Typed response requires typed attempt'); END;
+    CREATE TRIGGER attempt_confidence_category BEFORE INSERT ON attempt
+    WHEN (NEW.confidence IS NULL) <> EXISTS (
+        SELECT 1 FROM practice_session WHERE session_id=NEW.session_id)
+    BEGIN SELECT RAISE(ABORT,'Attempt confidence must match examination category'); END;
+    CREATE TRIGGER attempt_confidence_category_update BEFORE UPDATE OF confidence,session_id ON attempt
+    WHEN (NEW.confidence IS NULL) <> EXISTS (
+        SELECT 1 FROM practice_session WHERE session_id=NEW.session_id)
+    BEGIN SELECT RAISE(ABORT,'Attempt confidence must match examination category'); END;
+    CREATE TRIGGER practice_no_mastery_policy BEFORE INSERT ON mastery_policy
+    WHEN EXISTS (SELECT 1 FROM practice_session WHERE session_id=NEW.session_id)
+    BEGIN SELECT RAISE(ABORT,'Practice cannot configure Learning mastery'); END;
+    CREATE TRIGGER practice_no_adaptive_exam BEFORE INSERT ON adaptive_exam
+    WHEN EXISTS (SELECT 1 FROM practice_session WHERE session_id=NEW.session_id)
+    BEGIN SELECT RAISE(ABORT,'Practice cannot schedule adaptive Learning'); END;
+    CREATE TRIGGER practice_no_mastery_event BEFORE INSERT ON mastery_event
+    WHEN EXISTS (SELECT 1 FROM practice_session WHERE session_id=NEW.session_id)
+    BEGIN SELECT RAISE(ABORT,'Practice cannot create Learning mastery events'); END;
+    CREATE TRIGGER practice_no_instruction BEFORE INSERT ON instructional_access
+    WHEN EXISTS (SELECT 1 FROM practice_session WHERE session_id=NEW.session_id)
+    BEGIN SELECT RAISE(ABORT,'Practice has no Learning instruction access'); END;
+    """,
 )
 
 # SQLite requires disabling FK enforcement outside the transaction to rebuild
@@ -886,7 +956,7 @@ def migrate(path):
             logging.getLogger(__name__).warning(
                 "Database migration %s -> %s; verified backup: %s", version, target, backup)
         rebuild = (version < POOL_REBUILD_SCHEMA <= target or version < 24 <= target
-                   or version < 27 <= target or version < 28 <= target)
+                   or version < 27 <= target or version < 28 <= target or version < 30 <= target)
         try:
             if rebuild:
                 db.execute("PRAGMA foreign_keys = OFF")

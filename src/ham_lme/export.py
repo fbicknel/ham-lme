@@ -13,6 +13,8 @@ from .paths import database_path, data_dir
 def export_session(path,sid,destination=None):
     with closing(connect(path)) as db:
         db.execute("BEGIN")
+        from .exam_category import require_learning
+        require_learning(db,sid)
         session = db.execute("SELECT * FROM exam_session WHERE id=?",(sid,)).fetchone()
         if session is None:
             raise ValueError("Unknown session")

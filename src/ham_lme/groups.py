@@ -32,6 +32,8 @@ def create_group(path, name, target_ids):
 
 
 def _add_member(db, gid, sid):
+    from .exam_category import require_learning
+    require_learning(db,sid)
     _require(db, gid)
     ordinal = db.execute("SELECT coalesce(max(ordinal)+1,0) FROM exam_group_member WHERE group_id=?",
                          (gid,)).fetchone()[0]

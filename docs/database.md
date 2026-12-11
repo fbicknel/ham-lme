@@ -59,3 +59,7 @@ Rebuild attempt with nullable paired legacy choice columns, retaining all prior 
 ## IIIb Practice definition foundation (schema 29)
 
 Additive practice_definition table stores immutable local definition snapshots, program identity, label, population kind, count and creation timestamp. No legacy session or attempt row is rewritten. Fixed definitions retain exact presentation and qualification membership snapshots; generated definitions store explicit scope and count for later generation. The application validates catalog eligibility and bounded configuration in a transaction, stores parameterized SQL values, and rejects update/delete at the database layer. No Practice attempts are created yet. See practice-exams.md.
+
+## IIIb Practice evidence (schema 30)
+
+Practice category linked to immutable definition; rebuild common attempt with nullable confidence only for Practice (database category triggers), preserving rowids and typed responses. Learning still requires CREG. Category guards reject Learning-only adaptive policy/events and instruction; learner-facing Learning navigation excludes Practice sessions. Internal Practice fixed untimed persistence scores snapshots without confidence and replays common learner evidence; no public delivery yet. See practice-exams.md.
