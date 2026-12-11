@@ -12,6 +12,17 @@ MAX_TEXT_CHARS = 32768
 MAX_ID_CHARS = 512
 MAX_PHYSICAL_LINE = 512 * 1024
 MAX_PHYSICAL_LINES = 400000
+MAX_QUESTION_BYTES = 256 * 1024
+MAX_NORMALIZED_BYTES = 64 * 1024 * 1024
+
+
+def text_bytes(value):
+    return len(value.encode('utf-8'))
+
+
+def diagnostic(value):
+    """Bound a diagnostic excerpt; never echo an entire malformed field."""
+    return repr(value[:120]) + ('…' if len(value)>120 else '')
 
 
 def check_text(value, name, *, identifier=False):

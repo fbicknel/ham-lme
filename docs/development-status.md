@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #233.
-- Last owner-reported local test count: 1385 passing.
+- Last owner-accepted development regression baseline: #234.
+- Last owner-reported local test count: 1418 passing.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -118,7 +118,9 @@ Current slice: IIIb security review at #231; all 27 static findings individually
 
 Current slice: candidate integrity for both backends. One bounded descriptor snapshot per review/commit/discard; digest validated against actual parsed bytes; 256 MiB envelope cap, per-document 64 MiB; regular owner-only single-link file checks; atomic no-clobber publication, persistent cooperative POSIX lock, mutation detection before commit and cleanup preservation on detected replacement. Legacy force/pull --commit now requires pending candidate resolution first, rather than overwriting/deleting it. No schema changes. 21 regression cases; both workflows passed at af88d51; #233 owner accepted at 1385 local passes. Trusted directory/account still required, no authenticity or adversarial filesystem race guarantee. Remaining terminal producers, resource tests, provider-faithful profiles and release acceptance.
 
-Current slice: terminal presentation integrity across framed menu/report/form geometry, Learning wrap/dynamic curses writes, global command echo, human-readable CLI and argparse diagnostics, pool reports and download retry messages. Neutralize controls, bidi formatting and surrogate/line separators; preserve multiline LF and stored bytes/keys, JSON escaping unchanged. Conservative Unicode cell width clipping/padding and wrapping. 33 new regression cases; expected 1418 local passes; CI and acceptance pending. No schema changes. Remaining: resource measurements, third-party renderer/terminal width behavior, provider fidelity and release acceptance.
+Current slice: terminal presentation integrity across framed menu/report/form geometry, Learning wrap/dynamic curses writes, global command echo, human-readable CLI and argparse diagnostics, pool reports and download retry messages. Neutralize controls, bidi formatting and surrogate/line separators; preserve multiline LF and stored bytes/keys, JSON escaping unchanged. Conservative Unicode cell width clipping/padding and wrapping. 33 new regression cases; both workflows passed at 8fb6382; #234 owner accepted at 1418 local passes. No schema changes. Remaining: resource measurements, third-party renderer/terminal width behavior, provider fidelity and release acceptance.
+
+Current slice: CSV incremental UTF-8 decode with bounded physical readline; bounded diagnostic excerpts and aggregate UTF-8 question/source normalized text budgets (256 KiB/64 MiB). Eight regressions, expected 1426 local passes; CI and acceptance pending. Reproducible Linux CI resource probes exercise full 20,000-question/200,000-row population and near-64 MiB text source through stage/review/install, record elapsed and process peak RSS, 1.5 GiB probe-only address-space limit and 5-minute workflow step timeout. Measurements are scenario-specific, not proof of global application bounds. No schema changes. Next provider fidelity and remaining IIIb release acceptance review.
 
 ## Recovery
 

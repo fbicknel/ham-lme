@@ -2,7 +2,7 @@
 import csv
 from collections import Counter
 from dataclasses import dataclass
-from io import StringIO
+from io import BytesIO, TextIOWrapper
 from .pool_ingest import ChoiceQuestionRecord, SourceRevision, _validate_question
 from . import source_limits as limits
 
@@ -16,11 +16,23 @@ def _control(value):
     return value.strip(" \t")
 
 
-def _physical_lines(decoded):
-    for number,line in enumerate(StringIO(decoded,newline=""),1):
-        if number>limits.MAX_PHYSICAL_LINES or len(line)>limits.MAX_PHYSICAL_LINE:
-            raise ValueError(f"CSV line {number}: physical line limit exceeded")
-        yield line
+def _physical_lines(raw):
+    # Incremental decode avoids a second full-document Unicode/StringIO copy.
+    with TextIOWrapper(BytesIO(raw),encoding="utf-8-sig",newline="") as stream:
+        number=0
+        while True:
+            line=stream.readline(limits.MAX_PHYSICAL_LINE+1)
+            if not line:
+                return
+            number+=1
+            if number>limits.MAX_PHYSICAL_LINES or len(line)>limits.MAX_PHYSICAL_LINE:
+                raise ValueError(f"CSV line {number}: physical line limit exceeded")
+            yield line
+
+
+def _examples(values):
+    return ", ".join(limits.diagnostic(v) for v in values[:8]) + (
+        f" (and {len(values)-8} more)" if len(values)>8 else "")
 
 
 def _header(fields):
@@ -35,9 +47,9 @@ def _header(fields):
     if missing:
         problems.append("Missing required columns: "+", ".join(missing))
     if unexpected:
-        problems.append("Unexpected columns: "+", ".join(repr(f) for f in unexpected))
+        problems.append("Unexpected columns: "+_examples(unexpected))
     if duplicate:
-        problems.append("Duplicate columns: "+", ".join(repr(f) for f in duplicate))
+        problems.append("Duplicate columns: "+_examples(duplicate))
     if problems:
         if len(fields)==1 and any(c in fields[0] for c in ";\t"):
             problems.append("Use commas as the field delimiter, not semicolons or tabs")
@@ -49,7 +61,7 @@ def _header(fields):
 def _boolean(value,field):
     token = _control(value)
     if token not in ("true","false"):
-        raise ValueError(f"Column {field}: expected lowercase true or false, found {value!r}")
+        raise ValueError(f"Column {field}: expected lowercase true or false, found {limits.diagnostic(value)}")
     return token=="true"
 
 
@@ -66,12 +78,9 @@ class CSVMetadata:
         """Group one row per choice by stable question ID, preserving source order."""
         if not isinstance(raw,bytes) or len(raw)>limits.MAX_SOURCE_BYTES:
             raise ValueError("Invalid or oversized CSV document")
-        try:
-            decoded = raw.decode("utf-8-sig")
-        except UnicodeError as exc:
-            raise ValueError(f"Invalid UTF-8 CSV document: {exc}") from exc
-        reader=csv.reader(_physical_lines(decoded),strict=True)
+        reader=csv.reader(_physical_lines(raw),strict=True)
         groups={}
+        total_bytes=0
         try:
             fields=_header(next(reader,None))
             for record,values in enumerate(reader,1):
@@ -101,34 +110,48 @@ class CSVMetadata:
                               _control(row.get("status","")) or "active")
                     correct=_boolean(row["correct"],"correct")
                 except ValueError as exc:
-                    raise ValueError(f"CSV line {line}, question {qid!r}: {exc}") from exc
+                    raise ValueError(f"CSV line {line}, question {limits.diagnostic(qid)}: {exc}") from exc
                 if qid not in groups:
                     if len(groups)>=limits.MAX_QUESTIONS:
                         raise ValueError(f"CSV line {line}: question count limit exceeded")
-                    groups[qid]=(line,metadata,[],[])
-                first,original,choices,key=groups[qid]
+                    initial_bytes=sum(limits.text_bytes(v) for v in (qid,*metadata[:4],metadata[5]))
+                    total_bytes+=initial_bytes
+                    groups[qid]=(line,metadata,[],[],initial_bytes)
+                first,original,choices,key,question_bytes=groups[qid]
                 if metadata!=original:
                     labels=("question_revision","wording","answer_kind","source_reference","shuffle_safe","status")
                     changed=[f for f,a,b in zip(labels,original,metadata) if a!=b]
-                    raise ValueError(f"CSV line {line}, question {qid!r}: inconsistent metadata in "+
+                    raise ValueError(f"CSV line {line}, question {limits.diagnostic(qid)}: inconsistent metadata in "+
                                      ", ".join(changed)+f" (first record ends at line {first})")
                 if len(choices)>=limits.MAX_CHOICES:
-                    raise ValueError(f"CSV line {line}, question {qid!r}: choice count limit exceeded")
+                    raise ValueError(f"CSV line {line}, question {limits.diagnostic(qid)}: choice count limit exceeded")
+                extra=limits.text_bytes(row["choice_id"])+limits.text_bytes(row["choice_text"])
+                if correct:
+                    extra+=limits.text_bytes(row["choice_id"])
+                question_bytes+=extra
+                total_bytes+=extra
+                if question_bytes>limits.MAX_QUESTION_BYTES:
+                    raise ValueError(f"CSV line {line}: question text byte limit exceeded")
+                if total_bytes>limits.MAX_NORMALIZED_BYTES:
+                    raise ValueError(f"CSV line {line}: normalized text byte limit exceeded")
+                groups[qid]=(first,original,choices,key,question_bytes)
                 choices.append((row["choice_id"],row["choice_text"]))
                 if correct:
                     key.append(row["choice_id"])
+        except UnicodeError as exc:
+            raise ValueError(f"Invalid UTF-8 CSV document: {exc}") from exc
         except csv.Error as exc:
             raise ValueError(f"Invalid CSV syntax near line {reader.line_num}: {exc}") from exc
         if not groups:
             raise ValueError("CSV contains a header but no question rows")
         questions=[]
-        for qid,(line,(rev,wording,kind,reference,shuffle,status),choices,key) in groups.items():
+        for qid,(line,(rev,wording,kind,reference,shuffle,status),choices,key,_) in groups.items():
             question=ChoiceQuestionRecord(qid,rev,wording,tuple(choices),kind,
                                           tuple(key),reference,shuffle,status)
             try:
                 _validate_question(question)
             except ValueError as exc:
-                raise ValueError(f"CSV question {qid!r} (first record ends at line {line}): {exc}") from exc
+                raise ValueError(f"CSV question {limits.diagnostic(qid)} (first record ends at line {line}): {exc}") from exc
             questions.append(question)
         return SourceRevision(self.namespace,self.revision,location,tuple(questions),
                               self.kind,self.divisible,self.effective_from,self.effective_to)
