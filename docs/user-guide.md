@@ -78,14 +78,18 @@ The active question is on the left by default. The evaluation pane shows the pre
 | PgUp / PgDn | Scroll evaluation pane |
 | F2 / F3 | Open active / previous question figure |
 | Esc | Clear entry or cancel command |
-| Q | Quit menu: Y retain session, D discard session, Esc cancel |
-| :w | Export diagnostic JSON |
-| :wq | Export and quit, retaining session |
-| :q! | Quit and retain without confirmation |
-| :quit! | Discard current session without confirmation |
-| ZZ / ZQ / Ctrl-Q | Quit and retain |
+| Q | Y saves and leaves, D discards changes and leaves, Esc cancels |
+| :w or :w! | Set a checkpoint for submitted answers |
+| :wq, :wq!, :w!q or ZZ | Keep progress and leave the examination |
+| :q or :quit | Leave immediately if unchanged, otherwise confirm discard |
+| :q! or :quit! | **Discard changes and leave immediately** |
+| ZQ | Confirm discard and leave |
+| Ctrl-Q | Confirm saving and quitting the application |
+| :export | Write diagnostic JSON without moving the checkpoint |
 
-Colon commands require Enter. On completion Q exits. Use --active-right to reverse panes, or --show-active-mastery to show individual mastery before answering. Both options are available on exam, resume and review. Set the top-level configuration option show_active_mastery: true to enable the display by default, or use --no-show-active-mastery to override it for an invocation. Figures use an external viewer; see [figure viewer](figure-viewer.md). The minimum terminal size is 64 columns by 12 rows; a larger terminal is recommended.
+Colon commands require Enter. In a Learning examination, leaving returns to the menu when launched there. Enter, N and Esc cancel exit dialogs. Practice has separate controls.
+
+**Changed behavior** — previously :q! retained work and :w exported JSON. Use :wq to keep work and :export for JSON. A discard deletes a new, never-saved sitting. After resume or :w it restores that boundary, including the scheduled question. For example, answer two questions, type :w and Enter, answer another, then type :quit! and Enter. The first two answers remain. A partial entry is not a submitted answer. The database still records answers as you go for crash recovery. Resuming establishes a fresh checkpoint. Completion still exports automatically. Use --active-right to reverse panes, or --show-active-mastery to show individual mastery before answering. Both options are available on exam, resume and review. Set the top-level configuration option show_active_mastery: true to enable the display by default, or use --no-show-active-mastery to override it for an invocation. Figures use an external viewer; see [figure viewer](figure-viewer.md). The minimum terminal size is 64 columns by 12 rows; a larger terminal is recommended.
 
 ### When a timed examination expires
 

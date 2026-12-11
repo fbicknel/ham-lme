@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #236.
-- Last owner-reported local test count: 1448 passing.
+- Last owner-accepted development regression baseline: #237.
+- Last owner-reported local test count: 1462 passing.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -124,7 +124,9 @@ Current slice: CSV incremental UTF-8 decode with bounded physical readline; boun
 
 Current slice: administrator-recorded source-constrained Practice profile with single explicit qualification, exact source quotas, reference provenance, current effective eligible source/assignment intersection, fail-closed shortage, distinct sampling independent of mastery, immutable sitting source/publication/selected-ID provenance, CLI and terminal authoring. No schema changes, no publisher verification or claim of subgroup/domain fidelity. Existing local uniform and fixed definitions unchanged. 22 additional tests; both workflows passed at 93c6df2; #236 owner accepted at 1448 local passes. Next: assess remaining #199/#200 and IIIb acceptance requirements; provider-specific domain/subgroup rules only when explicitly defined and supported, no invented official blueprint.
 
-Current slice: #199 shared completed Learning/Practice results model and dashboard, distinct initial/supplementary and presentations/unique questions, correctness and confidence, recorded adaptive completion aggregate and retained per-presentation mastery events (no current global inference), frozen response permutations and read-only instructional/figure access. Learning completion clears active UI; global inspection includes archived and review lineage references; existing review creation unchanged. Practice uses shared summary/detail renderer and existing review picker. Expiry materialized separately before read-only inspection. No schema changes. Security: completion gate, query-only transaction, no instructional_access writes, bound IDs, terminal display boundary. 14 regression cases; expected 1462 local passes; CI and acceptance pending. Next #200 owner design decision for exit semantics; review legacy evidence limitations and manual acceptance. No release clearance.
+Accepted #237: #199 shared completed Learning/Practice results model and dashboard, distinct initial/supplementary and presentations/unique questions, correctness and confidence, recorded adaptive completion aggregate and retained per-presentation mastery events (no current global inference), frozen response permutations and read-only instructional/figure access. Learning completion clears active UI; global inspection includes archived and review lineage references; existing review creation unchanged. Practice uses shared summary/detail renderer and existing review picker. Expiry materialized separately before read-only inspection. No schema changes. Security: completion gate, query-only transaction, no instructional_access writes, bound IDs, terminal display boundary. Owner confirmed 1462 passing. Manual visual review remains separate.
+
+Current slice #200 covers active Learning, Review and Resume. Owner approved :w checkpoint, :wq save and leave, :q/:quit confirm changed discard, identical immediate :q!/:quit! discard and separate :export. Preserve database autosave, timed-dialog exclusion and separate Practice lifecycle. No schema change. Existing export destination and replacement behavior unchanged. Named export and overwrite controls deferred to Phase V (#238). Pending owner regression and terminal acceptance. Next review remaining IIIb acceptance and evidence limitations. No release clearance.
 
 ## Recovery
 

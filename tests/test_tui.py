@@ -73,7 +73,7 @@ def test_help_preserves_partial_answer(monkeypatch):
     from types import SimpleNamespace
     import curses
     q = SimpleNamespace(wording="Question", license_class="T", official_id="T1A01", choices=[(c,c) for c in "ABCD"], figure=None)
-    keys = iter([ord("A"), ord("h"), ord("D"), 10, curses.KEY_NPAGE, 27, ord("C"), 17])
+    keys = iter([ord("A"), ord("h"), ord("D"), 10, curses.KEY_NPAGE, 27, ord("C"), 17, ord("y")])
     submitted = []
     flashes = []
     class Screen:
@@ -133,7 +133,7 @@ def test_mastery_toggle_preserves_entry_and_initial_preference(monkeypatch):
     import curses
     q = SimpleNamespace(wording="Question", license_class="T", official_id="T1A01", choices=[(c,c) for c in "ABCD"], figure=None)
     for initial in (False, True):
-        keys = iter([ord("A"), ord("m"), ord("m"), ord("C"), 17])
+        keys = iter([ord("A"), ord("m"), ord("m"), ord("C"), 17, ord("y")])
         submitted, frames = [], []
         class Screen:
             def keypad(self,*a): pass

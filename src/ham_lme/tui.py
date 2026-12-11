@@ -301,10 +301,12 @@ def help_lines():
             key("PgUp/PgDn", "Scroll evaluation or Help"),
             key("F2/F3", "Active/previous figure"),
             key("Ctrl-F", "Dismiss all figures"), "",
-            "SESSION COMMANDS", key("Q", "Quit menu; Y retain session, D discard session"),
-            key("Ctrl-Q, ZZ, ZQ", "Retain and exit"),
-            key(":q!", "Retain and exit"), key(":w", "Export"),
-            key(":wq", "Export and exit"), key(":quit!", "Discard session and exit"),
+            "SESSION COMMANDS", key("Q", "Y save, D discard changes, Esc cancel"),
+            key("Ctrl-Q", "Confirm save and quit application"),
+            key(":w", "Save submitted progress"), key(":export", "Export JSON"),
+            key(":wq / ZZ", "Save and leave examination"),
+            key(":q / :quit / ZQ", "Confirm discard of unsaved progress"),
+            key(":q! / :quit!", "Discard unsaved progress immediately"),
             "", "Esc: close Help"]
 
 def pause_screen(screen):
@@ -418,21 +420,79 @@ def _expiration_choice(screen, path, sid, menu, attributes):
             action = "extend" if chr(key).lower() == "e" else "retake"
 
 
+class ExitBoundary:
+    """The database autosaves. This boundary controls intentional rollback only."""
+
+    def __init__(self, path, sid, new):
+        self.path, self.sid = path, sid
+        self.saved = None if new else session_checkpoint(path, sid)
+
+    def save(self):
+        self.saved = session_checkpoint(self.path, self.sid)
+
+    def changed(self):
+        return self.saved is None or self.saved != session_checkpoint(self.path, self.sid)
+
+    def discard(self):
+        if self.saved is None:
+            discard_session(self.path, self.sid)
+        else:
+            rollback_session(self.path, self.sid, self.saved)
+
+
+def exit_dialog(screen, mode, new):
+    """Return an exit intent or False to resume. Enter always cancels."""
+    loss = "Delete this new sitting?" if new else "Undo changes since last save or resume?"
+    title, actions = {
+        "menu": ("Leave examination?", "[Y] Save   [D] Discard   [Esc] Cancel"),
+        "discard": (loss, "[Y] Discard   [N] Cancel"),
+        "application": ("Save and quit Test Foundry?", "[Y] Quit   [N] Cancel"),
+    }[mode]
+    while True:
+        h, w = screen.getmaxyx()
+        width = min(w - 1, max(len(title), len(actions), len(loss)) + 4)
+        lines = [title, loss if mode == "menu" else "", actions, "Enter / Esc cancels"]
+        if width >= max(map(len, lines)) + 2 and h >= 6:
+            glyphs = box_glyphs(screen)
+            edge = glyphs.horizontal * (width - 2)
+            lines = [glyphs.tl + edge + glyphs.tr,
+                     *(glyphs.vertical + line.center(width - 2) + glyphs.vertical for line in lines),
+                     glyphs.bl + edge + glyphs.br]
+        else:
+            lines = [{"menu": "Y save/D undo", "application": "Y save+quit",
+                      "discard": "Y discard"}[mode], "Esc cancel"]
+        for i, line in enumerate(lines[:h]):
+            write(screen, max(0, (h-len(lines))//2)+i, max(0, (w-len(line))//2),
+                  line, max(0, w-1), curses.A_REVERSE)
+        screen.refresh()
+        key = screen.getch()
+        if key in (27, 10, 13, curses.KEY_ENTER, ord("n"), ord("N")):
+            return False
+        if h < 1 or (len(lines) == 2 and w <= len(lines[0])):
+            continue
+        if key in (ord("y"), ord("Y")):
+            return {"menu": "save", "discard": "discarded", "application": "application"}[mode]
+        if mode == "menu" and key in (ord("d"), ord("D")):
+            return "discarded"
+
+
 def run(path, sid, *, instant=False, active_right=False, show_active_mastery=None, new_examination=False, minutes=None, text_mastery=False, menu=False):
     from .session import retake_session
     if show_active_mastery is None:
         show_active_mastery = load_config().show_active_mastery
     while True:
-        checkpoint = session_checkpoint(path, sid)
+        boundary = ExitBoundary(path, sid, new_examination)
         with DesktopViewer() as backend:
             backend.check_available()
             with FigureManager(backend) as figures:
-                result = interactive_wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery,load_config().idle_timeout_seconds,minutes,text_mastery)
+                result = interactive_wrapper(_run,path,sid,instant,active_right,figures,show_active_mastery,load_config().idle_timeout_seconds,minutes,text_mastery,boundary)
         if result == "discarded":
-            if new_examination:
-                discard_session(path, sid)
-            else:
-                rollback_session(path, sid, checkpoint)
+            boundary.discard()
+        if result == "application":
+            if menu:
+                from .menu_commands import QuitApplication
+                raise QuitApplication
+            return
         if result == "completed":
             from .results_menu import show
             from .menu_commands import QuitApplication
@@ -510,12 +570,21 @@ def reinforcement_choice(screen):
             screen.erase()
 
 
-def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False,idle_timeout_seconds=0,minutes=None,text_mastery=False):
+def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_active_mastery=False,idle_timeout_seconds=0,minutes=None,text_mastery=False,boundary=None):
     from .study_timer import StudyTimer
     timer = StudyTimer(minutes, time.monotonic())
     screen.keypad(True)
     command = None
-    confirm = False
+    def ask(mode):
+        nonlocal started, last_activity
+        before = time.monotonic()
+        result = exit_dialog(screen, mode, boundary is None or boundary.saved is None)
+        last_activity = time.monotonic()
+        elapsed = last_activity - before
+        started += elapsed
+        timer.exclude(elapsed)
+        return result
+
     z_pending = False
     good = curses.A_BOLD | curses.A_REVERSE
     bad = curses.A_UNDERLINE
@@ -576,7 +645,9 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             finally:
                 screen.timeout(-1)
             if resize_key in (ord("q"),ord("Q"),17):
-                return
+                intent = ask("application" if resize_key == 17 else "menu")
+                if intent:
+                    return None if intent == "save" else intent
             continue
         mid = w//2
         status = session_status(path,sid)
@@ -667,8 +738,6 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             prompt = "<"+prompt[-(aw-1):]
         if command is not None:
             prompt = ":"+command
-        if confirm:
-            prompt = "Quit: Y=retain session, D=discard session, Esc=cancel"
         write(screen,py,ax,prompt,aw)
         if warning:
             write(screen,py+1,ax,warning,aw,bad)
@@ -693,7 +762,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             started = last_activity = time.monotonic()
             continue
         now = time.monotonic()
-        idle_deadline = last_activity + idle_timeout_seconds if current and idle_timeout_seconds and help_started is None and not confirm and command is None and not z_pending else None
+        idle_deadline = last_activity + idle_timeout_seconds if current and idle_timeout_seconds and help_started is None and command is None and not z_pending else None
         deadlines = [d for d in (help_flash_until, warning_until, idle_deadline) if d is not None]
         if current and timer.deadline is not None:
             deadlines.append(min(timer.deadline, now+1))
@@ -736,37 +805,28 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             elif key == -1:
                 help_flash_until = None
             continue
-        if confirm:
-            if key in (ord("y"),ord("Y")):
-                return
-            if key in (ord("d"),ord("D"),ord("n"),ord("N")):
-
-                return "discarded"
-            if key == 27:
-                confirm = False
-            continue
         if command is not None:
             if key == 27:
                 command = None
             elif key in (10,13,curses.KEY_ENTER):
                 action,command = command,None
-                if action in ("w","w!","wq","w!q","wq!"):
+                if action == "export":
                     try:
                         error = "Exported: " + str(export_session(path,sid))
                     except (OSError, ValueError) as exc:
                         error = f"Export failed: {exc}"
-                        continue
+                elif action in ("w", "w!", "wq", "w!q", "wq!"):
+                    if boundary is None:
+                        boundary = ExitBoundary(path, sid, True)
+                    boundary.save()
                     if "q" in action:
                         return
-                elif action == "q!":
-                    return
-                elif action in ("q","quit"):
-                    if not current:
+                    error = "Progress saved"
+                elif action in ("q", "quit", "q!", "quit!"):
+                    if boundary is not None and not boundary.changed():
                         return
-                    confirm = True
-                elif action == "quit!":
-
-                    return "discarded"
+                    if action.endswith("!") or ask("discard"):
+                        return "discarded"
                 else:
                     error = "Unknown command"
             elif key in (8,127,curses.KEY_BACKSPACE):
@@ -776,8 +836,10 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             continue
         if z_pending:
             z_pending = False
-            if key in (ord("Z"),ord("Q")):
+            if key == ord("Z"):
                 return
+            if key == ord("Q") and ask("discard"):
+                return "discarded"
             continue
         if key == ord(" ") and current:
             paused = pause_screen(screen)
@@ -821,12 +883,10 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         if key == ord(":"):
             command = ""
             continue
-        if key == 17:
-            return
-        if key in (ord("q"),ord("Q")):
-            if not current:
-                return
-            confirm = True
+        if key in (17, ord("q"), ord("Q")):
+            intent = ask("application" if key == 17 else "menu")
+            if intent:
+                return None if intent == "save" else intent
             continue
         if key == 27:
             entry,error = "",""
