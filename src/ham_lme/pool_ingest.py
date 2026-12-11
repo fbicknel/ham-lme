@@ -96,8 +96,11 @@ def _validate(source, source_bytes):
         raise ValueError("Source question count limit exceeded")
     seen = set()
     total=0
+    text_total=0
     for q in source.questions:
-        _validate_question(q)
+        text_total+=_validate_question(q)
+        if text_total>limits.MAX_NORMALIZED_BYTES:
+            raise ValueError("Source normalized text byte limit exceeded")
         total+=len(q.choices)
         if total>limits.MAX_ROWS:
             raise ValueError("Source choice row count limit exceeded")
@@ -124,6 +127,11 @@ def _validate_question(q):
     for identity, wording in q.choices:
         _text(identity,"choice identity",identifier=True)
         _text(wording, "choice wording")
+    size=sum(limits.text_bytes(v) for v in (q.source_question,q.source_revision,
+        q.wording,q.source_reference,q.status))
+    size+=sum(limits.text_bytes(identity)+limits.text_bytes(wording) for identity,wording in q.choices)
+    if size>limits.MAX_QUESTION_BYTES:
+        raise ValueError("Question text byte limit exceeded")
     if type(q.shuffle_safe) is not bool:
         raise ValueError("Invalid shuffle policy")
     if isinstance(q, ChoiceQuestionRecord):
@@ -131,9 +139,15 @@ def _validate_question(q):
         ids = tuple(c[0] for c in q.choices)
         positions = tuple(i for i,c in enumerate(ids,1) if c in key.correct_ids)
         evaluate_choice(key, ids, ChoiceResponse(positions))
+        size+=limits.text_bytes(q.answer_kind)+sum(limits.text_bytes(v) for v in q.correct_ids)
     elif (tuple(c[0] for c in q.choices) != tuple("ABCD")
           or q.correct_choice not in tuple("ABCD")):
         raise ValueError("Current legacy storage requires four labeled choices and a correct choice")
+    else:
+        size+=limits.text_bytes(q.correct_choice)
+    if size>limits.MAX_QUESTION_BYTES:
+        raise ValueError("Question text byte limit exceeded")
+    return size
 
 
 def _manifest(source):
@@ -360,7 +374,8 @@ def _install_revision(db, source, source_bytes, *, assignments=()):
         missing = prior - {q.source_question for q in source.questions}
         if missing:
             raise ValueError("Source reconciliation required for unexplained missing identities: "
-                             + ", ".join(sorted(missing)))
+                             + ", ".join(limits.diagnostic(v) for v in sorted(missing)[:8])
+                             + (f" (and {len(missing)-8} more)" if len(missing)>8 else ""))
     pid = db.execute("""
         INSERT INTO pool(program_code,source_id,revision,effective_from,effective_to,source,synthetic)
         VALUES (NULL,?,?,?,?,?,?)
