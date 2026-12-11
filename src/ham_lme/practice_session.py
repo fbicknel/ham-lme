@@ -10,7 +10,7 @@ import time
 from .practice_definition import MAX_SECONDS, MAX_SNAPSHOT_BYTES, OVERRIDABLE
 from .scoped_learning import _snapshot
 
-from . import mastery_store, session_scope
+from . import mastery_store, session_scope, practice_profile
 from .answer_formats import ChoiceKey, ChoiceResponse, SINGLE_CHOICE, evaluate_choice
 from .catalog import eligible_memberships
 from .database import connect
@@ -84,6 +84,7 @@ def _launch(path,definition_id,*,overrides=None,as_of=None,fixed_legacy=False):
         memberships=eligible_memberships(db,row["program_code"],d["qualifications"],
                                         as_of=day,synthetic=d["synthetic"])
         rng=SystemRandom()
+        profile_provenance=None
         if row["population_kind"]=="fixed":
             if any(not set(ids)<=set(memberships[code]) for code,ids in d["fixed_memberships"].items()):
                 raise ValueError("Fixed Practice population is no longer eligible")
@@ -102,7 +103,15 @@ def _launch(path,definition_id,*,overrides=None,as_of=None,fixed_legacy=False):
             population=sorted({qid for ids in memberships.values() for qid in ids})
             if row["question_count"]>len(population):
                 raise ValueError("Generated Practice population is smaller than required count")
-            chosen=rng.sample(population,row["question_count"])
+            if d.get("profile") is not None:
+                buckets=practice_profile.resolve(db,row["program_code"],d["qualifications"],day,d["synthetic"],d["profile"])
+                chosen,records=practice_profile.sample(buckets,rng)
+                profile_provenance={"reference":d["profile"]["reference"],"authority":"administrator-profile",
+                                    "sources":records}
+                if options["shuffle_questions"]:
+                    rng.shuffle(chosen)
+            else:
+                chosen=rng.sample(population,row["question_count"])
             if not options["shuffle_questions"]:
                 chosen.sort()
             selected=set(chosen)
@@ -123,8 +132,11 @@ def _launch(path,definition_id,*,overrides=None,as_of=None,fixed_legacy=False):
             raise ValueError("Practice population exceeds snapshot size limit")
         sid=_create_session(db,questions)
         db.execute("INSERT INTO practice_session VALUES (?,?)",(sid,definition_id))
-        session_scope._save(db,sid,{"program":row["program_code"],"qualifications":d["qualifications"],
-            "memberships":selected_memberships,"as_of":day,"synthetic":d["synthetic"]})
+        scope={"program":row["program_code"],"qualifications":d["qualifications"],
+            "memberships":selected_memberships,"as_of":day,"synthetic":d["synthetic"]}
+        if profile_provenance is not None:
+            scope["practice_profile"]=profile_provenance
+        session_scope._save(db,sid,scope)
         if not fixed_legacy:
             db.execute("INSERT INTO practice_launch VALUES (?,?,?,?,?)",(sid,
                 int(options["shuffle_questions"]),int(options["shuffle_answers"]),

@@ -28,7 +28,7 @@ def configure(parser):
         command.add_argument("program")
         command.add_argument("code")
         command.add_argument("label")
-    practice=commands.add_parser("practice",help="Manage Practice Exam definitions (delivery not yet available)").add_subparsers(dest="admin_action",required=True)
+    practice=commands.add_parser("practice",help="Manage Practice Exam definitions").add_subparsers(dest="admin_action",required=True)
     practice_list=practice.add_parser("list")
     practice_list.add_argument("--program")
     practice_inspect=practice.add_parser("inspect")
@@ -40,6 +40,8 @@ def configure(parser):
     population=definition.add_mutually_exclusive_group(required=True)
     population.add_argument("--count",type=int)
     population.add_argument("--question-id",action="append",type=int,help="Exact eligible revision ID; repeat for fixed population")
+    population.add_argument("--source-quota",action="append",nargs=2,type=int,metavar=("SOURCE_ID","COUNT"),help="Repeat for a source-constrained profile")
+    definition.add_argument("--profile-reference",help="Administrator-recorded provider blueprint reference; not verified endorsement")
     definition.add_argument("--synthetic",action="store_true")
     definition.add_argument("--shuffle-questions",action="store_true")
     definition.add_argument("--shuffle-answers",action="store_true")
@@ -117,7 +119,8 @@ def execute(args):
             did=create_definition(path,args.program,args.qualification,args.label,
                 count=args.count,fixed_ids=args.question_id,synthetic=args.synthetic,
                 shuffle_questions=args.shuffle_questions,shuffle_answers=args.shuffle_answers,
-                time_limit_seconds=args.seconds,allow_overrides=args.allow_override)
+                time_limit_seconds=args.seconds,allow_overrides=args.allow_override,
+                source_quotas=args.source_quota,profile_reference=args.profile_reference)
             result=inspect_definition(path,did)
     elif area=="source":
         if action=="list":

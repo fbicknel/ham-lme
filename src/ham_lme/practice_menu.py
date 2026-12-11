@@ -77,6 +77,10 @@ def execute(screen,path,action,*,context):
                f'Shuffle answers: {"Yes" if effective["shuffle_answers"] else "No"}',
                "", "No confidence rating. Results appear only after completion or expiration.",
                "Answers are saved immediately. Leaving the sitting does not pause its time limit."]
+        if d.get("profile"):
+            lines.extend(["","Source-constrained profile (administrator recorded, not provider verified)",
+                          "Reference: "+_safe(d["profile"]["reference"],512)])
+            lines.extend(f"Source #{source}: {count} questions" for source,count in d["profile"]["source_quotas"])
         if not show_report(screen,"Practice | Review launch settings",lines,enter="Continue"):
             return None
         if choose(screen,"Start Practice Exam now?",[Item("cancel","Cancel"),Item("start","Start")],
