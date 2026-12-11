@@ -77,3 +77,34 @@ def _read(db, question_id, *, shuffle_answers=False, rng=None):
         (rng if rng is not None else random).shuffle(choices)
     return ChoicePresentation(question_id,row["official_id"],row["revision"],
                               row["wording"],tuple(choices),key,row["figure"])
+
+@dataclass(frozen=True)
+class SessionChoice:
+    """Typed session snapshot with compatibility qualification label and frozen shuffle policy."""
+    id: int
+    official_id: str
+    license_class: str
+    revision: str
+    wording: str
+    choices: tuple[tuple[str, str], ...]
+    key: ChoiceKey
+    figure: str | None
+    shuffle_safe: bool
+
+    def __post_init__(self):
+        ChoicePresentation(self.id,self.official_id,self.revision,self.wording,
+                           self.choices,self.key,self.figure)
+        if type(self.shuffle_safe) is not bool:
+            raise ValueError("Invalid shuffle policy")
+
+    def evaluate_learning(self,response,confidence):
+        return evaluate_learning(self.key,tuple(c[0] for c in self.choices),response,confidence)
+
+
+@dataclass(frozen=True)
+class TypedAttempt:
+    question: SessionChoice
+    displayed_positions: tuple[int, ...]
+    original_ids: tuple[str, ...]
+    confidence: str
+    correct: bool

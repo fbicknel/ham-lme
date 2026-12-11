@@ -5,8 +5,9 @@ import json
 import os
 import tempfile
 from .database import connect
-from .session import _decode, _mastery_report
-from .engine import Attempt, statistics
+from .session import _decode, _decode_attempt, _mastery_report
+from .session_scope import _stored
+from .engine import statistics
 from .paths import database_path, data_dir
 
 def export_session(path,sid,destination=None):
@@ -27,15 +28,21 @@ def export_session(path,sid,destination=None):
             WHERE q.session_id=? ORDER BY q.position""",(sid,)).fetchall()
         questions = []
         attempts = []
+        typed_session = False
         for row in rows:
             item = json.loads(row["snapshot"])
             qid = item.pop("id")
             item["topics"] = [dict(t) for t in db.execute("SELECT t.name, qt.is_primary FROM question_topic qt JOIN topic t ON t.id=qt.topic_id WHERE qt.question_id=? ORDER BY qt.is_primary DESC,t.name",(qid,))]
-            item["correct_displayed_choice"] = next(d for d,c in zip("ABCD",item["choices"]) if c[0]==item["correct_choice"])
+            typed = "key" in item
+            typed_session |= typed
+            if typed:
+                item["correct_displayed_positions"] = [i for i,c in enumerate(item["choices"],1) if c[0] in item["key"]["correct_ids"]]
+            else:
+                item["correct_displayed_choice"] = next(d for d,c in zip("ABCD",item["choices"]) if c[0]==item["correct_choice"])
             item["position"] = row["position"]+1
             item["synthetic"] = bool(row["synthetic"])
             item["choices"] = [{"displayed":d,"original":c[0],"wording":c[1]}
-                               for d,c in zip("ABCD",item["choices"])]
+                               for d,c in zip(range(1,len(item["choices"])+1) if typed else "ABCD",item["choices"])]
             item["attempt"] = None if row["answered_at"] is None else {
                 k: bool(row[k]) if k=="correct" else row[k]
                 for k in ("displayed_choice","original_choice","confidence","correct","elapsed_seconds","answered_at","timing_quality")}
@@ -49,9 +56,19 @@ def export_session(path,sid,destination=None):
                 item["mixer_decision"] = row["mixer_decision"]
             questions.append(item)
             if item["attempt"] is not None:
-                attempts.append(Attempt(_decode(row["snapshot"]),row["displayed_choice"],row["original_choice"],row["confidence"],bool(row["correct"])))
-        data = {"version":1,"session":dict(session),"statistics":statistics(attempts),
+                attempt = _decode_attempt(db,row,sid)
+                attempts.append(attempt)
+                if typed:
+                    item["attempt"].pop("displayed_choice")
+                    item["attempt"].pop("original_choice")
+                    item["attempt"]["displayed_positions"] = list(attempt.displayed_positions)
+                    item["attempt"]["original_ids"] = list(attempt.original_ids)
+        scope = _stored(db,sid)
+        data = {"version":2 if typed_session else 1,"session":dict(session),
+                "statistics":statistics(attempts,memberships=scope["memberships"] if scope else None),
                 "questions":questions}
+        if scope is not None:
+            data["scope"] = scope
         report = _mastery_report(db,sid)
         if report is not None:
             data['mastery'] = report

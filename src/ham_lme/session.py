@@ -11,10 +11,16 @@ import unicodedata
 from .database import connect
 from . import mastery_store, scheduler, session_scope
 from .engine import Question, Attempt, evaluate, statistics
+from .answer_formats import ChoiceKey, ChoiceResponse, SINGLE_CHOICE, evaluate_learning
+from .question_presentation import SessionChoice, TypedAttempt
 
 def _decode(snapshot):
     data = json.loads(snapshot)
     data["choices"] = tuple(tuple(c) for c in data["choices"])
+    if "key" in data:
+        key = data["key"]
+        data["key"] = ChoiceKey(key["kind"], tuple(key["correct_ids"]))
+        return SessionChoice(**data)
     return Question(**data)
 
 def create_session(path, questions, *, mastery_policy=None, adaptive=False,
@@ -167,6 +173,29 @@ def decide_mixer(path, sid, position, reinforce=False):
 
 
 def submit(path, sid, position, value, elapsed_seconds, *, timing_quality="measured"):
+    """Legacy A-D plus CREG submission; never reinterpret typed responses."""
+    def score(question):
+        if isinstance(question, SessionChoice):
+            raise ValueError("Typed question requires submit_choice with explicit positions and confidence")
+        return evaluate(question,value)
+    return _submit(path,sid,position,score,elapsed_seconds,timing_quality=timing_quality)
+
+
+def submit_choice(path, sid, position, response, confidence, elapsed_seconds, *, timing_quality="measured"):
+    """Submit explicit displayed positions and CREG for either choice representation."""
+    def score(question):
+        if isinstance(question, SessionChoice):
+            result = question.evaluate_learning(response,confidence)
+            return TypedAttempt(question,result.answer.displayed_positions,
+                                result.answer.original_ids,result.confidence,result.correct)
+        result = evaluate_learning(ChoiceKey(SINGLE_CHOICE,(question.correct_choice,)),
+                                   tuple(c[0] for c in question.choices),response,confidence)
+        return Attempt(question,"ABCD"[result.answer.displayed_positions[0]-1],
+                       result.answer.original_ids[0],result.confidence,result.correct)
+    return _submit(path,sid,position,score,elapsed_seconds,timing_quality=timing_quality)
+
+
+def _submit(path, sid, position, score, elapsed_seconds, *, timing_quality):
     if timing_quality not in ("unknown", "measured", "interrupted"):
         raise ValueError("Invalid timing quality")
     if not math.isfinite(elapsed_seconds) or elapsed_seconds < 0:
@@ -177,7 +206,7 @@ def submit(path, sid, position, value, elapsed_seconds, *, timing_quality="measu
         row = _next(db, sid)
         if row is None or row["position"] != position:
             raise ValueError("Question is not the next unanswered question")
-        result = evaluate(_decode(row["snapshot"]), value)
+        result = score(_decode(row["snapshot"]))
         # Reading an article during the presentation is not measured
         # independent response time, even if the caller did not mark a pause.
         assisted = db.execute("""SELECT 1 FROM instructional_access
@@ -187,11 +216,16 @@ def submit(path, sid, position, value, elapsed_seconds, *, timing_quality="measu
             timing_quality = "interrupted"
         policy = mastery_store.session_policy(db, sid)
         prior = mastery_store.current_state(db, sid, row["question_id"]) if policy else None
+        typed = isinstance(result,TypedAttempt)
         db.execute("""INSERT INTO attempt
             (session_id,position,displayed_choice,original_choice,confidence,correct,elapsed_seconds,timing_quality)
             VALUES (?,?,?,?,?,?,?,?)""",
-            (sid, position, result.displayed_choice, result.original_choice,
+            (sid, position, None if typed else result.displayed_choice,
+             None if typed else result.original_choice,
              result.confidence, int(result.correct), elapsed_seconds, timing_quality))
+        if typed:
+            db.execute("INSERT INTO typed_attempt VALUES (?,?,?,?)",
+                       (sid,position,json.dumps(result.displayed_positions),json.dumps(result.original_ids)))
         mastery_store.record(db, sid, position, row['question_id'], result, policy, prior)
         if not result.correct:
             db.execute("UPDATE adaptive_mixer SET decision='pending' WHERE session_id=? AND position=?",
@@ -199,17 +233,44 @@ def submit(path, sid, position, value, elapsed_seconds, *, timing_quality="measu
         _advance(db, sid)
         return result
 
+def _decode_attempt(db, row, sid):
+    question = _decode(row["snapshot"])
+    if isinstance(question,SessionChoice):
+        answer = db.execute("SELECT displayed_positions,original_ids FROM typed_attempt WHERE session_id=? AND position=?",
+                            (sid,row["position"])).fetchone()
+        if answer is None or row["displayed_choice"] is not None or row["original_choice"] is not None:
+            raise ValueError("Missing or inconsistent typed attempt")
+        positions = tuple(json.loads(answer["displayed_positions"]))
+        originals = tuple(json.loads(answer["original_ids"]))
+        scored = question.evaluate_learning(ChoiceResponse(positions),row["confidence"])
+        if (positions,originals,bool(row["correct"])) != (
+                scored.answer.displayed_positions,scored.answer.original_ids,scored.correct):
+            raise ValueError("Inconsistent typed attempt evidence")
+        return TypedAttempt(question,positions,originals,row["confidence"],bool(row["correct"]))
+    return Attempt(question,row["displayed_choice"],row["original_choice"],
+                   row["confidence"],bool(row["correct"]))
+
+
+def _load_attempts(db,sid):
+    _require(db,sid)
+    rows = db.execute("""SELECT a.*, q.snapshot FROM attempt a JOIN exam_question q
+        ON q.session_id=a.session_id AND q.position=a.position
+        WHERE a.session_id=? ORDER BY a.position""", (sid,)).fetchall()
+    return [_decode_attempt(db,r,sid) for r in rows]
+
+
 def load_attempts(path, sid):
     with closing(connect(path)) as db:
-        _require(db, sid)
-        rows = db.execute("""SELECT a.*, q.snapshot FROM attempt a JOIN exam_question q
-            ON q.session_id=a.session_id AND q.position=a.position
-            WHERE a.session_id=? ORDER BY a.position""", (sid,))
-        return [Attempt(_decode(r["snapshot"]), r["displayed_choice"],
-                        r["original_choice"], r["confidence"], bool(r["correct"])) for r in rows]
+        db.execute("BEGIN")
+        return _load_attempts(db,sid)
+
 
 def session_statistics(path, sid):
-    return statistics(load_attempts(path, sid))
+    with closing(connect(path)) as db:
+        db.execute("BEGIN")
+        scope = session_scope._stored(db,sid)
+        return statistics(_load_attempts(db,sid), memberships=scope["memberships"] if scope else None)
+
 
 def session_status(path, sid):
     with closing(connect(path)) as db:

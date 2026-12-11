@@ -249,7 +249,7 @@ def evaluate(question, value):
     return Attempt(question, displayed, result.answer.original_ids[0],
                    result.confidence, result.correct)
 
-def statistics(attempts):
+def statistics(attempts, *, memberships=None):
     attempts = list(attempts)
     def summarize(items):
         total = len(items)
@@ -264,6 +264,10 @@ def statistics(attempts):
                 "incorrect": sum(not a.correct and a.confidence == c for a in items)
             } for c in "CREG"}
         }
-    return {"overall": summarize(attempts),
-            "classes": {c: summarize([a for a in attempts
-                        if a.question.license_class == c]) for c in "TGE"}}
+    if memberships is not None:
+        classes = {c:summarize([a for a in attempts if a.question.id in set_ids])
+                   for c,set_ids in ((code,set(ids)) for code,ids in memberships.items())}
+    else:
+        classes = {c:summarize([a for a in attempts if a.question.license_class == c])
+                   for c in "TGE"}
+    return {"overall":summarize(attempts),"classes":classes}
