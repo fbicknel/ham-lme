@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import acquisition, pool_sync, source_stage
+from . import acquisition, pool_stage, pool_sync, source_stage
 from .pool_ingest import SourceRevision
 
 MAX_SOURCE_BYTES = 64 * 1024 * 1024
@@ -47,6 +47,11 @@ def discover_known(namespace, cache, *, force=False):
 def stage_known(path, candidate, cache, namespace, *, force=False):
     """Use the existing NCVEC validation/staging contract (not generic JSON)."""
     entry, _ = _known(namespace)
+    if Path(candidate).exists() and not force:
+        report = pool_stage.review(candidate)
+        if [e["license_class"] for e in report["entries"]] != [entry.qualification]:
+            raise ValueError("Candidate belongs to another source; review or discard it first")
+        return report
     return pool_sync.pull(path, candidate, cache, classes=(entry.qualification,),
                           force=force, install=False)
 
@@ -70,7 +75,10 @@ def _origin(url):
     if (parsed.scheme != "https" or not parsed.hostname
             or parsed.username is not None or parsed.password is not None):
         raise ValueError("Remote source requires HTTPS without credentials")
-    return parsed.hostname.lower(), parsed.port or 443
+    port = parsed.port
+    if port == 0:
+        raise ValueError("Invalid remote source port")
+    return parsed.hostname.lower(), 443 if port is None else port
 
 
 def _same_origin(url, origin):

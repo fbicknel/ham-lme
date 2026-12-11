@@ -86,7 +86,7 @@ def test_remote_adapter_stage_commit(sample_db, tmp_path):
 
 @pytest.mark.parametrize("url", ["http://provider.example/a", "file:///etc/passwd",
     "https://user:secret@provider.example/a", "https://provider.example/a#fragment",
-    "https://provider.example/a b", "https://provider.example:bad/a",
+    "https://provider.example/a b", "https://provider.example:bad/a", "https://provider.example:0/a",
     "https://provider.example\\@other.example/a"])
 def test_invalid_remote_urls_never_open(url):
     with pytest.raises(ValueError):
@@ -156,3 +156,23 @@ def test_adapter_failure_leaves_database_unmodified(sample_db, tmp_path):
     assert not candidate.exists()
     with closing(database.connect(sample_db)) as db:
         assert not db.execute("SELECT id FROM content_source WHERE namespace='provider'").fetchall()
+
+@pytest.mark.parametrize("classes", [("G",), ("T","G")])
+def test_known_stage_rejects_other_pending_sources(monkeypatch, tmp_path, classes):
+    candidate = tmp_path/"candidate"
+    candidate.write_text("fixture")
+    report = {"entries": [{"license_class": c} for c in classes]}
+    monkeypatch.setattr(registry.pool_stage, "review", lambda path: report)
+    monkeypatch.setattr(registry.pool_sync, "pull", lambda *a, **kw: pytest.fail("fetch"))
+    with pytest.raises(ValueError, match="another source"):
+        registry.stage_known(tmp_path/"db", candidate, tmp_path, "ncvec:T")
+    assert candidate.read_text() == "fixture"
+
+
+def test_known_stage_reuses_matching_pending_source(monkeypatch, tmp_path):
+    candidate = tmp_path/"candidate"
+    candidate.write_text("fixture")
+    report = {"entries": [{"license_class": "T"}]}
+    monkeypatch.setattr(registry.pool_stage, "review", lambda path: report)
+    monkeypatch.setattr(registry.pool_sync, "pull", lambda *a, **kw: pytest.fail("fetch"))
+    assert registry.stage_known(tmp_path/"db", candidate, tmp_path, "ncvec:T") == report
