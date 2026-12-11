@@ -7,6 +7,7 @@ from .retention_policy import RetentionPolicy
 import random
 import re
 from .database import connect
+from .answer_formats import ChoiceKey, ChoiceResponse, SINGLE_CHOICE, evaluate_learning
 
 @dataclass(frozen=True)
 class Question:
@@ -239,10 +240,14 @@ def parse_answer(value):
     return match.groups()
 
 def evaluate(question, value):
+    """Compatibility adapter for persisted radio-style CREG attempts."""
     displayed, confidence = parse_answer(value)
-    original = question.choices[ord(displayed)-ord("A")][0]
-    return Attempt(question, displayed, original, confidence,
-                   original == question.correct_choice)
+    result = evaluate_learning(ChoiceKey(SINGLE_CHOICE, (question.correct_choice,)),
+                               tuple(c[0] for c in question.choices),
+                               ChoiceResponse((ord(displayed)-ord("A")+1,)),
+                               confidence)
+    return Attempt(question, displayed, result.answer.original_ids[0],
+                   result.confidence, result.correct)
 
 def statistics(attempts):
     attempts = list(attempts)
