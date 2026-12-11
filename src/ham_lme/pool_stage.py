@@ -5,7 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import base64
 import json
-from ham_lme.acquisition import atomic_write
+from . import candidate_io as files
+from .source_limits import read_document, MAX_SOURCE_BYTES
 from ham_lme.database import connect
 from ham_lme.pool_parser import parse_docx
 from ham_lme.pool_install import install_pool
@@ -39,6 +40,9 @@ def changes(db, pool, metadata):
 
 def stage(path, candidate, documents):
     """Documents are (DOCX path, installation metadata) pairs."""
+    candidate=files.checked_path(candidate,path)
+    if candidate.exists():
+        raise ValueError("Candidate exists; review or discard it first")
     with closing(connect(path)) as db:
         db.execute("BEGIN")
         before = baseline(db)
@@ -48,7 +52,9 @@ def stage(path, candidate, documents):
                 db.backup(copy)
             entries = []
             for source, metadata in documents:
-                raw = Path(source).read_bytes()
+                if len(entries)>=3:
+                    raise ValueError("Too many candidate documents")
+                raw,_ = read_document(source,forbidden=(path,candidate))
                 local = Path(tmp)/"source.docx"
                 local.write_bytes(raw)
                 pool = parse_docx(local)
@@ -64,17 +70,19 @@ def stage(path, candidate, documents):
             if len({e["license_class"] for e in entries}) != len(entries):
                 raise ValueError("Duplicate candidate class")
         payload = dict(version=1, baseline=before, entries=entries)
-        atomic_write(Path(candidate), json.dumps(payload, sort_keys=True).encode())
-    return review(candidate)
+        files.publish(candidate, json.dumps(payload, sort_keys=True).encode())
+    return _report(payload)
 
-def _load(candidate):
+def _load(data):
     try:
-        payload = json.loads(Path(candidate).read_text())
-        if payload["version"] != 1 or not isinstance(payload["entries"],list) or not payload["entries"]:
+        payload = json.loads(data.decode("utf-8"))
+        if payload["version"] != 1 or not isinstance(payload["entries"],list) or not 1<=len(payload["entries"])<=3:
             raise ValueError("Invalid candidate")
         seen=set()
         for entry in payload["entries"]:
             raw=base64.b64decode(entry["document"],validate=True)
+            if not raw or len(raw)>MAX_SOURCE_BYTES:
+                raise ValueError("Invalid candidate source size")
             if sha256(raw).hexdigest()!=entry["checksum"]:
                 raise ValueError("Candidate checksum mismatch")
             code=entry["license_class"]
@@ -88,19 +96,32 @@ def _load(candidate):
         if not isinstance(payload["baseline"],str):
             raise ValueError("Invalid candidate baseline")
         return payload
-    except (KeyError,TypeError,AttributeError) as exc:
+    except (KeyError,TypeError,AttributeError,RecursionError,UnicodeError) as exc:
         raise ValueError("Invalid candidate") from exc
 
 
-def review(candidate):
-    payload = _load(candidate)
+def _report(payload):
     return dict(baseline=payload["baseline"], entries=[
         {k:v for k,v in entry.items() if k != "document"} for entry in payload["entries"]])
 
 
-def commit(path, candidate):
-    candidate = Path(candidate)
-    payload = _load(candidate)
+def reviewed(candidate):
+    snapshot=files.read(candidate)
+    return _report(_load(snapshot.data)),snapshot.digest
+
+
+def review(candidate):
+    return reviewed(candidate)[0]
+
+
+def commit(path,candidate,*,expected=None):
+    candidate=files.checked_path(candidate,path)
+    with files.locked(candidate):
+        return _commit(path,files.read(candidate,expected=expected))
+
+
+def _commit(path, snapshot):
+    payload = _load(snapshot.data)
     with TemporaryDirectory() as tmp, closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if baseline(db) != payload["baseline"]:
@@ -119,8 +140,15 @@ def commit(path, candidate):
                     or sum(q.withdrawn for q in pool.questions)!=entry["withdrawn"]):
                 raise ValueError("Candidate review changed; stage again")
             ids.append(install_pool(path, pool, _db=db, **entry["metadata"]))
-    candidate.unlink()
+        files.require_unchanged(snapshot)
+    files.remove(snapshot,committed=True)
     return ids
 
-def discard(candidate):
-    Path(candidate).unlink(missing_ok=True)
+def discard(candidate,*,expected=None):
+    candidate=files.checked_path(candidate)
+    if not candidate.exists() and expected is None:
+        return
+    with files.locked(candidate):
+        snapshot=files.read(candidate,expected=expected)
+        _load(snapshot.data)
+        files.remove(snapshot)

@@ -10,9 +10,9 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from .acquisition import atomic_write
+from . import candidate_io as files
 from .database import connect
-from .source_limits import read_document
+from .source_limits import read_document, MAX_SOURCE_BYTES
 from .pool_ingest import Assignment, ChoiceQuestionRecord, QuestionRecord, SourceRevision, _install_revision
 
 # Deliberately excludes learner attempts, mastery and examination history.
@@ -95,10 +95,7 @@ def _preview(db, source, raw, assignments):
 
 
 def _candidate_path(path, candidate):
-    candidate = Path(candidate)
-    if candidate.resolve() == Path(path).resolve():
-        raise ValueError("Candidate must not overwrite database")
-    return candidate
+    return files.checked_path(candidate,path)
 
 
 def stage(path, candidate, source, source_bytes, *, assignments=()):
@@ -119,7 +116,7 @@ def stage(path, candidate, source, source_bytes, *, assignments=()):
                    raw=base64.b64encode(source_bytes).decode("ascii"),
                    assignments=[asdict(a) for a in assignments], report=report)
     envelope = dict(payload=payload, checksum=sha256(_encoded(payload)).hexdigest())
-    atomic_write(candidate, _encoded(envelope))
+    files.publish(candidate, _encoded(envelope))
     return report
 
 
@@ -134,9 +131,9 @@ def stage_local(path, candidate, document, adapter, *, assignments=()):
     return stage(path, candidate, source, raw, assignments=assignments)
 
 
-def _load(candidate):
+def _load(data):
     try:
-        envelope = json.loads(Path(candidate).read_text(encoding="utf-8"))
+        envelope = json.loads(data.decode("utf-8"))
         payload = envelope["payload"]
         if envelope["checksum"] != sha256(_encoded(payload)).hexdigest():
             raise ValueError("Candidate checksum mismatch")
@@ -151,38 +148,48 @@ def _load(candidate):
             for q in data["questions"])
         source = SourceRevision(**data)
         raw = base64.b64decode(payload["raw"], validate=True)
+        if not raw or len(raw)>MAX_SOURCE_BYTES:
+            raise ValueError("Invalid candidate source size")
         assignments = tuple(Assignment(**{
             **a, "questions": None if a["questions"] is None else tuple(a["questions"])
         }) for a in payload["assignments"])
         return payload, source, raw, assignments
-    except (KeyError, TypeError, AttributeError) as exc:
+    except (KeyError, TypeError, AttributeError, RecursionError, UnicodeError) as exc:
         raise ValueError("Invalid candidate") from exc
 
 
+def reviewed(candidate):
+    snapshot=files.read(candidate)
+    payload, _, _, _ = _load(snapshot.data)
+    return payload["report"],snapshot.digest
+
+
 def review(candidate):
-    """Read the saved report without network or database access."""
-    payload, _, _, _ = _load(candidate)
-    return payload["report"]
+    return reviewed(candidate)[0]
 
 
-def commit(path, candidate):
-    """Commit exactly the reviewed candidate, or fail closed and retain it."""
+def commit(path, candidate, *, expected=None):
     candidate = _candidate_path(path, candidate)
-    payload, source, raw, assignments = _load(candidate)
-    with closing(connect(path)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        if _baseline(db) != payload["baseline"]:
-            raise ValueError("Installed baseline changed; stage again")
-        report, pid = _preview(db, source, raw, assignments)
-        if report != payload["report"]:
-            raise ValueError("Candidate review changed; stage again")
-    candidate.unlink()
+    with files.locked(candidate):
+        snapshot=files.read(candidate,expected=expected)
+        payload, source, raw, assignments = _load(snapshot.data)
+        with closing(connect(path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if _baseline(db) != payload["baseline"]:
+                raise ValueError("Installed baseline changed; stage again")
+            report, pid = _preview(db, source, raw, assignments)
+            if report != payload["report"]:
+                raise ValueError("Candidate review changed; stage again")
+            files.require_unchanged(snapshot)
+        files.remove(snapshot,committed=True)
     return pid
 
 
-def discard(candidate):
-    """Discard a validated candidate, not an arbitrary file."""
-    candidate = Path(candidate)
-    if candidate.exists():
-        _load(candidate)
-        candidate.unlink()
+def discard(candidate, *, expected=None):
+    candidate=files.checked_path(candidate)
+    if not candidate.exists() and expected is None:
+        return
+    with files.locked(candidate):
+        snapshot=files.read(candidate,expected=expected)
+        _load(snapshot.data)
+        files.remove(snapshot)

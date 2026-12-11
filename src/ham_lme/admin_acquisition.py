@@ -1,12 +1,12 @@
 """Administrator staging facade over independent candidate contracts."""
 from dataclasses import asdict
-from hashlib import sha256
 from pathlib import Path
 
 from . import pool_stage, source_registry, source_stage
 from .csv_adapter import CSVMetadata
 from .paths import cache_dir
 from .source_limits import read_document
+from .candidate_io import checked_path
 
 KINDS=("ncvec","csv")
 
@@ -17,11 +17,7 @@ def candidate_path(path,kind):
     path=Path(path)
     suffix=".candidate.json" if kind=="ncvec" else ".source-candidate.json"
     candidate=path.with_suffix(path.suffix+suffix)
-    if candidate.is_symlink() or candidate.resolve()==path.resolve():
-        raise ValueError("Unsafe candidate path")
-    if candidate.exists() and (not candidate.is_file() or candidate.stat().st_nlink!=1):
-        raise ValueError("Unsafe candidate file")
-    return candidate
+    return checked_path(candidate,path)
 
 
 def candidates(path):
@@ -76,30 +72,14 @@ def review(path,kind):
 
 
 def reviewed(path,kind):
-    """Return report and exact local candidate digest for interactive confirmation."""
-    candidate=candidate_path(path,kind)
-    before=sha256(candidate.read_bytes()).hexdigest()
-    report=review(path,kind)
-    if sha256(candidate.read_bytes()).hexdigest()!=before:
-        raise ValueError("Candidate changed during review")
-    return report,before
-
-
-def _check(path,kind,expected):
-    candidate=candidate_path(path,kind)
-    if expected is not None and sha256(candidate.read_bytes()).hexdigest()!=expected:
-        raise ValueError("Candidate changed since review; review it again")
-    _backend(kind).review(candidate)
-    return candidate
+    return _backend(kind).reviewed(candidate_path(path,kind))
 
 
 def commit(path,kind,*,expected=None):
-    candidate=_check(path,kind,expected)
-    result=_backend(kind).commit(path,candidate)
+    result=_backend(kind).commit(path,candidate_path(path,kind),expected=expected)
     return {"installed":result if isinstance(result,list) else [result]}
 
 
 def discard(path,kind,*,expected=None):
-    candidate=_check(path,kind,expected)
-    _backend(kind).discard(candidate)
+    _backend(kind).discard(candidate_path(path,kind),expected=expected)
     return {"discarded":kind}

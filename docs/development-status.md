@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #231.
-- Last owner-reported local test count: 1327 passing.
+- Last owner-accepted development regression baseline: #232.
+- Last owner-reported local test count: 1364 passing.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -114,7 +114,9 @@ Current slice: separate learner Practice Exams menu (take active-program definit
 
 Current slice: completed/expired Practice question review of exact displayed snapshot with selected/correct positions, incorrect/unanswered/all filters, optional figures; global sitting management with completed-only archive/restore, explicitly confirmed discard and common evidence replay. No schema changes. Security review: transactional category/completion gate, bounded position, bound SQL, sanitized terminal rendering, read-only answer review, no pre-completion answer keys in Practice UI. Archive preserves evidence and immutable definitions; discard removes sitting evidence, never definition, and existing overlapping adaptive guard applies. 18 regression cases; both workflows passed at 149c7f7; #231 owner accepted at 1327 local passes. Next: Phase IIIb security review, provider-profile and acceptance-gap assessment before release. Existing security backlog remains open.
 
-Current slice: IIIb security review at #231; all 27 static findings individually dispositioned in security-review.md without suppressions, reviewed dependency audit and source trust boundaries. Harden generalized ingestion: regular-file bounded descriptor reads including generic local adapter, database/candidate inode alias rejection, CSV record/line/question/choice/text limits, normalized population and control-character validation, original Unicode prose preserved. 37 new regression cases; expected 1364 local passes; CI and acceptance pending. Remaining candidate verified-byte/race/size review, terminal producers and resource tests, provider-faithful profiles and acceptance/release checks remain open; no release clearance. No schema changes.
+Current slice: IIIb security review at #231; all 27 static findings individually dispositioned in security-review.md without suppressions, reviewed dependency audit and source trust boundaries. Harden generalized ingestion: regular-file bounded descriptor reads including generic local adapter, database/candidate inode alias rejection, CSV record/line/question/choice/text limits, normalized population and control-character validation, original Unicode prose preserved. 37 new regression cases; both workflows passed at 0d084bf; #232 owner accepted at 1364 local passes. Remaining candidate verified-byte/race/size review, terminal producers and resource tests, provider-faithful profiles and acceptance/release checks remain open; no release clearance. No schema changes.
+
+Current slice: candidate integrity for both backends. One bounded descriptor snapshot per review/commit/discard; digest validated against actual parsed bytes; 256 MiB envelope cap, per-document 64 MiB; regular owner-only single-link file checks; atomic no-clobber publication, persistent cooperative POSIX lock, mutation detection before commit and cleanup preservation on detected replacement. Legacy force/pull --commit now requires pending candidate resolution first, rather than overwriting/deleting it. No schema changes. 21 regression cases; expected 1385 local passes; CI and acceptance pending. Trusted directory/account still required, no authenticity or adversarial filesystem race guarantee. Remaining terminal producers, resource tests, provider-faithful profiles and release acceptance.
 
 ## Recovery
 

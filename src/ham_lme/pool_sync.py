@@ -7,6 +7,7 @@ import sys
 from ham_lme.acquisition import SOURCES, acquire, discover_cached
 from ham_lme.pool_parser import parse_docx
 from ham_lme.pool_stage import stage, review, commit
+from .candidate_io import checked_path
 
 DATES = {"T": ("2026-07-01", "2030-06-30"),
          "G": ("2023-07-01", "2027-06-30"),
@@ -36,11 +37,13 @@ def select_document(urls):
     return latest.isoformat(), matches[0]
 
 def pull(path, candidate, cache, *, classes=("T","G","E"), force=False, install=False):
-    candidate, cache = Path(candidate), Path(cache)
+    candidate, cache = checked_path(candidate,path), Path(cache)
     if not classes or len(set(classes)) != len(classes) or not set(classes) <= set(DATES):
         raise ValueError("Invalid pool classes")
-    if candidate.exists() and not force and not install:
-        return review(candidate)
+    if candidate.exists():
+        if not force and not install:
+            return review(candidate)
+        raise ValueError("Candidate exists; review or discard it before refreshing or installing")
     documents, failures = [], []
     for source in SOURCES:
         if source.license_class not in classes:
@@ -66,12 +69,10 @@ def pull(path, candidate, cache, *, classes=("T","G","E"), force=False, install=
         raise ValueError("Pool acquisition failed: " + "; ".join(failures))
     print("Staging validated pools...", file=sys.stderr, flush=True)
     if install:
-        # Keep the prior reviewed candidate until fresh installation succeeds.
         from tempfile import TemporaryDirectory
         with TemporaryDirectory() as tmp:
             fresh = Path(tmp)/"candidate.json"
             stage(path, fresh, documents)
             ids = commit(path, fresh)
-        candidate.unlink(missing_ok=True)
         return {"installed": ids}
     return stage(path, candidate, documents)

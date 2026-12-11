@@ -8,6 +8,7 @@ from .paths import cache_dir
 from .shuffle_audit import audit
 from .pool_sync import pull
 from .pool_stage import review, commit, discard, baseline
+from .candidate_io import checked_path
 
 def configure(parser):
     parser.add_argument("--cache", type=Path, default=cache_dir(), help="Download cache (default: %(default)s)")
@@ -40,7 +41,7 @@ def execute(args):
     elif command == "commit":
         result = {"installed": commit(args.db, candidate)}
     elif command == "discard":
-        discard(candidate)
+        discard(checked_path(candidate,args.db))
         result = {"pending": False}
     else:
         with closing(connect(args.db)) as db:
