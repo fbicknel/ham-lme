@@ -907,6 +907,29 @@ MIGRATIONS = (
     WHEN EXISTS (SELECT 1 FROM practice_session WHERE session_id=NEW.session_id)
     BEGIN SELECT RAISE(ABORT,'Practice has no Learning instruction access'); END;
     """,
+    """
+    CREATE TABLE practice_launch (
+        session_id INTEGER PRIMARY KEY REFERENCES practice_session(session_id) ON DELETE CASCADE,
+        shuffle_questions INTEGER NOT NULL CHECK(shuffle_questions IN (0,1)),
+        shuffle_answers INTEGER NOT NULL CHECK(shuffle_answers IN (0,1)),
+        time_limit_seconds INTEGER CHECK(typeof(time_limit_seconds)='integer' AND time_limit_seconds BETWEEN 1 AND 86400),
+        started_at REAL NOT NULL CHECK(started_at>=0 AND started_at<253402300800)
+    );
+    INSERT INTO practice_launch(session_id,shuffle_questions,shuffle_answers,time_limit_seconds,started_at)
+        SELECT p.session_id,json_extract(d.snapshot,'$.shuffle_questions'),
+            json_extract(d.snapshot,'$.shuffle_answers'),NULL,
+            CAST(strftime('%s',s.created_at) AS REAL)
+        FROM practice_session p JOIN practice_definition d ON d.id=p.definition_id
+        JOIN exam_session s ON s.id=p.session_id;
+    CREATE TRIGGER practice_launch_immutable BEFORE UPDATE ON practice_launch
+    BEGIN SELECT RAISE(ABORT,'Practice launch settings are immutable'); END;
+    CREATE TRIGGER practice_launch_no_replace BEFORE INSERT ON practice_launch
+    WHEN EXISTS(SELECT 1 FROM practice_launch WHERE session_id=NEW.session_id)
+    BEGIN SELECT RAISE(ABORT,'Practice launch settings are immutable'); END;
+    CREATE TRIGGER practice_launch_no_delete BEFORE DELETE ON practice_launch
+    WHEN EXISTS(SELECT 1 FROM exam_question WHERE session_id=OLD.session_id)
+    BEGIN SELECT RAISE(ABORT,'Practice launch settings are retained with population'); END;
+    """,
 )
 
 # SQLite requires disabling FK enforcement outside the transaction to rebuild

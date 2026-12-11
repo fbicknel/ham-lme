@@ -251,6 +251,7 @@ def test_legacy_radio_practice_roundtrip(sample_db):
 
 def test_migration_29_to_30_preserves_learning_rowids_and_typed_responses(tmp_path,monkeypatch):
     path=tmp_path/"old.db"
+    monkeypatch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:30])
     with monkeypatch.context() as patch:
         patch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:29])
         seed(path)

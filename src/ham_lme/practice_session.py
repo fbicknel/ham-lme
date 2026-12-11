@@ -1,10 +1,14 @@
-"""Internal fixed Practice persistence; no terminal/CLI delivery in this slice."""
+"""Internal Practice launch and persistence; no terminal/CLI delivery yet."""
 from contextlib import closing
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 import json
 import math
 from random import SystemRandom
+import time
+
+from .practice_definition import MAX_SECONDS, MAX_SNAPSHOT_BYTES, OVERRIDABLE
+from .scoped_learning import _snapshot
 
 from . import mastery_store, session_scope
 from .answer_formats import ChoiceKey, ChoiceResponse, SINGLE_CHOICE, evaluate_choice
@@ -33,11 +37,35 @@ def _require(db,sid):
     return row
 
 
-def _start_fixed(path,definition_id,*,as_of=None):
-    """Internal persistence entry; generated/timed/override delivery follows later.
+def _settings(definition, overrides):
+    if overrides is None:
+        overrides={}
+    if not isinstance(overrides,dict) or len(overrides)>len(OVERRIDABLE):
+        raise ValueError("Invalid Practice overrides")
+    if any(k not in OVERRIDABLE or k not in definition["allow_overrides"] for k in overrides):
+        raise ValueError("Practice setting override is not permitted")
+    options={k:overrides.get(k,definition[k]) for k in OVERRIDABLE}
+    if any(type(options[k]) is not bool for k in ("shuffle_questions","shuffle_answers")):
+        raise ValueError("Expected boolean shuffle setting")
+    seconds=options["time_limit_seconds"]
+    if seconds is not None and (type(seconds) is not int or not 1<=seconds<=MAX_SECONDS):
+        raise ValueError("Invalid Practice time limit")
+    return options
 
-    Fail closed if any frozen membership is no longer eligible. Never substitute
-    a revised question silently. Fixed snapshots preserve exact content.
+
+def _now():
+    value=time.time()
+    if not math.isfinite(value) or not 0<=value<253402300800:
+        raise ValueError("Invalid system clock")
+    return value
+
+
+def _launch(path,definition_id,*,overrides=None,as_of=None,fixed_legacy=False):
+    """Freeze exact population, displayed order and effective options atomically.
+
+    The date parameter is an internal catalog/testing seam, not a learner option.
+    Generated sampling is uniform over distinct current revisions, never weighted
+    by mastery. Fixed definitions fail closed on lost membership.
     """
     if type(definition_id) is not int or not 0<definition_id<=2**63-1:
         raise ValueError("Invalid Practice definition ID")
@@ -48,35 +76,127 @@ def _start_fixed(path,definition_id,*,as_of=None):
         if row is None:
             raise ValueError("Unknown Practice definition")
         d=json.loads(row["snapshot"])
-        if row["population_kind"]!="fixed" or d["time_limit_seconds"] is not None:
-            raise ValueError("Generated or timed Practice delivery is not implemented")
+        if d.get("version")!=1:
+            raise ValueError("Unsupported Practice definition")
+        options=_settings(d,overrides)
+        if fixed_legacy and (row["population_kind"]!="fixed" or options["time_limit_seconds"] is not None):
+            raise ValueError("Expected fixed untimed Practice")
         memberships=eligible_memberships(db,row["program_code"],d["qualifications"],
                                         as_of=day,synthetic=d["synthetic"])
-        if any(not set(ids)<=set(memberships[code]) for code,ids in d["fixed_memberships"].items()):
-            raise ValueError("Fixed Practice population is no longer eligible")
-        questions=[_decode(json.dumps(q)) for q in d["fixed_questions"]]
-        if len(questions)!=row["question_count"] or len({q.id for q in questions})!=len(questions):
-            raise ValueError("Invalid fixed Practice population")
         rng=SystemRandom()
-        if d["shuffle_questions"]:
-            rng.shuffle(questions)
-        if d["shuffle_answers"]:
-            for i,q in enumerate(questions):
-                if d["fixed_shuffle_safe"][str(q.id)]:
-                    choices=list(q.choices)
-                    rng.shuffle(choices)
-                    questions[i]=replace(q,choices=tuple(choices))
+        if row["population_kind"]=="fixed":
+            if any(not set(ids)<=set(memberships[code]) for code,ids in d["fixed_memberships"].items()):
+                raise ValueError("Fixed Practice population is no longer eligible")
+            questions=[_decode(json.dumps(q)) for q in d["fixed_questions"]]
+            selected_memberships=d["fixed_memberships"]
+            if options["shuffle_questions"]:
+                rng.shuffle(questions)
+            if options["shuffle_answers"]:
+                for i,q in enumerate(questions):
+                    safe=db.execute("SELECT shuffle_safe FROM question WHERE id=?",(q.id,)).fetchone()
+                    if d["fixed_shuffle_safe"][str(q.id)] and safe and safe[0]:
+                        choices=list(q.choices)
+                        rng.shuffle(choices)
+                        questions[i]=replace(q,choices=tuple(choices))
+        else:
+            population=sorted({qid for ids in memberships.values() for qid in ids})
+            if row["question_count"]>len(population):
+                raise ValueError("Generated Practice population is smaller than required count")
+            chosen=rng.sample(population,row["question_count"])
+            if not options["shuffle_questions"]:
+                chosen.sort()
+            selected=set(chosen)
+            selected_memberships={code:[qid for qid in ids if qid in selected] for code,ids in memberships.items()}
+            questions=[]
+            size=0
+            for qid in chosen:
+                q=_snapshot(db,qid,memberships,rng,options["shuffle_answers"])
+                size+=len(json.dumps(asdict(q)).encode("utf-8"))
+                if size>MAX_SNAPSHOT_BYTES:
+                    raise ValueError("Practice population exceeds snapshot size limit")
+                questions.append(q)
+        ids={q.id for q in questions}
+        if (len(questions)!=row["question_count"] or len(ids)!=len(questions)
+                or ids!={qid for members in selected_memberships.values() for qid in members}):
+            raise ValueError("Invalid Practice population")
+        if sum(len(json.dumps(asdict(q)).encode("utf-8")) for q in questions)>MAX_SNAPSHOT_BYTES:
+            raise ValueError("Practice population exceeds snapshot size limit")
         sid=_create_session(db,questions)
         db.execute("INSERT INTO practice_session VALUES (?,?)",(sid,definition_id))
         session_scope._save(db,sid,{"program":row["program_code"],"qualifications":d["qualifications"],
-            "memberships":d["fixed_memberships"],"as_of":day,"synthetic":d["synthetic"]})
+            "memberships":selected_memberships,"as_of":day,"synthetic":d["synthetic"]})
+        if not fixed_legacy:
+            db.execute("INSERT INTO practice_launch VALUES (?,?,?,?,?)",(sid,
+                int(options["shuffle_questions"]),int(options["shuffle_answers"]),
+                options["time_limit_seconds"],_now()))
         return sid
+
+
+def start(path,definition_id,*,overrides=None):
+    """Start one internal Practice sitting under the administrator's options."""
+    return _launch(path,definition_id,overrides=overrides)
+
+
+def _start_fixed(path,definition_id,*,as_of=None):
+    # Compatibility for schema-30 tests; current schema uses the same launch
+    # settings as start(). The historical migration fixture lacks the table.
+    with closing(connect(path)) as db:
+        current=db.execute("SELECT 1 FROM sqlite_master WHERE name='practice_launch' AND type='table'").fetchone()
+    return _launch(path,definition_id,as_of=as_of,fixed_legacy=not current)
+
+
+def _launch_settings(db,sid):
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='practice_launch' AND type='table'").fetchone() is None:
+        return None
+    row=db.execute("SELECT * FROM practice_launch WHERE session_id=?",(sid,)).fetchone()
+    if row is None:
+        raise ValueError("Missing Practice launch settings")
+    return row
+
+
+def _deadline(settings):
+    if settings is None or settings["time_limit_seconds"] is None:
+        return None
+    return settings["started_at"]+settings["time_limit_seconds"]
+
+
+def _expire(db,sid,session,settings):
+    deadline=_deadline(settings)
+    if session["completed_at"] is None and deadline is not None:
+        now=_now()
+        # A wall-clock regression before the start cannot extend a sitting.
+        if now<settings["started_at"] or now>=deadline:
+            db.execute("UPDATE exam_session SET completed_at=CURRENT_TIMESTAMP WHERE id=?",(sid,))
+            return True
+    return False
+
+
+def status(path,sid):
+    """Refresh timeout and return key-free progress for an internal Practice sitting."""
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        session=_require(db,sid)
+        settings=_launch_settings(db,sid)
+        _expire(db,sid,session,settings)
+        session=_require(db,sid)
+        total=db.execute("SELECT count(*) FROM exam_question WHERE session_id=?",(sid,)).fetchone()[0]
+        answered=db.execute("SELECT count(*) FROM attempt WHERE session_id=?",(sid,)).fetchone()[0]
+        completed=session["completed_at"] is not None
+        return {"id":sid,"definition_id":session["definition_id"],"total":total,"answered":answered,
+                "completed":completed,"outcome":("completed" if answered==total else "expired") if completed else None,
+                "shuffle_questions":bool(settings["shuffle_questions"]) if settings else False,
+                "shuffle_answers":bool(settings["shuffle_answers"]) if settings else False,
+                "time_limit_seconds":settings["time_limit_seconds"] if settings else None,
+                "deadline":_deadline(settings)}
 
 
 def next_question(path,sid):
     """Internal presentation snapshot, including keys; never a client API."""
-    with closing(connect(path)) as db:
-        _require(db,sid)
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        session=_require(db,sid)
+        if session["completed_at"] is not None or _expire(db,sid,session,_launch_settings(db,sid)):
+            return None
         row=_next(db,sid)
         return (row["position"],_decode(row["snapshot"])) if row else None
 
@@ -97,6 +217,10 @@ def submit(path,sid,position,response,elapsed_seconds,*,timing_quality="measured
     with closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         session=_require(db,sid)
+        settings=_launch_settings(db,sid)
+        if _expire(db,sid,session,settings):
+            db.commit()
+            raise ValueError("Practice time limit expired")
         row=_next(db,sid)
         if session["completed_at"] is not None or row is None or row["position"]!=position:
             raise ValueError("Question is not the next unanswered Practice question")
@@ -109,6 +233,9 @@ def submit(path,sid,position,response,elapsed_seconds,*,timing_quality="measured
             JOIN exam_session s ON s.id=c.session_id
             WHERE c.question_id=? AND s.completed_at IS NULL LIMIT 1""",(question.id,)).fetchone():
             raise ValueError("Finish or discard overlapping unfinished adaptive Learning before recording incorrect Practice evidence")
+        if _expire(db,sid,session,settings):
+            db.commit()
+            raise ValueError("Practice time limit expired")
         typed=isinstance(question,SessionChoice)
         db.execute("""INSERT INTO attempt
             (session_id,position,displayed_choice,original_choice,confidence,correct,elapsed_seconds,timing_quality)
