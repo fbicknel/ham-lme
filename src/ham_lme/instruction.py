@@ -126,8 +126,10 @@ def list_articles(path):
 
 def access_instruction(path, sid, position, *, after=False):
     """Return associated lessons and persist access before displaying them."""
+    from .exam_category import require_learning
     with closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
+        require_learning(db,sid)
         row = db.execute("""SELECT q.question_id, a.position AS answered
             FROM exam_question q LEFT JOIN attempt a
             ON a.session_id=q.session_id AND a.position=q.position

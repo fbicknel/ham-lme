@@ -42,6 +42,15 @@ def reconstruct(evidence, policy=RetentionPolicy()):
         # Clock regressions cannot manufacture elapsed retention time.
         at = max(at, last_at) if last_at is not None else at
         last_at = at
+        # Correct Practice is neutral until a retained mastery anchor exists,
+        # and cannot close a failure episode. Incorrect Practice follows the
+        # ordinary failure path (confidence is genuinely absent).
+        if event.practice and event.correct:
+            if state is not None and checkpoint is None:
+                elapsed = state.elapsed(at)
+                if elapsed >= max(state.interval_days, policy.min_positive_interval_days):
+                    state = RetentionState(at, policy.successful_interval(state.interval_days, elapsed))
+            continue
         mastered = event.qualifies and event.mastery_status == "mastered"
         if state is None:
             if mastered:

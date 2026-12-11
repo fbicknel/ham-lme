@@ -9,6 +9,7 @@ import math
 import random
 import unicodedata
 from .database import connect
+from .exam_category import is_practice, require_learning
 from . import mastery_store, scheduler, session_scope
 from .engine import Question, Attempt, evaluate, statistics
 from .answer_formats import ChoiceKey, ChoiceResponse, SINGLE_CHOICE, evaluate_learning
@@ -103,6 +104,7 @@ def resolve_session(path, reference):
         row = db.execute("SELECT id FROM exam_session WHERE name_key=?", (key,)).fetchone()
         if row is None:
             raise ValueError("Unknown session")
+        _require(db,row[0])
         return row[0]
 
 def rename_session(path, sid, name):
@@ -118,6 +120,7 @@ def archive_session(path, sid, archived=True):
                    ("CURRENT_TIMESTAMP" if archived else "NULL") + " WHERE id=?", (sid,))
 
 def _require(db, sid):
+    require_learning(db,sid)
     row = db.execute("SELECT * FROM exam_session WHERE id=?", (sid,)).fetchone()
     if row is None:
         raise ValueError("Unknown session")
@@ -283,10 +286,10 @@ def session_status(path, sid):
 
 def latest_unfinished(path):
     with closing(connect(path)) as db:
-        row = db.execute("SELECT id FROM exam_session WHERE completed_at IS NULL AND archived_at IS NULL ORDER BY id DESC LIMIT 1").fetchone()
-        if row is None:
-            raise ValueError("No unfinished examination")
-        return row[0]
+        for row in db.execute("SELECT id FROM exam_session WHERE completed_at IS NULL AND archived_at IS NULL ORDER BY id DESC"):
+            if not is_practice(db,row[0]):
+                return row[0]
+        raise ValueError("No unfinished examination")
 
 def session_checkpoint(path, sid):
     """Capture the retained boundary, including the already scheduled question."""
@@ -529,6 +532,8 @@ def list_sessions(path, *, include_archived=False):
                 datetime(completed_at,'localtime') AS local_completed
                 FROM exam_session WHERE (? OR archived_at IS NULL) ORDER BY id DESC""", (include_archived,)).fetchall():
             sid = row["id"]
+            if is_practice(db,sid):
+                continue
             report = _mastery_report(db, sid)
             population = db.execute("SELECT count(DISTINCT question_id) FROM exam_question WHERE session_id=?", (sid,)).fetchone()[0]
             answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
@@ -547,7 +552,7 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
     with closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if source is None:
-            row = db.execute("SELECT id FROM exam_session WHERE completed_at IS NOT NULL AND archived_at IS NULL ORDER BY completed_at DESC,id DESC LIMIT 1").fetchone()
+            row = next((r for r in db.execute("SELECT id FROM exam_session WHERE completed_at IS NOT NULL AND archived_at IS NULL ORDER BY completed_at DESC,id DESC") if not is_practice(db,r[0])),None)
             if row is None:
                 raise ValueError("No completed examination")
             source = row[0]

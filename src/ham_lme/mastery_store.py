@@ -55,6 +55,12 @@ def rebuild(db, qid, *, reconcile=False):
         WHERE q.question_id=? ORDER BY a.rowid""", (qid,))
     sessions = {}
     for row in rows:
+        if row["confidence"] is None:
+            # Practice correctness is not confidence-qualified Learning evidence.
+            if not row["correct"]:
+                state = State(Status.REINFORCING)
+                sessions.clear()
+            continue
         if reconcile and row["status"] is not None:
             sid = row["session_id"]
             policy = session_policy(db, sid)

@@ -9,13 +9,17 @@ class Evidence:
     position: int
     answered_at: datetime
     correct: bool
-    confidence: str
+    confidence: str | None
     elapsed_seconds: float
     timing_quality: str
     mastery_status: str | None
     mastery_level: int | None
 
     assisted: bool = False
+
+    @property
+    def practice(self):
+        return self.confidence is None
 
     @property
     def qualifies(self):

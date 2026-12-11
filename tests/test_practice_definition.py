@@ -164,6 +164,7 @@ def test_cli_definitions_and_redacted_inspection(scoped,capsys):
 
 def test_migration_28_to_29_preserves_learner_evidence(tmp_path,monkeypatch):
     path=tmp_path/"old.db"
+    monkeypatch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:29])
     with monkeypatch.context() as patch:
         patch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:28])
         seed(path)
