@@ -19,9 +19,10 @@ def _confirm(screen,message):
                   initial_key="cancel",searchable=False)=="confirm"
 
 
-def _program(screen,path):
+def _program(screen,path,*,title="Select program"):
     rows=inventory.programs(path)
-    return choose(screen,"Select program",[Item(p["code"],p["label"],p["code"]) for p in rows])
+    return choose(screen,title,[Item(p["code"],p["label"],
+        f'{p["code"]} | {len(p["qualifications"])} qualifications') for p in rows])
 
 
 def _qualification(screen,path,program):
@@ -131,7 +132,12 @@ def execute(screen,path,action):
             scope.create_program(path,code,label,multi_qualification=policy=="multi")
             _notice(screen,"Program created. Add qualifications and assign sources before creating Learning examinations.")
     elif action in ("admin-program-rename","admin-program-policy","admin-qualification-add","admin-qualification-rename"):
-        code=_program(screen,path)
+        code=_program(screen,path,title={
+            "admin-qualification-add":"Add qualification | Select parent program",
+            "admin-qualification-rename":"Rename qualification | Select parent program",
+            "admin-program-rename":"Rename program | Select program",
+            "admin-program-policy":"Selection policy | Select program",
+        }[action])
         if code is None:
             return
         p=next(p for p in inventory.programs(path) if p["code"]==code)
@@ -146,12 +152,13 @@ def execute(screen,path,action):
             if label is not None and _confirm(screen,f"Rename {p['label']} to {label}?"):
                 scope.rename_program(path,code,label)
         elif action=="admin-qualification-add":
-            qcode=edit_text(screen,"Stable qualification code")
+            qcode=edit_text(screen,f"Add qualification | Code in {p['label']}")
             if qcode is None:
                 return
-            label=edit_text(screen,"Qualification display label")
+            label=edit_text(screen,f"Add qualification | Name in {p['label']}")
             if label is not None and _confirm(screen,f"Add {label} ({qcode}) to {p['label']}?"):
                 scope.add_qualification(path,code,qcode,label)
+                _notice(screen,f"Qualification {label} ({qcode}) added to {p['label']}. Assign a question source before Learning.")
         else:
             qcode=_qualification(screen,path,code)
             if qcode is None:

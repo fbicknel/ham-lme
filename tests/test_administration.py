@@ -183,3 +183,48 @@ def test_cli_indivisible_subset_rejected(admin_db,capsys):
         cli.main(["--db",str(path),"admin","source","assign",str(sid),"security","alpha","--question","q1"])
     assert exc.value.code==2 and "indivisible" in capsys.readouterr().err
     assert catalog_admin.source_details(path,sid)==before
+
+
+@pytest.mark.parametrize("width",[72,140])
+def test_add_first_qualification_keyboard_workflow(admin_db,monkeypatch,width):
+    from ham_lme import selector, form
+    from ham_lme.appearance import Appearance
+    path,_=admin_db
+    program_scope.create_program(path,"empty","Empty program")
+    appearance=Appearance(layout="cascading")
+    monkeypatch.setattr(selector,"menu_appearance",lambda:appearance)
+    monkeypatch.setattr(form,"menu_appearance",lambda:appearance)
+    class Screen:
+        encoding="utf-8"
+        def __init__(self):
+            self.keys=iter(["j","\n",*list("base"),"\n",*list("O'Reilly Basics"),"\n",
+                            "j","\n","\n"])
+            self.frames=[]
+        def getmaxyx(self): return 25,width
+        def get_wch(self): return next(self.keys)
+        def keypad(self,*args): pass
+        def erase(self): self.frames.append([])
+        def addnstr(self,y,x,text,n,*args): self.frames[-1].append(text[:n])
+        def refresh(self): pass
+    screen=Screen()
+    admin_menu.execute(screen,path,"admin-qualification-add")
+    programs={p["code"]:p for p in catalog_admin.programs(path)}
+    assert [(q["code"],q["label"]) for q in programs["empty"]["qualifications"]]==[("base","O'Reilly Basics")]
+    assert len(programs["security"]["qualifications"])==1
+    lines=[line for frame in screen.frames for line in frame]
+    assert any("Add qualification | Select parent program" in line for line in lines)
+    assert any("Add qualification | Code in Empty program" in line for line in lines)
+    assert any("Add qualification | Name in Empty program" in line for line in lines)
+    assert any("added to Empty program" in line for line in lines)
+
+
+@pytest.mark.parametrize("step",["program","code","label","confirm"])
+def test_add_qualification_cancel_does_not_mutate(admin_db,monkeypatch,step):
+    path,_=admin_db
+    before=catalog_admin.programs(path)
+    choices=iter([None] if step=="program" else ["security","cancel"])
+    values=iter([None] if step=="code" else ["beta",None if step=="label" else "Beta"])
+    monkeypatch.setattr(admin_menu,"choose",lambda *a,**kw:next(choices))
+    monkeypatch.setattr(admin_menu,"edit_text",lambda *a,**kw:next(values))
+    admin_menu.execute(None,path,"admin-qualification-add")
+    assert catalog_admin.programs(path)==before

@@ -35,3 +35,5 @@ Manual source inspection covered csv_adapter, pool_ingest, source_stage, admin_a
 | Supply chain | Review dependencies, pinned actions, signed release verification, provenance and install bootstrap. |
 
 These are review targets, not confirmed exploitable vulnerabilities or completed fixes. Prioritize import/terminal/resource/staging/remote boundaries before declaring Phase IIIb security complete. Weekly CI checks support, but do not replace, monthly human-assisted review and pre-release review. Record findings and remediation against exact commits; never infer a completed review from a scheduled job alone.
+
+Initial #225 static scan (head 1c8d617c2a6b8df15e092ab2ed63e406bed9fc1a): 27 findings (20 low, 7 medium, 0 high); lower-severity findings are not blanket accepted. Review includes SQL construction, noncryptographic randomization, external viewer/chooser process invocation and literal Boolean false positives. Full disposition is a follow-up review obligation; no suppressions added.
