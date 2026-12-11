@@ -33,7 +33,7 @@ def format_help(screen):
         "source_reference: reference in original source; shuffle_safe: true/false (default false); status: active/deprecated/retired/archived (default active).",
         "", "EXAMPLE (each line is one CSV row):", *EXAMPLE.splitlines(),
         "", "Namespace, publication revision, divisibility and effective dates are supplied after selecting the document.",
-        "Stable IDs and question/choice text are not trimmed. For a clean file, run ham-lme admin source example > math.csv in your shell.",
+        "Stable IDs cannot begin or end with whitespace; internal spaces remain literal. Question and choice text are preserved. For a clean file, run ham-lme admin source example > math.csv in your shell.",
         "This is a local import adapter, not a public interchange standard.",
     ])
 

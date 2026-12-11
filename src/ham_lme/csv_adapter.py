@@ -73,6 +73,10 @@ class CSVMetadata:
                 row=dict(zip(fields,values))
                 qid=row["question_id"]
                 try:
+                    for field in ("question_id","question_revision","choice_id"):
+                        value=row[field]
+                        if value!=value.strip():
+                            raise ValueError(f"Column {field}: surrounding whitespace is not allowed in a stable identity: {value!r}")
                     metadata=(row["question_revision"],row["wording"],_control(row["answer_kind"]),
                               row.get("source_reference") or f"CSV question {qid}",
                               _boolean(_control(row.get("shuffle_safe","")) or "false","shuffle_safe"),
