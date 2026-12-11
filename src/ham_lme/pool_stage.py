@@ -67,18 +67,40 @@ def stage(path, candidate, documents):
         atomic_write(Path(candidate), json.dumps(payload, sort_keys=True).encode())
     return review(candidate)
 
+def _load(candidate):
+    try:
+        payload = json.loads(Path(candidate).read_text())
+        if payload["version"] != 1 or not isinstance(payload["entries"],list) or not payload["entries"]:
+            raise ValueError("Invalid candidate")
+        seen=set()
+        for entry in payload["entries"]:
+            raw=base64.b64decode(entry["document"],validate=True)
+            if sha256(raw).hexdigest()!=entry["checksum"]:
+                raise ValueError("Candidate checksum mismatch")
+            code=entry["license_class"]
+            if code not in ("T","G","E") or code in seen:
+                raise ValueError("Invalid candidate class")
+            seen.add(code)
+            if not isinstance(entry["metadata"],dict) or set(entry["metadata"])!={"revision","effective_from","effective_to","source"}:
+                raise ValueError("Invalid candidate metadata")
+            if not isinstance(entry["changes"],dict) or any(type(entry[k]) is not int or entry[k]<0 for k in ("active","withdrawn")):
+                raise ValueError("Invalid candidate report")
+        if not isinstance(payload["baseline"],str):
+            raise ValueError("Invalid candidate baseline")
+        return payload
+    except (KeyError,TypeError,AttributeError) as exc:
+        raise ValueError("Invalid candidate") from exc
+
+
 def review(candidate):
-    payload = json.loads(Path(candidate).read_text())
-    if payload["version"] != 1:
-        raise ValueError("Unsupported candidate version")
+    payload = _load(candidate)
     return dict(baseline=payload["baseline"], entries=[
         {k:v for k,v in entry.items() if k != "document"} for entry in payload["entries"]])
 
+
 def commit(path, candidate):
     candidate = Path(candidate)
-    payload = json.loads(candidate.read_text())
-    if payload["version"] != 1 or not payload["entries"]:
-        raise ValueError("Invalid candidate")
+    payload = _load(candidate)
     with TemporaryDirectory() as tmp, closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if baseline(db) != payload["baseline"]:
@@ -91,6 +113,11 @@ def commit(path, candidate):
             local = Path(tmp)/"source.docx"
             local.write_bytes(raw)
             pool = parse_docx(local)
+            if (pool.license_class != entry["license_class"]
+                    or changes(db,pool,entry["metadata"]) != entry["changes"]
+                    or sum(not q.withdrawn for q in pool.questions)!=entry["active"]
+                    or sum(q.withdrawn for q in pool.questions)!=entry["withdrawn"]):
+                raise ValueError("Candidate review changed; stage again")
             ids.append(install_pool(path, pool, _db=db, **entry["metadata"]))
     candidate.unlink()
     return ids

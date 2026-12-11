@@ -475,7 +475,17 @@ NAVIGATION_MENUS = {
         Item("admin-qualification-rename", "Rename qualification"),
         Item("back", "Back"),
     )),
+    "admin-acquisition": ("Administration | Acquisition", (
+        Item("admin-stage-known","Acquire known NCVEC source"),
+        Item("admin-stage-local","Stage local CSV document"),
+        Item("admin-stage-remote","Stage remote HTTPS CSV document"),
+        Item("admin-review-candidate","Review staged candidate"),
+        Item("admin-commit-candidate","Install staged candidate"),
+        Item("admin-discard-candidate","Discard staged candidate"),
+        Item("back","Back"),
+    )),
     "admin-sources": ("Administration | Sources", (
+        Item("admin-acquisition", "Acquire and review sources >", "Stage, inspect, install or discard"),
         Item("admin-source-inspect", "Inspect source"),
         Item("admin-source-assign", "Assign source to qualification"),
         Item("admin-source-review", "Resolve new-question membership"),

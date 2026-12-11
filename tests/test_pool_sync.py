@@ -12,10 +12,26 @@ def test_revision_selection():
     with pytest.raises(ValueError):
         select_document([old,"https://ncvec.org/undated.docx"])
 
-def test_pending_candidate(tmp_path):
+def test_pending_candidate(tmp_path, sample_db):
+    from ham_lme.pool_stage import stage
+    from test_admin_acquisition import radio_document
+    candidate = tmp_path/"candidate.json"
+    doc = radio_document(tmp_path/"fixture.docx")
+    report = stage(sample_db,candidate,[(doc,dict(revision="r1",
+        effective_from="2026-07-01",effective_to="2030-06-30",source="fixture"))])
+    original = candidate.read_bytes()
+    assert pull(sample_db,candidate,tmp_path/"cache") == report
+    assert candidate.read_bytes()==original
+    assert not (tmp_path/"cache").exists()
+
+
+def test_empty_pending_candidate_rejected_without_network(tmp_path):
     candidate = tmp_path/"candidate.json"
     candidate.write_text(json.dumps(dict(version=1,baseline="test",entries=[])))
-    assert pull(tmp_path/"db",candidate,tmp_path/"cache") == {"baseline":"test","entries":[]}
+    original = candidate.read_bytes()
+    with pytest.raises(ValueError,match="Invalid candidate"):
+        pull(tmp_path/"db",candidate,tmp_path/"cache")
+    assert candidate.read_bytes()==original
     assert not (tmp_path/"cache").exists()
 
 
