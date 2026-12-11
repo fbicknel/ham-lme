@@ -137,7 +137,7 @@ def test_real_mixed_terminal_session(mixed,monkeypatch,tmp_path,instant):
     screen=Screen(keys)
     monkeypatch.setattr(curses,"has_colors",lambda:False)
     monkeypatch.setattr(tui,"export_session",lambda *args:tmp_path/"export.json")
-    assert tui._run(screen,mixed,sid,instant=instant) is None
+    assert tui._run(screen,mixed,sid,instant=instant) == "completed"
     attempts=load_attempts(mixed,sid)
     assert [a.correct for a in attempts]==[True,True,True]
     assert [a.confidence for a in attempts]==["C","G","C"]

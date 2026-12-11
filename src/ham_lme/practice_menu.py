@@ -133,18 +133,9 @@ def _text(value):
 
 
 def show_results(screen,path,sid):
-    r=practice.results(path,sid)
-    lines=[f"Practice Exam #{sid} — {r['outcome'].title()}",
-           f"Score: {r['correct']}/{r['total']} ({100*r['correct']/r['total']:.1f}%)",
-           f"Correct: {r['correct']}  Incorrect: {r['incorrect']}  Unanswered: {r['unanswered']}",
-           "", "QUESTION RESULTS (+ correct / - incorrect / . unanswered)"]
-    marks={"correct":"+","incorrect":"-","unanswered":"."}
-    for i in range(0,r["total"],20):
-        lines.append(f"{i+1}–{min(i+20,r['total'])}: "+
-                     " ".join(marks[v] for v in r["questions"][i:i+20]))
-    lines.extend(["","Unanswered questions count toward the score denominator but create no learner evidence.",
-                  "Use Review Practice answers in the Practice menu for question details."])
-    show_report(screen,"Practice | Results",lines)
+    from .results_menu import show
+    practice.status(path,sid)  # Materialize expiry before the read-only boundary.
+    show(screen,path,sid,report=show_report,pick=choose,reviewer=review)
 
 
 def _countdown(s):
@@ -287,6 +278,9 @@ def run(screen,path,sid,resumed=False):
 
 def review(screen,path,sid):
     results=practice.results(path,sid)
+    from .examination_results import read
+    from .results_menu import detail
+    retained=read(path,sid)
     scope=choose(screen,"Practice | Review answers",[
         Item("missed","Incorrect and unanswered"),
         Item("incorrect","Incorrect only"),
@@ -305,31 +299,8 @@ def review(screen,path,sid):
         if selected is None:
             return
         initial=selected
-        detail=practice.review_question(path,sid,int(selected))
-        q=detail.question
-        lines=[f"Question {int(selected)+1} | {detail.outcome.title()}",
-               _text(q.wording),"",
-               "Your selection: "+(", ".join(map(str,detail.selected)) or "Unanswered"),
-               "Correct selection: "+", ".join(map(str,detail.correct_positions)),""]
-        for n,text in enumerate(q.choices,1):
-            marks=[]
-            if n in detail.selected:
-                marks.append("selected")
-            if n in detail.correct_positions:
-                marks.append("correct")
-            lines.append(f"{n}. "+_text(text)+(" ["+", ".join(marks)+"]" if marks else ""))
-        if q.figure:
-            lines.extend(["","Figure: "+_text(q.figure)])
-        show_report(screen,"Practice | Answer review",lines)
-        if q.figure and choose(screen,"Practice | Figure",[
-            Item("back","Back"),Item("view","View question figure")],searchable=False)=="view":
-            try:
-                with DesktopViewer() as backend, FigureManager(backend) as figures:
-                    backend.check_available()
-                    figures.show(path,q)
-                    show_report(screen,"Practice | Figure",["Figure displayed. Enter closes viewer."])
-            except (ValueError,OSError):
-                show_report(screen,"Practice | Figure",["Figure unavailable; consult the administrator."])
+        record=retained.questions[int(selected)].presentations[0]
+        detail(screen,path,"Practice",record,report=show_report,pick=choose)
 
 
 def manage(screen,path):

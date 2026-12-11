@@ -158,7 +158,7 @@ def test_leave_and_resume_same_snapshot_across_program_switch(fixture,monkeypatc
     monkeypatch.setattr(ui,"choose",lambda *a,**kw:str(sid))
     assert ui.execute(None,path,"practice-resume",context=read_context(path))==(sid,{"practice":True,"resumed":True})
     assert practice.learner_question(path,sid)==pending
-    monkeypatch.setattr(ui,"show_report",lambda *a,**kw:True)
+    monkeypatch.setattr(ui,"show_report",lambda *a,**kw:False)
     ui.run(Screen(["1",",","3","\n"]),path,sid,True)
     assert practice.results(path,sid)["correct"]==2
     with closing(connect(path)) as db:
@@ -266,7 +266,7 @@ def test_figure_viewer_lifecycle_and_deadline(fixture,monkeypatch):
             clock[0]=1010.
     monkeypatch.setattr(ui,"DesktopViewer",Backend)
     monkeypatch.setattr(ui,"FigureManager",Figures)
-    monkeypatch.setattr(ui,"show_report",lambda *a,**kw:True)
+    monkeypatch.setattr(ui,"show_report",lambda *a,**kw:False)
     ui.run(Screen([curses.KEY_F2]),path,sid)
     assert calls[:2]==["checked","shown"] and calls[-1]=="backend closed"
     assert practice.results(path,sid)["outcome"]=="expired"

@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #235.
-- Last owner-reported local test count: 1426 passing.
+- Last owner-accepted development regression baseline: #236.
+- Last owner-reported local test count: 1448 passing.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -122,7 +122,9 @@ Current slice: terminal presentation integrity across framed menu/report/form ge
 
 Current slice: CSV incremental UTF-8 decode with bounded physical readline; bounded diagnostic excerpts and aggregate UTF-8 question/source normalized text budgets (256 KiB/64 MiB). Eight regressions; both workflows passed at 39c9e04; #235 owner accepted at 1426 local passes. CI resource probes: population 42.247 s / 191.09 MiB peak RSS; near-byte-cap text 20.756 s / 492.75 MiB peak RSS. Reproducible Linux CI resource probes exercise full 20,000-question/200,000-row population and near-64 MiB text source through stage/review/install, record elapsed and process peak RSS, 1.5 GiB probe-only address-space limit and 5-minute workflow step timeout. Measurements are scenario-specific, not proof of global application bounds. No schema changes. Next provider fidelity and remaining IIIb release acceptance review.
 
-Current slice: administrator-recorded source-constrained Practice profile with single explicit qualification, exact source quotas, reference provenance, current effective eligible source/assignment intersection, fail-closed shortage, distinct sampling independent of mastery, immutable sitting source/publication/selected-ID provenance, CLI and terminal authoring. No schema changes, no publisher verification or claim of subgroup/domain fidelity. Existing local uniform and fixed definitions unchanged. 22 additional tests; expected 1448 local passes; CI and acceptance pending. Next: assess remaining #199/#200 and IIIb acceptance requirements; provider-specific domain/subgroup rules only when explicitly defined and supported, no invented official blueprint.
+Current slice: administrator-recorded source-constrained Practice profile with single explicit qualification, exact source quotas, reference provenance, current effective eligible source/assignment intersection, fail-closed shortage, distinct sampling independent of mastery, immutable sitting source/publication/selected-ID provenance, CLI and terminal authoring. No schema changes, no publisher verification or claim of subgroup/domain fidelity. Existing local uniform and fixed definitions unchanged. 22 additional tests; both workflows passed at 93c6df2; #236 owner accepted at 1448 local passes. Next: assess remaining #199/#200 and IIIb acceptance requirements; provider-specific domain/subgroup rules only when explicitly defined and supported, no invented official blueprint.
+
+Current slice: #199 shared completed Learning/Practice results model and dashboard, distinct initial/supplementary and presentations/unique questions, correctness and confidence, recorded adaptive completion aggregate and retained per-presentation mastery events (no current global inference), frozen response permutations and read-only instructional/figure access. Learning completion clears active UI; global inspection includes archived and review lineage references; existing review creation unchanged. Practice uses shared summary/detail renderer and existing review picker. Expiry materialized separately before read-only inspection. No schema changes. Security: completion gate, query-only transaction, no instructional_access writes, bound IDs, terminal display boundary. 14 regression cases; expected 1462 local passes; CI and acceptance pending. Next #200 owner design decision for exit semantics; review legacy evidence limitations and manual acceptance. No release clearance.
 
 ## Recovery
 
