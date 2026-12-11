@@ -433,6 +433,15 @@ def run(path, sid, *, instant=False, active_right=False, show_active_mastery=Non
                 discard_session(path, sid)
             else:
                 rollback_session(path, sid, checkpoint)
+        if result == "completed":
+            from .results_menu import show
+            from .menu_commands import QuitApplication
+            try:
+                interactive_wrapper(show,path,sid)
+            except QuitApplication:
+                if menu:
+                    raise
+            return result
         if result != "time_expired":
             return result
         action, minutes = interactive_wrapper(expiration_choice, path, sid, menu)
@@ -538,6 +547,12 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
     pending = pending_mixer(path,sid) if current is None and path is not None else None
     export_message = None
     while True:
+        if current is None and pending is None and path is not None and session_status(path,sid)["completed"]:
+            try:
+                export_session(path,sid)
+            except (OSError,ValueError):
+                pass  # Retained evidence is authoritative; export remains separately available.
+            return "completed"
         typed = bool(current and isinstance(current[1],SessionChoice))
         if current and timer.expired(time.monotonic()):
             return "time_expired"

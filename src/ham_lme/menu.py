@@ -453,6 +453,7 @@ NAVIGATION_MENUS = {
         Item("new", "New examination >", "Create or load an examination"),
         Item("resume", "Resume examination", "Continue unfinished examination"),
         Item("review", "Review examination", "Create from completed examination"),
+        Item("inspect-results", "Inspect completed examinations", "Read-only results and answers"),
         Item("coverage", "Repertoire coverage", "Allocated and practiced questions"),
         Item("management", "Manage >", "Organize examinations, groups and subsets"),
         Item("settings", "Settings >", "Customize menu appearance"),
@@ -571,6 +572,8 @@ def execute_action(screen, path, action, *, context=None):
         "new-group": new_group, "groups": manage_groups,
         "save-subset": export_subset,
     }
+    if action=="inspect-results":
+        return inspect_completed(screen,path)
     if action.startswith("practice-"):
         from .practice_menu import execute
         return execute(screen,path,action,context=context)
@@ -746,6 +749,25 @@ def launch(path):
             return
         except (ValueError, OSError, sqlite3.Error) as exc:
             interactive_wrapper(choose, "Error: " + str(exc), [Item("back", "Back")], searchable=False)
+
+
+def inspect_completed(screen,path):
+    from .results_menu import show
+    initial=None
+    while True:
+        rows=[r for r in list_sessions(path,include_archived=True) if r["completed"]]
+        items=[Item(str(r["id"]),r["name"] or "(unnamed)",
+                    f'#{r["id"]} | '+("Archived | " if r["archived"] else "")+
+                    (f'Review of #{r["source_session_id"]} | ' if r.get("source_session_id") else "")+
+                    f'{r["answered"]} answered | {r["created"]}') for r in rows]
+        if not items:
+            choose(screen,"No completed examinations",[Item("back","Back")],searchable=False)
+            return
+        selected=choose_at(screen,"Inspect completed examinations",items,initial)
+        if selected is None:
+            return
+        initial=selected
+        show(screen,path,int(selected))
 
 
 def manage(screen, path):
