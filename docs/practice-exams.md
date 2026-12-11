@@ -45,3 +45,16 @@ For integrity, **either** correct or incorrect responses are temporarily blocked
 ## Review and manage sittings
 
 Practice Exams > Review Practice answers opens completed or expired sittings only, with incorrect/unanswered, incorrect-only or all-question filters. Review shows the frozen displayed question and choices, your selected positions, the correct positions, and outcome without changing mastery or retention. Archived sittings can be reviewed through Manage Practice sittings. Archive/restore is limited to completed or expired sittings and retains all evidence. Discard requires a warning and explicit default-Cancel confirmation, removes the sitting and its saved evidence, and reconstructs mastery/retention from surviving attempts. Definitions are immutable and retained. Overlapping unfinished adaptive Learning still blocks evidence removal. This remains a local Practice environment, not a proctored security boundary.
+
+## Administrator-recorded source profiles
+
+A source-constrained generated Practice definition is distinct from ordinary local uniform generation. Choose exactly one qualification, one or more of its effective sources, and an exact positive count per source. Record a provider blueprint reference (administrator supplied, not verified). The count is the sum of quotas. Each launch revalidates effective source publications, lifecycle and assignment eligibility, samples uniformly without replacement within each source regardless of learner mastery, and refuses a shortage or overlapping bucket instead of silently substituting. The retained scope contains the actual source and publication IDs/revisions, quota and selected exact question IDs. The built-in NCVEC source mapping is supported, including synthetic test content explicitly labeled as such. No claim that count alone reproduces a particular provider's real exam; subgroup/domain quotas, adaptive provider algorithms, scoring and authentication require explicit future profiles. The reference does not attest endorsement or authenticity.
+
+Use Administration > Practice Exams > Create Practice Exam definition > Source profile, or for example:
+
+```sh
+ham-lme admin source list
+ham-lme admin practice create demo-math "Blueprint practice" --qualification arithmetic --source-quota 12 2 --profile-reference "Provider blueprint revision 1"
+```
+
+Source ID and count above are illustrative. Learners cannot override scope, source quotas or population count. Existing timing and shuffle override permissions still apply; a faithful configuration must lock any provider-mandated settings. Local fixed and generated definitions retain their existing semantics.

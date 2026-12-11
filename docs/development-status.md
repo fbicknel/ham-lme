@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #234.
-- Last owner-reported local test count: 1418 passing.
+- Last owner-accepted development regression baseline: #235.
+- Last owner-reported local test count: 1426 passing.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -120,7 +120,9 @@ Current slice: candidate integrity for both backends. One bounded descriptor sna
 
 Current slice: terminal presentation integrity across framed menu/report/form geometry, Learning wrap/dynamic curses writes, global command echo, human-readable CLI and argparse diagnostics, pool reports and download retry messages. Neutralize controls, bidi formatting and surrogate/line separators; preserve multiline LF and stored bytes/keys, JSON escaping unchanged. Conservative Unicode cell width clipping/padding and wrapping. 33 new regression cases; both workflows passed at 8fb6382; #234 owner accepted at 1418 local passes. No schema changes. Remaining: resource measurements, third-party renderer/terminal width behavior, provider fidelity and release acceptance.
 
-Current slice: CSV incremental UTF-8 decode with bounded physical readline; bounded diagnostic excerpts and aggregate UTF-8 question/source normalized text budgets (256 KiB/64 MiB). Eight regressions, expected 1426 local passes; CI and acceptance pending. Reproducible Linux CI resource probes exercise full 20,000-question/200,000-row population and near-64 MiB text source through stage/review/install, record elapsed and process peak RSS, 1.5 GiB probe-only address-space limit and 5-minute workflow step timeout. Measurements are scenario-specific, not proof of global application bounds. No schema changes. Next provider fidelity and remaining IIIb release acceptance review.
+Current slice: CSV incremental UTF-8 decode with bounded physical readline; bounded diagnostic excerpts and aggregate UTF-8 question/source normalized text budgets (256 KiB/64 MiB). Eight regressions; both workflows passed at 39c9e04; #235 owner accepted at 1426 local passes. CI resource probes: population 42.247 s / 191.09 MiB peak RSS; near-byte-cap text 20.756 s / 492.75 MiB peak RSS. Reproducible Linux CI resource probes exercise full 20,000-question/200,000-row population and near-64 MiB text source through stage/review/install, record elapsed and process peak RSS, 1.5 GiB probe-only address-space limit and 5-minute workflow step timeout. Measurements are scenario-specific, not proof of global application bounds. No schema changes. Next provider fidelity and remaining IIIb release acceptance review.
+
+Current slice: administrator-recorded source-constrained Practice profile with single explicit qualification, exact source quotas, reference provenance, current effective eligible source/assignment intersection, fail-closed shortage, distinct sampling independent of mastery, immutable sitting source/publication/selected-ID provenance, CLI and terminal authoring. No schema changes, no publisher verification or claim of subgroup/domain fidelity. Existing local uniform and fixed definitions unchanged. 22 additional tests; expected 1448 local passes; CI and acceptance pending. Next: assess remaining #199/#200 and IIIb acceptance requirements; provider-specific domain/subgroup rules only when explicitly defined and supported, no invented official blueprint.
 
 ## Recovery
 
