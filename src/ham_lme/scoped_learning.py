@@ -17,6 +17,8 @@ from .session_scope import _save
 def _snapshot(db, qid, memberships, answer_rng, shuffle_answers):
     row = db.execute("""SELECT q.*,p.revision FROM question q
         JOIN pool p ON p.id=q.pool_id WHERE q.id=?""", (qid,)).fetchone()
+    if row is not None and row["correct_choice"] is None:
+        raise ValueError("Typed questions require generalized session answer persistence")
     choices = [tuple(c) for c in db.execute(
         "SELECT letter,wording FROM choice WHERE question_id=? ORDER BY letter", (qid,))]
     if row is None or row["withdrawn"] or tuple(c[0] for c in choices) != tuple("ABCD"):

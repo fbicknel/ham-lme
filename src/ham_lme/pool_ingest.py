@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 
 from .database import connect
+from .answer_formats import ChoiceKey, ChoiceResponse, evaluate_choice
 
 
 @dataclass(frozen=True)
@@ -21,11 +22,25 @@ class QuestionRecord:
 
 
 @dataclass(frozen=True)
+class ChoiceQuestionRecord:
+    """Typed normalized record; legacy QuestionRecord remains unchanged."""
+    source_question: str
+    source_revision: str
+    wording: str
+    choices: tuple[tuple[str, str], ...]
+    answer_kind: str
+    correct_ids: tuple[str, ...]
+    source_reference: str
+    shuffle_safe: bool = False
+    status: str = "active"
+
+
+@dataclass(frozen=True)
 class SourceRevision:
     source_namespace: str
     revision: str
     source: str
-    questions: tuple[QuestionRecord, ...]
+    questions: tuple[QuestionRecord | ChoiceQuestionRecord, ...]
     source_kind: str = "practice"
     divisible: bool = False
     effective_from: str | None = None
@@ -54,6 +69,8 @@ def _digest(value):
 
 
 def _content(q):
+    if isinstance(q, ChoiceQuestionRecord):
+        return (q.wording, q.choices, q.answer_kind, tuple(sorted(q.correct_ids)), q.shuffle_safe)
     return (q.wording, q.choices, q.correct_choice, q.shuffle_safe)
 
 
@@ -79,7 +96,7 @@ def _validate(source, source_bytes):
         raise ValueError("Empty or invalid question population")
     seen = set()
     for q in source.questions:
-        if not isinstance(q, QuestionRecord):
+        if not isinstance(q, (QuestionRecord, ChoiceQuestionRecord)):
             raise ValueError("Unsupported question record")
         for field in ("source_question", "source_revision"):
             _text(getattr(q, field), field, identifier=True)
@@ -90,18 +107,28 @@ def _validate(source, source_bytes):
         seen.add(q.source_question)
         if q.status not in ("active", "deprecated", "retired", "archived"):
             raise ValueError("Invalid provider lifecycle status")
-        if (not isinstance(q.choices, tuple) or len(q.choices) != 4
-                or any(not isinstance(c, tuple) or len(c) != 2 for c in q.choices)
-                or tuple(c[0] for c in q.choices) != tuple("ABCD")):
-            raise ValueError("Current storage requires four labeled choices")
+        if (not isinstance(q.choices, tuple)
+                or any(not isinstance(c, tuple) or len(c) != 2 for c in q.choices)):
+            raise ValueError("Invalid choice representation")
         for _, wording in q.choices:
             _text(wording, "choice wording")
-        if q.correct_choice not in tuple("ABCD") or type(q.shuffle_safe) is not bool:
-            raise ValueError("Invalid correct choice or shuffle policy")
+        if type(q.shuffle_safe) is not bool:
+            raise ValueError("Invalid shuffle policy")
+        if isinstance(q, ChoiceQuestionRecord):
+            key = ChoiceKey(q.answer_kind, q.correct_ids)
+            ids = tuple(c[0] for c in q.choices)
+            positions = tuple(i for i,c in enumerate(ids,1) if c in key.correct_ids)
+            evaluate_choice(key, ids, ChoiceResponse(positions))
+        elif (tuple(c[0] for c in q.choices) != tuple("ABCD")
+              or q.correct_choice not in tuple("ABCD")):
+            raise ValueError("Current legacy storage requires four labeled choices and a correct choice")
 
 
 def _manifest(source):
     data = asdict(source)
+    for q in data["questions"]:
+        if "correct_ids" in q:
+            q["correct_ids"] = sorted(q["correct_ids"])
     data["questions"] = sorted(data["questions"], key=lambda q: q["source_question"])
     return _digest(data)
 
@@ -116,22 +143,37 @@ def _question_id(db, source_id, q, pid):
     """, key).fetchone()
     fingerprint = _digest(_content(q))
     if existing is not None:
-        choices = tuple(tuple(row) for row in db.execute(
-            "SELECT letter,wording FROM choice WHERE question_id=? ORDER BY letter",
-            (existing["id"],)))
-        content = (existing["wording"], choices, existing["correct_choice"],
-                   bool(existing["shuffle_safe"]))
+        if existing["correct_choice"] is None:
+            typed = db.execute("SELECT answer_kind,choices,correct_ids FROM typed_question_content WHERE question_id=?",
+                               (existing["id"],)).fetchone()
+            if typed is None:
+                raise ValueError("Missing typed question content")
+            choices = tuple(tuple(c) for c in json.loads(typed["choices"]))
+            content = (existing["wording"], choices, typed["answer_kind"],
+                       tuple(sorted(json.loads(typed["correct_ids"]))), bool(existing["shuffle_safe"]))
+        else:
+            choices = tuple(tuple(row) for row in db.execute(
+                "SELECT letter,wording FROM choice WHERE question_id=? ORDER BY letter",
+                (existing["id"],)))
+            content = (existing["wording"], choices, existing["correct_choice"],
+                       bool(existing["shuffle_safe"]))
         if (existing["withdrawn"] or existing["figure"] is not None
                 or content != _content(q) or existing["checksum"] != fingerprint):
             raise ValueError("Conflicting source question revision: " + q.source_question)
         return existing["id"]
     db.execute("INSERT OR IGNORE INTO source_question VALUES (?,?)", key[:2])
+    typed = isinstance(q, ChoiceQuestionRecord)
     qid = db.execute("""
         INSERT INTO question(pool_id,official_id,wording,correct_choice,shuffle_safe)
         VALUES (?,?,?,?,?)
-    """, (pid,q.source_question,q.wording,q.correct_choice,int(q.shuffle_safe))).lastrowid
-    db.executemany("INSERT INTO choice VALUES (?,?,?)",
-                   [(qid, letter, text) for letter,text in q.choices])
+    """, (pid,q.source_question,q.wording,None if typed else q.correct_choice,int(q.shuffle_safe))).lastrowid
+    if typed:
+        db.execute("INSERT INTO typed_question_content VALUES (?,?,?,?)",
+                   (qid,q.answer_kind,json.dumps(q.choices,ensure_ascii=False),
+                    json.dumps(sorted(q.correct_ids),ensure_ascii=False)))
+    else:
+        db.executemany("INSERT INTO choice VALUES (?,?,?)",
+                       [(qid, letter, text) for letter,text in q.choices])
     db.execute("INSERT INTO source_question_revision VALUES (?,?,?,?)", (qid,*key))
     db.execute("INSERT INTO question_provenance VALUES (?,?,?)",
                (qid,fingerprint,q.source_reference))

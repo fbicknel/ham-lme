@@ -12,13 +12,13 @@ from pathlib import Path
 
 from .acquisition import atomic_write
 from .database import connect
-from .pool_ingest import Assignment, QuestionRecord, SourceRevision, _install_revision
+from .pool_ingest import Assignment, ChoiceQuestionRecord, QuestionRecord, SourceRevision, _install_revision
 
 # Deliberately excludes learner attempts, mastery and examination history.
 # Changes to catalog, source data or instructional reconciliation require a
 # fresh review, including unrelated source changes (conservative by design).
 _TABLES = (
-    "program", "qualification", "content_source", "pool", "question", "choice",
+    "program", "qualification", "content_source", "pool", "question", "choice", "typed_question_content",
     "question_provenance", "generalized_pool_provenance", "source_question",
     "source_question_revision", "source_revision_member", "qualification_source",
     "qualification_source_question", "new_question_review",
@@ -143,9 +143,12 @@ def _load(candidate):
         if payload["version"] != 1:
             raise ValueError("Unsupported candidate version")
         data = dict(payload["source"])
-        data["questions"] = tuple(QuestionRecord(**{
-            **q, "choices": tuple(tuple(c) for c in q["choices"])
-        }) for q in data["questions"])
+        data["questions"] = tuple(
+            ChoiceQuestionRecord(**{**q, "choices": tuple(tuple(c) for c in q["choices"]),
+                                    "correct_ids": tuple(q["correct_ids"])})
+            if "answer_kind" in q else
+            QuestionRecord(**{**q, "choices": tuple(tuple(c) for c in q["choices"])})
+            for q in data["questions"])
         source = SourceRevision(**data)
         raw = base64.b64decode(payload["raw"], validate=True)
         assignments = tuple(Assignment(**{
