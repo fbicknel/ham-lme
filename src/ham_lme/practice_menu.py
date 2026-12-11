@@ -278,6 +278,9 @@ def run(screen,path,sid,resumed=False):
 
 def review(screen,path,sid):
     results=practice.results(path,sid)
+    from .examination_results import read
+    from .results_menu import detail
+    retained=read(path,sid)
     scope=choose(screen,"Practice | Review answers",[
         Item("missed","Incorrect and unanswered"),
         Item("incorrect","Incorrect only"),
@@ -296,10 +299,7 @@ def review(screen,path,sid):
         if selected is None:
             return
         initial=selected
-        from .examination_results import read
-        from .results_menu import detail
-        result=read(path,sid)
-        record=result.questions[int(selected)].presentations[0]
+        record=retained.questions[int(selected)].presentations[0]
         detail(screen,path,"Practice",record,report=show_report,pick=choose)
 
 
