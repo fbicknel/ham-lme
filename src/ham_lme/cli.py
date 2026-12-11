@@ -154,6 +154,9 @@ def main(argv=None):
         if getattr(args,"minutes",None) is not None:
             from .study_timer import StudyTimer
             StudyTimer(args.minutes,0)
+        if args.command == "admin" and args.admin_area == "source" and args.admin_action == "example":
+            admin_cli.execute(args)
+            return
         if args.command == "demo":
             from .demo import demonstrate
             demonstrate(sys.stdout, interactive=args.interactive)

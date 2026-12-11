@@ -39,6 +39,7 @@ def configure(parser):
     mode=assignment.add_mutually_exclusive_group(required=True)
     mode.add_argument("--whole",action="store_true")
     mode.add_argument("--question",action="append",help="Stable source question identity; repeat for a subset")
+    source.add_parser("example",help="Write a four-question demonstration CSV to standard output (no database needed)")
     source.add_parser("known")
     source.add_parser("candidates")
     known=source.add_parser("stage-known")
@@ -66,6 +67,10 @@ def configure(parser):
 
 def execute(args):
     area,action,path=args.admin_area,args.admin_action,args.db
+    if area=="source" and action=="example":
+        from importlib.resources import files
+        print(files("ham_lme").joinpath("example-math.csv").read_text(encoding="utf-8"),end="")
+        return
     if area=="program":
         if action=="list":
             result=inventory.programs(path)
