@@ -94,6 +94,8 @@ Current slice: Administration > Sources > Acquisition plus admin source CLI, sep
 
 Owner reported a readability defect in installed source inspection after merging #220; local acceptance count for #220 has not yet been reported. Corrective slice: dedicated framed scrollable administrative report viewer with explicit line breaks, source overview and drill-down publication history/provenance/assignments, staged candidate overview and full saved report, explicit Continue before mutation confirmation; Esc cancels. No schema or CLI changes. 13 additional regression cases; expected 1093 local passes if #220's expected 1080 baseline is confirmed. CI and owner acceptance pending. Next: documented non-radio demonstration and Practice Exam architecture.
 
+Owner reported missing CSV import context and file selection after merging #221 (local acceptance count not yet reported). Corrective slice: contextual CSV import introduction, revisitable format help with parse-tested example, native optional Zenity/KDialog CSV file selection on graphical Linux sessions, explicit terminal browser option/fallback and manual path option; remote CSV also receives format guidance. Native cancellation does not open a fallback or stage a document. No schema or CLI changes. 17 added regression cases; expected 1110 local passes if #221's expected 1093 baseline is confirmed. CI and owner acceptance pending. Desktop integration verified with mocked process results; owner graphical acceptance still required.
+
 ## Recovery
 
 Resume from this checkpoint, the roadmap, current repository state and outstanding issues. Reconcile newer owner-reported acceptance before proceeding. Never infer local test acceptance from CI alone.
