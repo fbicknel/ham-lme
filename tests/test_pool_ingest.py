@@ -265,7 +265,8 @@ def test_instruction_changes_require_review_and_preserve_history(db_path):
 def test_schema23_upgrade_preserves_populated_history(tmp_path,monkeypatch):
     from ham_lme.synthetic import seed
     path = tmp_path/"upgrade.db"
-    migrations = database.MIGRATIONS
+    migrations = database.MIGRATIONS[:24]
+    monkeypatch.setattr(database,"MIGRATIONS",migrations)
     with monkeypatch.context() as patch:
         patch.setattr(database,"MIGRATIONS",migrations[:23])
         seed(path)
