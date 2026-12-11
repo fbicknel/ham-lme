@@ -465,6 +465,12 @@ NAVIGATION_MENUS = {
         Item("admin-practice", "Practice Exams >", "Define local practice examinations"),
         Item("back", "Back"),
     )),
+    "practice": ("Practice Exams", (
+        Item("practice-take","Take Practice Exam","Choose an administrator-defined examination"),
+        Item("practice-resume","Resume Practice Exam","Continue a retained sitting"),
+        Item("practice-results","Practice Exam results","Inspect completed or expired sittings"),
+        Item("back","Back"),
+    )),
     "admin-practice": ("Administration | Practice Exams", (
         Item("admin-practice-create", "Create Practice Exam definition"),
         Item("admin-practice-inspect", "Inspect Practice Exam definitions"),
@@ -563,6 +569,9 @@ def execute_action(screen, path, action, *, context=None):
         "new-group": new_group, "groups": manage_groups,
         "save-subset": export_subset,
     }
+    if action.startswith("practice-"):
+        from .practice_menu import execute
+        return execute(screen,path,action,context=context)
     if action.startswith("admin-"):
         from .admin_menu import execute
         return execute(screen,path,action)
@@ -663,7 +672,7 @@ def navigation_menu(name,context):
     if name=="main":
         title += " | "+context.label
         items = tuple(replace(i,detail="Select active program or appearance") if i.key=="settings" else i for i in items)
-        items = (*items[:-1],Item("administration","Administration >","Manage programs, qualifications, sources and Practice Exams"),items[-1])
+        items = (*items[:-1],Item("practice","Practice Exams >","Take, resume or inspect Practice Exams"),Item("administration","Administration >","Manage programs, qualifications, sources and Practice Exams"),items[-1])
     if name=="new":
         items = tuple(replace(i,detail="Choose qualifications, mode and options") if i.key=="configure" else
                       replace(i,detail="Amateur radio fixed subset",enabled=context.program_code==RADIO and context.multi_qualification)
@@ -726,7 +735,13 @@ def launch(path):
             return
         sid, options = result
         try:
-            run(path, sid, menu=True, **options)
+            if options.get("practice"):
+                from .practice_menu import run as run_practice
+                interactive_wrapper(run_practice,path,sid)
+            else:
+                run(path, sid, menu=True, **options)
+        except QuitApplication:
+            return
         except (ValueError, OSError, sqlite3.Error) as exc:
             interactive_wrapper(choose, "Error: " + str(exc), [Item("back", "Back")], searchable=False)
 

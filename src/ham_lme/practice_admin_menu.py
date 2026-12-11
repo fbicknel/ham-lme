@@ -90,7 +90,7 @@ def create(screen,path):
         "Fixed populations retain exact revisions; generated populations select current questions at launch.",
         "Only explicitly permitted settings may be overridden by learners.",
         "Definitions are immutable. Create a new definition to change one.",
-        "Learner delivery is not available in this development slice.",
+        "Learners take definitions through the separate Practice Exams menu.",
     ],enter="Continue"):
         return
     programs=catalog_admin.programs(path)
@@ -165,7 +165,7 @@ def create(screen,path):
     did=definitions.create_definition(path,program,codes,label,
                                       count=count if fixed is None else None,fixed_ids=fixed,**options)
     show_report(screen,"Practice definition created",[f"Definition #{did}: "+_safe(label),
-                "Saved. Learner delivery is not yet available."])
+                "Saved. Available from the learner Practice Exams menu for this program."])
 
 
 def inspect(screen,path):

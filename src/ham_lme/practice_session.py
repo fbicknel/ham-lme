@@ -1,4 +1,4 @@
-"""Internal Practice launch and persistence; no terminal/CLI delivery yet."""
+"""Practice launch, persistence and key-free learner presentation."""
 from contextlib import closing
 from dataclasses import asdict, dataclass, replace
 from datetime import date
@@ -133,7 +133,7 @@ def _launch(path,definition_id,*,overrides=None,as_of=None,fixed_legacy=False):
 
 
 def start(path,definition_id,*,overrides=None):
-    """Start one internal Practice sitting under the administrator's options."""
+    """Start one Practice sitting under the administrator's options."""
     return _launch(path,definition_id,overrides=overrides)
 
 
@@ -187,7 +187,7 @@ def status(path,sid):
                 "shuffle_questions":bool(settings["shuffle_questions"]) if settings else False,
                 "shuffle_answers":bool(settings["shuffle_answers"]) if settings else False,
                 "time_limit_seconds":settings["time_limit_seconds"] if settings else None,
-                "deadline":_deadline(settings)}
+                "deadline":_deadline(settings),"started_at":settings["started_at"] if settings else None}
 
 
 def next_question(path,sid):
@@ -226,13 +226,13 @@ def submit(path,sid,position,response,elapsed_seconds,*,timing_quality="measured
             raise ValueError("Question is not the next unanswered Practice question")
         question=_decode(row["snapshot"])
         result=_score(question,response)
-        # Avoid invalidating an in-progress adaptive session's spacing and
-        # retained session-local mastery state. No cross-category race: the
-        # overlap check and write share the same immediate transaction.
-        if not result.correct and db.execute("""SELECT 1 FROM adaptive_candidate c
+        # Block either outcome uniformly: otherwise the rejection itself
+        # would disclose correctness before the examination is complete.
+        # The overlap check and write share the same immediate transaction.
+        if db.execute("""SELECT 1 FROM adaptive_candidate c
             JOIN exam_session s ON s.id=c.session_id
             WHERE c.question_id=? AND s.completed_at IS NULL LIMIT 1""",(question.id,)).fetchone():
-            raise ValueError("Finish or discard overlapping unfinished adaptive Learning before recording incorrect Practice evidence")
+            raise ValueError("Finish or discard overlapping unfinished adaptive Learning before recording Practice evidence")
         if _expire(db,sid,session,settings):
             db.commit()
             raise ValueError("Practice time limit expired")
@@ -293,3 +293,54 @@ def discard(path,sid):
         db.execute("DELETE FROM exam_session WHERE id=?",(sid,))
         for qid in ids:
             mastery_store.rebuild(db,qid,reconcile=True)
+
+
+@dataclass(frozen=True)
+class LearnerQuestion:
+    id: int
+    wording: str
+    choices: tuple[str,...]
+    kind: str
+    figure: str | None
+
+
+def learner_question(path,sid):
+    """Expose only displayed wording/choices, not original IDs or the key."""
+    pending=next_question(path,sid)
+    if pending is None:
+        return None
+    position,q=pending
+    return position,LearnerQuestion(q.id,q.wording,tuple(c[1] for c in q.choices),
+        q.key.kind if isinstance(q,SessionChoice) else SINGLE_CHOICE,q.figure)
+
+
+def list_sittings(path):
+    """Global retained Practice history; materialize expired deadlines first."""
+    with closing(connect(path)) as db,db:
+        db.execute("BEGIN IMMEDIATE")
+        for row in db.execute("""SELECT s.id FROM exam_session s JOIN practice_session p
+            ON p.session_id=s.id WHERE s.completed_at IS NULL""").fetchall():
+            sid=row["id"]
+            _expire(db,sid,_require(db,sid),_launch_settings(db,sid))
+        return [dict(r) for r in db.execute("""SELECT s.id,p.definition_id,d.label,d.program_code,
+            s.created_at,s.completed_at,d.question_count AS total,
+            (SELECT count(*) FROM attempt a WHERE a.session_id=s.id) AS answered
+            FROM practice_session p JOIN exam_session s ON s.id=p.session_id
+            JOIN practice_definition d ON d.id=p.definition_id ORDER BY s.id DESC""")]
+
+
+def results(path,sid):
+    """Key-free final outcomes; never expose correctness during a live sitting."""
+    with closing(connect(path)) as db,db:
+        db.execute("BEGIN IMMEDIATE")
+        row=_require(db,sid)
+        _expire(db,sid,row,_launch_settings(db,sid))
+        if _require(db,sid)["completed_at"] is None:
+            raise ValueError("Practice results are available only after completion or expiry")
+        rows=[r[0] for r in db.execute("""SELECT a.correct FROM exam_question q
+            LEFT JOIN attempt a ON a.session_id=q.session_id AND a.position=q.position
+            WHERE q.session_id=? ORDER BY q.position""",(sid,))]
+        return {"id":sid,"total":len(rows),"correct":rows.count(1),
+                "incorrect":rows.count(0),"unanswered":rows.count(None),
+                "outcome":"expired" if None in rows else "completed",
+                "questions":tuple("unanswered" if v is None else "correct" if v else "incorrect" for v in rows)}
