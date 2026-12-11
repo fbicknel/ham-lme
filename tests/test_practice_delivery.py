@@ -236,3 +236,38 @@ def test_results_history_materializes_expiry_and_remains_global(fixture,monkeypa
 
 def test_display_sanitizes_terminal_control_characters():
     assert ui._text("text\x1b[2J\u202e\nnext")=="text [2J \nnext"
+
+
+def test_figure_viewer_lifecycle_and_deadline(fixture,monkeypatch):
+    from dataclasses import replace
+    path,ids=fixture
+    clock=[1000.]
+    monkeypatch.setattr(practice,"_now",lambda:clock[0])
+    sid=practice.start(path,define(path,ids,time_limit_seconds=10))
+    original=practice.learner_question
+    def question(path,sid):
+        pending=original(path,sid)
+        return (pending[0],replace(pending[1],figure="T1")) if pending else None
+    monkeypatch.setattr(practice,"learner_question",question)
+    calls=[]
+    class Backend:
+        def __enter__(self): return self
+        def __exit__(self,*args): calls.append("backend closed")
+        def check_available(self): calls.append("checked")
+    class Figures:
+        def __init__(self,backend): pass
+        def __enter__(self): return self
+        def __exit__(self,*args): self.close_all()
+        def close_all(self): calls.append("figures closed")
+        def show(self,path,q):
+            assert q.id==ids[0] and q.figure=="T1"
+            assert not hasattr(q,"key")
+            calls.append("shown")
+            clock[0]=1010.
+    monkeypatch.setattr(ui,"DesktopViewer",Backend)
+    monkeypatch.setattr(ui,"FigureManager",Figures)
+    monkeypatch.setattr(ui,"show_report",lambda *a,**kw:True)
+    ui.run(Screen([curses.KEY_F2]),path,sid)
+    assert calls[:2]==["checked","shown"] and calls[-1]=="backend closed"
+    assert practice.results(path,sid)["outcome"]=="expired"
+    assert practice.load_attempts(path,sid)==[]
