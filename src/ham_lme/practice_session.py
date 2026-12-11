@@ -251,6 +251,20 @@ def submit(path,sid,position,response,elapsed_seconds,*,timing_quality="measured
         return result
 
 
+def _read_attempt(q,row):
+    if isinstance(q,SessionChoice):
+        positions=tuple(json.loads(row["displayed_positions"]))
+        originals=tuple(json.loads(row["original_ids"]))
+    else:
+        positions=("ABCD".index(row["displayed_choice"])+1,)
+        originals=(row["original_choice"],)
+    scored=_score(q,ChoiceResponse(positions))
+    if (row["confidence"] is not None or scored.displayed_positions!=positions
+            or scored.original_ids!=originals or scored.correct!=bool(row["correct"])):
+        raise ValueError("Inconsistent Practice attempt evidence")
+    return scored
+
+
 def load_attempts(path,sid):
     with closing(connect(path)) as db:
         db.execute("BEGIN")
@@ -261,16 +275,7 @@ def load_attempts(path,sid):
             LEFT JOIN typed_attempt t ON t.session_id=a.session_id AND t.position=a.position
             WHERE a.session_id=? ORDER BY a.position""",(sid,)):
             q=_decode(row["snapshot"])
-            if isinstance(q,SessionChoice):
-                positions=tuple(json.loads(row["displayed_positions"]))
-                originals=tuple(json.loads(row["original_ids"]))
-            else:
-                positions=("ABCD".index(row["displayed_choice"])+1,)
-                originals=(row["original_choice"],)
-            scored=_score(q,ChoiceResponse(positions))
-            if (row["confidence"] is not None or scored.displayed_positions!=positions
-                    or scored.original_ids!=originals or scored.correct!=bool(row["correct"])):
-                raise ValueError("Inconsistent Practice attempt evidence")
+            scored=_read_attempt(q,row)
             result.append(scored)
         return result
 
@@ -314,7 +319,7 @@ def learner_question(path,sid):
         q.key.kind if isinstance(q,SessionChoice) else SINGLE_CHOICE,q.figure)
 
 
-def list_sittings(path):
+def list_sittings(path, *, include_archived=False):
     """Global retained Practice history; materialize expired deadlines first."""
     with closing(connect(path)) as db,db:
         db.execute("BEGIN IMMEDIATE")
@@ -323,10 +328,11 @@ def list_sittings(path):
             sid=row["id"]
             _expire(db,sid,_require(db,sid),_launch_settings(db,sid))
         return [dict(r) for r in db.execute("""SELECT s.id,p.definition_id,d.label,d.program_code,
-            s.created_at,s.completed_at,d.question_count AS total,
+            s.created_at,s.completed_at,s.archived_at,d.question_count AS total,
             (SELECT count(*) FROM attempt a WHERE a.session_id=s.id) AS answered
             FROM practice_session p JOIN exam_session s ON s.id=p.session_id
-            JOIN practice_definition d ON d.id=p.definition_id ORDER BY s.id DESC""")]
+            JOIN practice_definition d ON d.id=p.definition_id
+            WHERE (? OR s.archived_at IS NULL) ORDER BY s.id DESC""",(int(include_archived),))]
 
 
 def results(path,sid):
@@ -344,3 +350,59 @@ def results(path,sid):
                 "incorrect":rows.count(0),"unanswered":rows.count(None),
                 "outcome":"expired" if None in rows else "completed",
                 "questions":tuple("unanswered" if v is None else "correct" if v else "incorrect" for v in rows)}
+
+
+@dataclass(frozen=True)
+class ReviewQuestion:
+    question: LearnerQuestion
+    selected: tuple[int,...]
+    correct_positions: tuple[int,...]
+    outcome: str
+
+
+def review_question(path,sid,position):
+    """Read one frozen presentation only after the sitting has ended."""
+    if type(position) is not int or not 0<=position<10000:
+        raise ValueError("Invalid Practice review position")
+    with closing(connect(path)) as db,db:
+        db.execute("BEGIN IMMEDIATE")
+        sitting=_require(db,sid)
+        _expire(db,sid,sitting,_launch_settings(db,sid))
+        if _require(db,sid)["completed_at"] is None:
+            raise ValueError("Practice review is available only after completion or expiry")
+        row=db.execute("""SELECT q.snapshot,a.session_id AS answered_session,
+            a.displayed_choice,a.original_choice,a.confidence,a.correct,
+            t.displayed_positions,t.original_ids
+            FROM exam_question q LEFT JOIN attempt a
+                ON a.session_id=q.session_id AND a.position=q.position
+            LEFT JOIN typed_attempt t ON t.session_id=q.session_id AND t.position=q.position
+            WHERE q.session_id=? AND q.position=?""",(sid,position)).fetchone()
+        if row is None:
+            raise ValueError("Unknown Practice review position")
+        q=_decode(row["snapshot"])
+        key=q.key if isinstance(q,SessionChoice) else ChoiceKey(SINGLE_CHOICE,(q.correct_choice,))
+        correct=tuple(i for i,c in enumerate(q.choices,1) if c[0] in key.correct_ids)
+        selected=()
+        outcome="unanswered"
+        if row["answered_session"] is not None:
+            attempt=_read_attempt(q,row)
+            selected=attempt.displayed_positions
+            outcome="correct" if attempt.correct else "incorrect"
+        return ReviewQuestion(LearnerQuestion(q.id,q.wording,tuple(c[1] for c in q.choices),
+            key.kind,q.figure),selected,correct,outcome)
+
+
+def archive(path,sid,*,archived=True):
+    """Hide or restore completed sittings without changing learner evidence."""
+    if type(archived) is not bool:
+        raise ValueError("Invalid archive option")
+    with closing(connect(path)) as db,db:
+        db.execute("BEGIN IMMEDIATE")
+        row=_require(db,sid)
+        _expire(db,sid,row,_launch_settings(db,sid))
+        if _require(db,sid)["completed_at"] is None:
+            raise ValueError("Complete or let the Practice sitting expire before archiving")
+        if archived:
+            db.execute("UPDATE exam_session SET archived_at=COALESCE(archived_at,CURRENT_TIMESTAMP) WHERE id=?",(sid,))
+        else:
+            db.execute("UPDATE exam_session SET archived_at=NULL WHERE id=?",(sid,))
