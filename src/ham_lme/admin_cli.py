@@ -28,6 +28,24 @@ def configure(parser):
         command.add_argument("program")
         command.add_argument("code")
         command.add_argument("label")
+    practice=commands.add_parser("practice",help="Manage Practice Exam definitions (delivery not yet available)").add_subparsers(dest="admin_action",required=True)
+    practice_list=practice.add_parser("list")
+    practice_list.add_argument("--program")
+    practice_inspect=practice.add_parser("inspect")
+    practice_inspect.add_argument("definition_id",type=int)
+    definition=practice.add_parser("create")
+    definition.add_argument("program")
+    definition.add_argument("label")
+    definition.add_argument("--qualification",action="append",required=True)
+    population=definition.add_mutually_exclusive_group(required=True)
+    population.add_argument("--count",type=int)
+    population.add_argument("--question-id",action="append",type=int,help="Exact eligible revision ID; repeat for fixed population")
+    definition.add_argument("--synthetic",action="store_true")
+    definition.add_argument("--shuffle-questions",action="store_true")
+    definition.add_argument("--shuffle-answers",action="store_true")
+    definition.add_argument("--seconds",type=int)
+    definition.add_argument("--allow-override",action="append",default=[],
+                            choices=("shuffle_questions","shuffle_answers","time_limit_seconds"))
     source=commands.add_parser("source").add_subparsers(dest="admin_action",required=True)
     source.add_parser("list")
     inspect=source.add_parser("inspect")
@@ -89,6 +107,18 @@ def execute(args):
         else:
             scope.rename_qualification(path,args.program,args.code,args.label)
         result={"program":args.program,"qualification":args.code,"action":action}
+    elif area=="practice":
+        from .practice_definition import create_definition, list_definitions, inspect_definition
+        if action=="list":
+            result=list_definitions(path,program_code=args.program)
+        elif action=="inspect":
+            result=inspect_definition(path,args.definition_id)
+        else:
+            did=create_definition(path,args.program,args.qualification,args.label,
+                count=args.count,fixed_ids=args.question_id,synthetic=args.synthetic,
+                shuffle_questions=args.shuffle_questions,shuffle_answers=args.shuffle_answers,
+                time_limit_seconds=args.seconds,allow_overrides=args.allow_override)
+            result=inspect_definition(path,did)
     elif area=="source":
         if action=="list":
             result=inventory.sources(path)
