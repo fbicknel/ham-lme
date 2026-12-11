@@ -3,6 +3,12 @@ import curses
 import pytest
 
 from ham_lme import appearance_menu, menu
+
+
+@pytest.fixture(autouse=True)
+def isolated_navigation_context(monkeypatch):
+    # Selector-only tests use an abstract menu without a learner database.
+    monkeypatch.setattr(menu,"active_context",lambda path:None)
 from ham_lme.appearance import Appearance, load_appearance, save_appearance
 from ham_lme.menu_layout import adjacent_frame, cascade_frame
 from ham_lme.menu_navigation import MenuNavigation

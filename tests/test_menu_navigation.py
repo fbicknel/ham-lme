@@ -3,6 +3,12 @@ import curses
 import pytest
 
 from ham_lme import menu
+
+
+@pytest.fixture(autouse=True)
+def isolated_navigation_context(monkeypatch):
+    # Selector-only tests use an abstract menu without a learner database.
+    monkeypatch.setattr(menu,"active_context",lambda path:None)
 from ham_lme.menu_navigation import MenuNavigation
 from ham_lme.selector import Item, Selection, choose
 

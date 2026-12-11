@@ -46,6 +46,12 @@ def main(argv=None):
     sessions = commands.add_parser("list", aliases=["sessions"], help="List retained examinations")
     sessions.add_argument("--json", action="store_true", help="Machine-readable JSON output")
     sessions.add_argument("--all", action="store_true", help="Include archived examinations")
+    sessions.add_argument("--program",help="Filter history by program; omitted means global history")
+    program = commands.add_parser("program",help="Inspect or select active Learning program")
+    program_commands = program.add_subparsers(dest="program_command",required=True)
+    program_commands.add_parser("list")
+    program_select = program_commands.add_parser("select")
+    program_select.add_argument("code")
     rename = commands.add_parser("rename", help="Rename an examination")
     rename.add_argument("session")
     names = rename.add_mutually_exclusive_group(required=True)
@@ -85,7 +91,10 @@ def main(argv=None):
     exam = commands.add_parser("exam")
     exam.add_argument("--name")
     exam.add_argument("--questions",type=int,default=10)
-    exam.add_argument("--classes",default="T,G,E")
+    exam.add_argument("--program",help="Override active program for this examination only")
+    scope_args = exam.add_mutually_exclusive_group()
+    scope_args.add_argument("--classes",help="Legacy radio qualification codes (T,G,E)")
+    scope_args.add_argument("--qualifications",help="Comma-separated exact qualification codes")
     exam.add_argument("--synthetic",action="store_true")
     exam.add_argument("--seed",type=int)
     exam.add_argument("--plan",type=Path)
@@ -217,7 +226,24 @@ def main(argv=None):
                 from .menu import launch
                 launch(args.db)
                 return
+            if args.command == "program":
+                from .program_scope import select_program,active_scope
+                from .catalog import programs
+                if args.program_command=="select":
+                    scope=select_program(args.db,args.code)
+                    print(f"Active program: {scope.program_code}")
+                else:
+                    with closing(connect(args.db)) as db:
+                        scope=active_scope(db)
+                        for p in programs(db):
+                            print(f"{'*' if p.code==scope.program_code else ' '} {p.code}: {p.label}")
+                return
             if args.command == "group":
+                from .learning_context import read_context
+                from .program_scope import RADIO
+                context=read_context(args.db)
+                if context.program_code!=RADIO or not context.multi_qualification:
+                    raise ValueError("Radio coverage groups require Amateur radio with combined qualifications enabled")
                 from .groups import generate_group, group_details
                 gid = generate_group(args.db, args.name, args.questions,
                     args.classes.upper().split(","), coverage=args.coverage,
@@ -241,6 +267,10 @@ def main(argv=None):
                 return
             if args.command in ("list", "sessions"):
                 rows = list_sessions(args.db,include_archived=args.all)
+                if args.program is not None:
+                    from .session_scope import session_ids_for_program
+                    ids=set(session_ids_for_program(args.db,args.program,include_archived=args.all))
+                    rows=[r for r in rows if r["id"] in ids]
                 if args.json:
                     print(json.dumps(rows, indent=2))
                     return
@@ -335,37 +365,55 @@ def main(argv=None):
                 if (args.weak or args.due or args.unseen) and not adaptive:
                     raise ValueError('Focused examinations require --adaptive')
                 config = load_config() if adaptive else None
-                if args.subset:
-                    if plan or args.weak or args.due or args.unseen or args.synthetic:
-                        raise ValueError("Subset cannot be combined with plan, focus or synthetic selection")
-                    from .subsets import load_subset
-                    questions = load_subset(args.db,args.subset,seed=args.seed)
-                else:
-                    questions = select_questions(args.db,plan.questions if plan else args.questions,
-                    plan.classes if plan else args.classes.upper().split(","),
-                    synthetic=args.synthetic,seed=args.seed,
-                    shuffle_questions=plan.randomize_questions if plan else True,
-                    shuffle_answers=plan.randomize_answers if plan else True,
-                    include=plan.include if plan else (), quotas=plan.quotas if plan else None,
-                    weak=args.weak, due=args.due, unseen=args.unseen,
-                    coverage_first=adaptive and not (args.weighted or args.weak or args.due or args.unseen),
-                    retention_at=datetime.now(timezone.utc) if adaptive else None,
-                    **({'retention_policy': config.retention} if config else {}))
+                from .learning_context import read_context,resolve_qualifications
+                from .program_scope import RADIO,validate_selection
+                from .scoped_learning import create_scoped_session
+                context=read_context(args.db,args.program)
+                if args.classes is not None and context.program_code!=RADIO:
+                    raise ValueError("--classes is radio-only; use --qualifications")
                 if adaptive:
                     policy = policy or config.policy
                     if args.until_mastered:
-                        policy = Policy(policy.backoff, None)
+                        policy = Policy(policy.backoff,None)
                     elif args.max_mastery_cycles is not None:
-                        if args.max_mastery_cycles < 1:
+                        if args.max_mastery_cycles<1:
                             raise ValueError("Cycle budget must be positive")
-                        policy = Policy(policy.backoff, args.max_mastery_cycles)
-                    wider = [] if args.subset else select_questions(args.db,None,
-                        plan.classes if plan else args.classes.upper().split(","),
-                        synthetic=args.synthetic,shuffle_questions=False,shuffle_answers=False)
-                    sid = create_session(args.db,questions,adaptive=True,mastery_policy=policy,
+                        policy = Policy(policy.backoff,args.max_mastery_cycles)
+                if plan or args.subset:
+                    if context.program_code!=RADIO or args.qualifications is not None:
+                        raise ValueError("Legacy plans and subsets require the Amateur radio program")
+                    if args.subset:
+                        if plan or args.weak or args.due or args.unseen or args.synthetic:
+                            raise ValueError("Subset cannot be combined with plan, focus or synthetic selection")
+                        from .subsets import load_subset
+                        questions=load_subset(args.db,args.subset,seed=args.seed)
+                        codes=tuple(dict.fromkeys(q.license_class for q in questions))
+                    else:
+                        codes=plan.classes
+                    with closing(connect(args.db)) as db:
+                        validate_selection(db,codes,program_code=RADIO)
+                    if not args.subset:
+                        questions=select_questions(args.db,plan.questions,codes,
+                            synthetic=args.synthetic,seed=args.seed,
+                            shuffle_questions=plan.randomize_questions,shuffle_answers=plan.randomize_answers,
+                            include=plan.include,quotas=plan.quotas,
+                            weak=args.weak,due=args.due,unseen=args.unseen,
+                            coverage_first=adaptive and not (args.weighted or args.weak or args.due or args.unseen),
+                            retention_at=datetime.now(timezone.utc) if adaptive else None,
+                            **({'retention_policy':config.retention} if config else {}))
+                    wider=select_questions(args.db,None,codes,synthetic=args.synthetic,
+                        shuffle_questions=False,shuffle_answers=False) if adaptive and not args.subset else ()
+                    sid=create_session(args.db,questions,adaptive=adaptive,mastery_policy=policy if adaptive else None,
                         wider=wider,shuffle_answers=plan.randomize_answers if plan else True,name=args.name)
                 else:
-                    sid = create_session(args.db,questions,name=args.name)
+                    codes=resolve_qualifications(context,args.classes.upper() if args.classes is not None else args.qualifications)
+                    sid=create_scoped_session(args.db,args.questions,codes,program_code=context.program_code,
+                        synthetic=args.synthetic,seed=args.seed,adaptive=adaptive,
+                        mastery_policy=policy if adaptive else None,name=args.name,
+                        weak=args.weak,due=args.due,unseen=args.unseen,
+                        coverage_first=adaptive and not (args.weighted or args.weak or args.due or args.unseen),
+                        retention_at=datetime.now(timezone.utc) if adaptive else None,
+                        **({'retention_policy':config.retention} if config else {}))
             elif args.command == "review":
                 sid = review_session(args.db, resolve_session(args.db,args.session) if args.session is not None else None, outstanding=args.outstanding,name=args.name,
                     retention_policy=load_config().retention, weak=args.weak, due=args.due)
