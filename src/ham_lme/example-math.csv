@@ -1,0 +1,15 @@
+question_id,question_revision,wording,answer_kind,choice_id,choice_text,correct,source_reference,shuffle_safe
+math-add,1,What is 7 + 5?,single-choice,a,10,false,Demo arithmetic,true
+math-add,1,What is 7 + 5?,single-choice,b,12,true,Demo arithmetic,true
+math-add,1,What is 7 + 5?,single-choice,c,14,false,Demo arithmetic,true
+math-even,1,Select all even numbers.,multiple-selection,a,2,true,Demo number properties,true
+math-even,1,Select all even numbers.,multiple-selection,b,3,false,Demo number properties,true
+math-even,1,Select all even numbers.,multiple-selection,c,4,true,Demo number properties,true
+math-even,1,Select all even numbers.,multiple-selection,d,7,false,Demo number properties,true
+math-zero,1,Zero is an even integer.,single-choice,true,True,true,Demo shared question,false
+math-zero,1,Zero is an even integer.,single-choice,false,False,false,Demo shared question,false
+math-prime,1,Select all prime numbers.,multiple-selection,a,1,false,Demo number properties,true
+math-prime,1,Select all prime numbers.,multiple-selection,b,2,true,Demo number properties,true
+math-prime,1,Select all prime numbers.,multiple-selection,c,4,false,Demo number properties,true
+math-prime,1,Select all prime numbers.,multiple-selection,d,5,true,Demo number properties,true
+math-prime,1,Select all prime numbers.,multiple-selection,e,9,false,Demo number properties,true
