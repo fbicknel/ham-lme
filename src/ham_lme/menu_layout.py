@@ -1,7 +1,7 @@
 """Geometry for framed navigation menus, independent of curses and domain data."""
 
 from dataclasses import dataclass, replace
-import textwrap
+from .terminal_text import clip, pad, wrap, columns
 from .box_drawing import UNICODE
 
 
@@ -41,7 +41,7 @@ def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=
 
     def add(y, x, text, role="normal"):
         if 0 <= y < height and 0 <= x < usable:
-            lines.append(MenuLine(y, x, text[:usable - x], role))
+            lines.append(MenuLine(y, x, clip(text,usable-x), role))
 
     count = max(1, len(state.visible))
     footer = ("Up/Down move (j/k) | Right/l open | Left/h back | Enter | Esc/Q | ^Q quit"
@@ -80,14 +80,14 @@ def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=
     def border(y, label="", left_corner=None, right_corner=None):
         left_corner = glyphs.tl if left_corner is None else left_corner
         right_corner = glyphs.tr if right_corner is None else right_corner
-        label = (" " + label + " ")[:max(0, inside - 2)] if label else ""
-        before = (inside - len(label)) // 2
+        label = clip(" " + label + " ",max(0,inside-2)) if label else ""
+        before = (inside - columns(label)) // 2
         add(y, left, left_corner + glyphs.horizontal * before + label +
-            glyphs.horizontal * (inside - before - len(label)) + right_corner, "title")
+            glyphs.horizontal * (inside - before - columns(label)) + right_corner, "title")
 
     def body(y, text="", role="normal"):
         add(y, left, glyphs.vertical)
-        add(y, left + 1, text[:inside].ljust(inside), role)
+        add(y, left + 1, pad(text,inside), role)
         add(y, left + frame_width - 1, glyphs.vertical)
 
     border(top, title)
@@ -245,7 +245,7 @@ def data_frame(state, title, height, width, *, searchable=True, searching=False,
 
     def add(y, x, text, role="normal"):
         if 0 <= y < height and 0 <= x < usable:
-            lines.append(MenuLine(y, x, text[:usable-x], role))
+            lines.append(MenuLine(y, x, clip(text,usable-x), role))
 
     def label(item):
         check = ("[x] " if item.key in state.selected else "[ ] ") if state.multiple else ""
@@ -307,14 +307,14 @@ def data_frame(state, title, height, width, *, searchable=True, searching=False,
     inside = frame_width - 2
 
     def border(y, a, b, caption=""):
-        caption = (" " + caption + " ")[:inside-2] if caption else ""
-        before = (inside - len(caption)) // 2
+        caption = clip(" " + caption + " ",inside-2) if caption else ""
+        before = (inside - columns(caption)) // 2
         add(y, left, a + glyphs.horizontal * before + caption +
-            glyphs.horizontal * (inside - before - len(caption)) + b, "title")
+            glyphs.horizontal * (inside - before - columns(caption)) + b, "title")
 
     def body(y, text="", style="normal"):
         add(y, left, glyphs.vertical)
-        add(y, left+1, text[:inside].ljust(inside), style)
+        add(y, left+1, pad(text,inside), style)
         add(y, left+frame_width-1, glyphs.vertical)
 
     border(top, glyphs.tl, glyphs.tr, title)
@@ -358,7 +358,7 @@ def input_frame(title, rows, focus, offset, height, width, *, guidance,
 
     def add(y, x, text, role="normal"):
         if 0 <= y < height and 0 <= x < usable:
-            lines.append(MenuLine(y, x, text[:usable-x], role))
+            lines.append(MenuLine(y, x, clip(text,usable-x), role))
 
     def label(n, limit):
         prefix, value = rows[n]
@@ -403,14 +403,14 @@ def input_frame(title, rows, focus, offset, height, width, *, guidance,
     top = (height-len(guidance)-panel_height)//2
 
     def border(y, a, b, caption=""):
-        caption = (" " + caption + " ")[:inside-2] if caption else ""
-        before = (inside-len(caption))//2
+        caption = clip(" " + caption + " ",inside-2) if caption else ""
+        before = (inside-columns(caption))//2
         add(y, left, a + glyphs.horizontal*before + caption +
-            glyphs.horizontal*(inside-before-len(caption)) + b, "title")
+            glyphs.horizontal*(inside-before-columns(caption)) + b, "title")
 
     def body(y, text="", role="normal"):
         add(y, left, glyphs.vertical)
-        add(y, left+1, text[:inside].ljust(inside), role)
+        add(y, left+1, pad(text,inside), role)
         add(y, left+panel_width-1, glyphs.vertical)
 
     border(top, glyphs.tl, glyphs.tr, title)
@@ -443,13 +443,13 @@ def message_frame(title, messages, offset, height, width, *, guidance,
     framed = usable >= 16 and height >= 6 + len(pinned)
     panel_width = min(usable, 72) if framed else usable
     inside = panel_width - 2 if framed else panel_width
-    wrapped = [part for message in messages for line in message.split("\n") for part in
-               (textwrap.wrap(line, width=inside, break_on_hyphens=False) or [""])] or [""]
+    wrapped = [part for message in messages for part in
+               wrap(message,inside,break_on_hyphens=False)] or [""]
     lines = []
 
     def add(y, x, text, role="normal"):
         if 0 <= y < height and 0 <= x < usable:
-            lines.append(MenuLine(y, x, text[:usable-x], role))
+            lines.append(MenuLine(y, x, clip(text,usable-x), role))
 
     if framed:
         page = max(1, height - 3 - len(pinned))
@@ -458,16 +458,16 @@ def message_frame(title, messages, offset, height, width, *, guidance,
         panel_height = len(visible)+len(pinned)+2
         left = (usable-panel_width)//2
         top = (height-1-panel_height)//2
-        caption = (" " + title + " ")[:inside-2]
-        before = (inside-len(caption))//2
+        caption = clip(" " + title + " ",inside-2)
+        before = (inside-columns(caption))//2
         add(top, left, glyphs.tl + glyphs.horizontal*before + caption +
-            glyphs.horizontal*(inside-before-len(caption)) + glyphs.tr, "title")
+            glyphs.horizontal*(inside-before-columns(caption)) + glyphs.tr, "title")
 
         for n, (value, role) in enumerate(
                 [(line, "normal") for line in visible]+list(pinned)):
             y = top+1+n
             add(y, left, glyphs.vertical)
-            add(y, left+1, value[:inside].ljust(inside), role)
+            add(y, left+1, pad(value,inside), role)
             add(y, left+panel_width-1, glyphs.vertical)
         add(top+panel_height-1, left,
             glyphs.bl+glyphs.horizontal*inside+glyphs.br, "title")

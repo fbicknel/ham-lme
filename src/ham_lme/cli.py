@@ -1,6 +1,7 @@
 import sys
 """Command-line entry point for local examinations."""
 import argparse
+from .terminal_text import SafeArgumentParser, safe_print
 import json
 from importlib.metadata import version as package_version
 import sqlite3
@@ -21,7 +22,7 @@ from .config import load_config, initialize_config, config_path
 from .paths import database_path
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="ham-lme")
+    parser = SafeArgumentParser(prog="ham-lme")
     parser.add_argument("--version", action="version", version="%(prog)s " + package_version("ham-lme"))
     parser.add_argument("--db", type=Path, default=database_path(), help="Database file (default: %(default)s)")
     commands = parser.add_subparsers(dest="command")
@@ -210,13 +211,13 @@ def main(argv=None):
         if args.command in ("init","seed-demo"):
             args.db.parent.mkdir(parents=True,exist_ok=True)
             if args.command == "init":
-                print("Applied migrations:",migrate(args.db))
-                print("Database:", args.db)
+                safe_print("Applied migrations:",migrate(args.db))
+                safe_print("Database:", args.db)
                 initialize_config()
-                print("Configuration:", config_path())
+                safe_print("Configuration:", config_path())
             else:
                 seed(args.db)
-                print("Synthetic questions seeded:",args.db)
+                safe_print("Synthetic questions seeded:",args.db)
         else:
             if not args.db.is_file():
                 raise ValueError(f"Database does not exist: {args.db}; run ham-lme --db {args.db} init")
@@ -238,12 +239,12 @@ def main(argv=None):
                 from .catalog import programs
                 if args.program_command=="select":
                     scope=select_program(args.db,args.code)
-                    print(f"Active program: {scope.program_code}")
+                    safe_print(f"Active program: {scope.program_code}")
                 else:
                     with closing(connect(args.db)) as db:
                         scope=active_scope(db)
                         for p in programs(db):
-                            print(f"{'*' if p.code==scope.program_code else ' '} {p.code}: {p.label}")
+                            safe_print(f"{'*' if p.code==scope.program_code else ' '} {p.code}: {p.label}")
                 return
             if args.command == "group":
                 from .learning_context import read_context
@@ -257,7 +258,7 @@ def main(argv=None):
                     adaptive=args.adaptive, synthetic=args.synthetic, seed=args.seed,
                     mastery_policy=load_config().policy if args.adaptive else None)
                 details = group_details(args.db, gid)
-                print(f"Group {gid}: {details['name']} — {len(details['session_ids'])} examinations, {len(details['target_ids'])} questions")
+                safe_print(f"Group {gid}: {details['name']} — {len(details['session_ids'])} examinations, {len(details['target_ids'])} questions")
                 return
             if args.command == "pool":
                 pool_cli.execute(args)
@@ -270,7 +271,7 @@ def main(argv=None):
                     discard_session(args.db,sid)
                 else:
                     archive_session(args.db,sid,args.command == "archive")
-                print(f"Examination {sid}: {args.command} complete")
+                safe_print(f"Examination {sid}: {args.command} complete")
                 return
             if args.command in ("list", "sessions"):
                 rows = list_sessions(args.db,include_archived=args.all)
@@ -282,18 +283,18 @@ def main(argv=None):
                     print(json.dumps(rows, indent=2))
                     return
                 if not rows:
-                    print("No retained examinations.")
+                    safe_print("No retained examinations.")
                     return
-                print(f"{'ID':>5}  {'Started (local)':19}  {'Status':10}  {'Population':>10}  {'Answered':>8}  Mastery  Source  Name")
+                safe_print(f"{'ID':>5}  {'Started (local)':19}  {'Status':10}  {'Population':>10}  {'Answered':>8}  Mastery  Source  Name")
                 for row in rows:
                     status = "Completed" if row["completed"] else "Unfinished"
                     if row["archived"]:
                         status = "Archived"
                     mastery = "-" if row["mastered"] is None else f"{row['mastered']}/{row['population']}"
-                    print(f"{row['id']:>5}  {row['created']:19}  {status:10}  {row['population']:>10}  {row['answered']:>8}  {mastery:7}  {row['source_session_id'] or '-'}  {row['name'] or '-'}")
+                    safe_print(f"{row['id']:>5}  {row['created']:19}  {status:10}  {row['population']:>10}  {row['answered']:>8}  {mastery:7}  {row['source_session_id'] or '-'}  {row['name'] or '-'}")
                 return
             if args.command == "export":
-                print(export_session(args.db,resolve_session(args.db,args.session),args.output))
+                safe_print(export_session(args.db,resolve_session(args.db,args.session),args.output))
                 return
             if args.command == "analyze":
                 from .analytics import scheduling, print_scheduling
@@ -327,14 +328,14 @@ def main(argv=None):
                         JOIN mastery_event m ON m.session_id=e.session_id AND m.position=e.position
                         WHERE m.status='mastered'""").fetchall()
                     states = [(r, reconstruct(history(db, r["id"]), policy)) for r in rows]
-                print("Question  Revision ID  Interval (days)  Retention  Due (UTC)  Status")
+                safe_print("Question  Revision ID  Interval (days)  Retention  Due (UTC)  Status")
                 for row, state in sorted(
                         ((r, s) for r, s in states if s is not None),
                         key=lambda pair: pair[1].due_at):
                     due = state.due(at)
                     if args.due and not due:
                         continue
-                    print(f"{row['official_id']}  {row['id']}  {state.interval_days:.2f}  "
+                    safe_print(f"{row['official_id']}  {row['id']}  {state.interval_days:.2f}  "
                           f"{state.estimated_retention(at, policy):.1%}  "
                           f"{state.due_at.isoformat()}  {'due' if due else 'scheduled'}")
                 return
@@ -343,10 +344,10 @@ def main(argv=None):
                 from .instruction import list_articles
                 if args.instruction_command == "export-questions":
                     export_questions(args.db, args.output)
-                    print(f"Questions exported: {args.output}")
+                    safe_print(f"Questions exported: {args.output}")
                 elif args.instruction_command == "import":
                     aid, revision = import_article(args.db, args.source)
-                    print(f"Imported article {aid} revision {revision}")
+                    safe_print(f"Imported article {aid} revision {revision}")
                 elif args.instruction_command == "pending-reviews":
                     from .instruction_reconcile import pending_reviews
                     print(json.dumps(pending_reviews(args.db), indent=2))
@@ -355,15 +356,15 @@ def main(argv=None):
                     resolve_review(args.db, args.revision_id, args.old_question_id,
                                    args.pool_id, target_question_id=args.target,
                                    reviewer=args.reviewer, notes=args.notes)
-                    print("Association review recorded")
+                    safe_print("Association review recorded")
                 else:
                     for article in list_articles(args.db):
-                        print(f"{article['article_id']} r{article['revision']} [{article['status']}] {article['title']}")
+                        safe_print(f"{article['article_id']} r{article['revision']} [{article['status']}] {article['title']}")
                 return
             if args.command == "save-subset":
                 from .subsets import save_subset
                 save_subset(args.db, resolve_session(args.db,args.session), args.output)
-                print(f"Subset saved: {args.output}")
+                safe_print(f"Subset saved: {args.output}")
                 return
             if args.command == "exam":
                 plan = load_plan(args.plan) if args.plan else None
@@ -446,11 +447,11 @@ def main(argv=None):
                 if "show_active_mastery" in saved:
                     options["show_active_mastery"] = saved["show_active_mastery"]
             if run(args.db,sid,**options) == 'discarded':
-                print(f'Session discarded (examination {sid})')
+                safe_print(f'Session discarded (examination {sid})')
                 return
-            print(f"Examination {sid}; resume with: ham-lme --db {args.db} resume {sid}")
+            safe_print(f"Examination {sid}; resume with: ham-lme --db {args.db} resume {sid}")
     except NoEligibleQuestions as exc:
-        print(str(exc))
+        safe_print(str(exc))
         return
     except (ValueError, OSError, sqlite3.Error) as exc:
         parser.error(str(exc))

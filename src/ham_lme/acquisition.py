@@ -12,6 +12,7 @@ import errno
 import ssl
 import sys
 import time
+from .terminal_text import safe_print
 from http.client import IncompleteRead, RemoteDisconnected
 from urllib.parse import urljoin, urlsplit, unquote, quote, urlunsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
@@ -129,7 +130,7 @@ def acquire(url, cache, *, force=False, opener=urlopen):
             if attempt == 3 or not transient(exc):
                 raise
             delay = 2 ** (attempt - 1)
-            print(f"Download attempt {attempt}/3 failed: {exc}; retrying in {delay}s",
+            safe_print(f"Download attempt {attempt}/3 failed: {exc}; retrying in {delay}s",
                   file=sys.stderr, flush=True)
             time.sleep(delay)
 

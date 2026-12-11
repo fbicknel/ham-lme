@@ -1,6 +1,7 @@
 """Global quit handling for menu input, separate from examination actions."""
 import curses
 from .box_drawing import box_glyphs
+from .terminal_text import pad, write
 
 
 class QuitApplication(Exception):
@@ -14,7 +15,7 @@ BACKSPACE = ("\b", "\x7f", curses.KEY_BACKSPACE)
 def _line(screen, y, text, attr=0):
     h, w = screen.getmaxyx()
     if 0 <= y < h and w > 1:
-        screen.addnstr(y, 0, text.ljust(w - 1), w - 1, attr)
+        write(screen,y,0,pad(text,w-1),w-1,attr)
 
 
 def draw_quit_dialog(screen, yes, attributes=None):
