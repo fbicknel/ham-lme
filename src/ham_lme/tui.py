@@ -70,10 +70,10 @@ def evaluation_lines(a):
                       else " [incorrect, selected]" if i in chosen else "")
             lines[4+2*(i-1)] += marker
         return [f"{a.question.official_id} | Qualification {a.question.license_class}",
-                *lines,"",
                 f"Your answer: {','.join(map(str,a.displayed_positions))} ({a.confidence})",
                 f"Correct answer: {','.join(map(str,correct))}",
-                "CORRECT" if a.correct else "INCORRECT"]
+                "CORRECT" if a.correct else "INCORRECT",
+                *lines]
     correct = next(letter for letter,choice in zip("ABCD",a.question.choices)
                    if choice[0] == a.question.correct_choice)
     return [f"{a.question.official_id} | Class {a.question.license_class}",
@@ -88,7 +88,7 @@ def evaluation_styles(a, lines, width, good, bad):
     typed = isinstance(a,TypedAttempt)
     correct = set(_correct_positions(a))
     chosen = set(a.displayed_positions) if typed else {ord(a.displayed_choice)-ord("A")+1}
-    first = 7 if typed else 5  # two pane header rows, identity, question lines
+    first = 10 if typed else 5  # two pane header rows, identity, question lines
     rows = {first+2*(i-1):i for i in range(1,len(a.question.choices)+1)}
     styles = {}
     index = 0
@@ -267,7 +267,8 @@ def wrap_lines(lines, width):
     result = []
     for line in lines:
         for paragraph in line.split("\n"):
-            indent = "   " if width > 4 and re.match(r"^[A-D]\. ",paragraph) else ""
+            prefix = re.match(r"^(?:[A-D]|[1-9][0-9]*)\. ",paragraph)
+            indent = " " * len(prefix[0]) if prefix and width > len(prefix[0])+1 else ""
             result.extend(textwrap.wrap(paragraph,width=width,subsequent_indent=indent) or [""])
     return result
 

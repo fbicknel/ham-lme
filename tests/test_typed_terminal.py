@@ -77,15 +77,16 @@ def test_numbered_question_and_evaluation_markers():
     assert "Your answer: 1,2 (R)" in evaluation
     assert "Correct answer: 1,12" in evaluation
     assert "INCORRECT" in evaluation
+    assert evaluation[2]=="Correct answer: 1,12"
 
 
 def test_color_styles_follow_wrapped_numbered_options():
     a=TypedAttempt(question(),(1,2),("id-1","id-2"),"C",False)
     lines=["PREVIOUS QUESTION","",*tui.evaluation_lines(a)]
     styles=tui.evaluation_styles(a,lines,15,101,202)
-    first=len(tui.wrap_lines(lines[:7],15))
-    second=len(tui.wrap_lines(lines[:9],15))
-    last=len(tui.wrap_lines(lines[:29],15))
+    first=len(tui.wrap_lines(lines[:10],15))
+    second=len(tui.wrap_lines(lines[:12],15))
+    last=len(tui.wrap_lines(lines[:32],15))
     assert styles[first]==101 and styles[first+1]==101
     assert styles[second]==202 and styles[last]==101
 
@@ -161,3 +162,7 @@ def test_typed_partial_edit_and_resume(mixed,monkeypatch,tmp_path):
                    ord("A"),ord("C"),ord("q")])
     tui._run(second,mixed,sid,instant=True)
     assert [a.correct for a in load_attempts(mixed,sid)]==[True,True,True]
+
+
+def test_multidigit_hanging_indent():
+    assert tui.wrap_lines(["12. alpha beta gamma"],13)==["12. alpha","    beta","    gamma"]
