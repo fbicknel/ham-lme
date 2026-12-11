@@ -2,6 +2,12 @@ import pytest
 from ham_lme import menu
 
 
+@pytest.fixture(autouse=True)
+def isolated_navigation_context(monkeypatch):
+    # Selector-only tests use an abstract menu without a learner database.
+    monkeypatch.setattr(menu,"active_context",lambda path:None)
+
+
 def test_study_options():
     assert menu.study_options("") == {}
     assert menu.study_options("  ") == {}

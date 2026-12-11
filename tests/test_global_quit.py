@@ -111,15 +111,20 @@ def test_form_command_on_nontext_control():
                   [Field("flag", "Flag", False)], lambda v: None)
 
 
-def test_global_quit_unwinds_launcher(monkeypatch):
+def test_global_quit_unwinds_launcher(monkeypatch,sample_db):
+    from contextlib import closing
+    from ham_lme.database import connect
     from ham_lme import selector
+    with closing(connect(sample_db)) as db, db:
+        db.execute("UPDATE pool SET synthetic=0")
     monkeypatch.setattr(selector, "menu_appearance", Appearance)
     screen = Screen(["l", "\n", "\x11", "y"])
-    # New -> Configure -> pool selector. No session creation on quit.
+    # New -> Configure -> qualification selector. No session creation on quit.
     monkeypatch.setattr(menu.curses, "wrapper", lambda fn, *args: fn(screen, *args))
-    monkeypatch.setattr(menu, "create_session", lambda *a, **kw: pytest.fail("created session"))
+    monkeypatch.setattr(menu, "create_scoped_session", lambda *a, **kw: pytest.fail("created session"))
     monkeypatch.setattr(menu, "run", lambda *a, **kw: pytest.fail("started exam"))
-    assert menu.launch(None) is None
+    assert menu.launch(sample_db) is None
+    assert menu.list_sessions(sample_db)==[]
 
 
 @pytest.mark.parametrize("exception", [False, True])

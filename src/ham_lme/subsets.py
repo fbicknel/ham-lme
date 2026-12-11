@@ -10,6 +10,15 @@ from .session import review_population
 def save_subset(path, sid, output):
     with closing(connect(path)) as db:
         questions, _ = review_population(db, sid)
+        from .session_scope import _stored
+        scope = _stored(db,sid)
+        if scope is not None and scope["program"]!="amateur-radio":
+            raise ValueError("Radio subset version 1 requires an Amateur radio examination")
+        for q in questions:
+            owner = db.execute("""SELECT p.program_code,p.license_class FROM question q
+                JOIN pool p ON p.id=q.pool_id WHERE q.id=?""",(q.id,)).fetchone()
+            if owner is None or tuple(owner)!=("amateur-radio",q.license_class):
+                raise ValueError("Radio subset version 1 cannot represent source-owned or reassigned questions")
     if not questions:
         raise ValueError("Source examination has no initial questions")
     from .question_presentation import SessionChoice

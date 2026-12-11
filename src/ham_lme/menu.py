@@ -1,11 +1,12 @@
-"""Amateur radio adapter for the generic examination selector."""
+"""Program-aware Learning navigation and radio compatibility actions."""
 import curses
 import sqlite3
 from pathlib import Path
 from .subsets import save_subset, load_subset
 from .subset_library import library_dir, member_path, members, rename_member, delete_member
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from types import SimpleNamespace
 from .database import connect
 from .retention_selection import focused_ids
 from .session import review_population
@@ -17,6 +18,11 @@ from .form import Field, edit_form, edit_text
 from .session import (list_sessions, create_session, review_session,
                       rename_session, archive_session, discard_session, presentation_options)
 from .engine import select_questions
+from .learning_context import read_context as active_context
+from .program_scope import RADIO, validate_selection
+from .catalog import eligible_memberships
+from .scoped_learning import create_scoped_session
+from .program_menu import edit_settings, settings_panel as program_settings_panel
 from .config import load_config
 from .tui import run
 from .study_timer import StudyTimer
@@ -136,22 +142,52 @@ def choose_at(screen, title, items, previous=None, **kwargs):
     return choose(screen, title, items, **kwargs)
 
 
-def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None):
+def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, context=None):
     scope = pools
     config = at = population = None
     fields = None
+    day = date.today().isoformat()
 
     def pick_pools(earlier, previous):
-        return choose(screen, "Select question pools", POOLS, multiple=True,
-                      selected=previous if previous is not None else tuple(p.key for p in POOLS), searchable=False) or None
+        if context is None:
+            return choose(screen, "Select question pools", POOLS, multiple=True,
+                          selected=previous if previous is not None else tuple(p.key for p in POOLS), searchable=False) or None
+        codes = tuple(q.code for q in context.qualifications)
+        if codes:
+            with closing(connect(path)) as db:
+                memberships = eligible_memberships(db,context.program_code,codes,as_of=day)
+            items = tuple(Item(q.code,q.label,str(len(memberships[q.code])),
+                               bool(memberships[q.code])) for q in context.qualifications)
+        else:
+            items = ()
+        enabled = tuple(i.key for i in items if i.enabled)
+        if not enabled:
+            choose(screen,f"No currently eligible questions for {context.label}. Install and assign an effective question source.",
+                   [Item("back","Back")],searchable=False)
+            return None
+        if context.multi_qualification:
+            return choose(screen,"Select qualifications",items,multiple=True,
+                          selected=previous if previous is not None else enabled,searchable=False) or None
+        selected = choose(screen,"Select qualification",items,
+                          initial_key=previous[0] if previous else None,searchable=False)
+        return (selected,) if selected is not None else None
 
     def pick_mode(earlier, previous):
         nonlocal scope, config, at, population
         scope = pools if pools is not None else earlier[0]
         config = load_config()
         at = datetime.now(timezone.utc)
-        population = select_questions(path, None, scope, shuffle_questions=False, shuffle_answers=False)
+        if context is None:
+            population = select_questions(path,None,scope,shuffle_questions=False,shuffle_answers=False)
         with closing(connect(path)) as db:
+            if context is not None:
+                validate_selection(db,scope,program_code=context.program_code)
+                memberships = eligible_memberships(db,context.program_code,scope,as_of=day)
+                population = [SimpleNamespace(id=qid) for qid in sorted({i for ids in memberships.values() for i in ids})]
+                if not population:
+                    choose(screen,"No currently eligible questions in this selection.",
+                           [Item("back","Back")],searchable=False)
+                    return None
             items = focus_items(db, population, at, config.retention)
         if coverage:
             items = [i for i in items if i.key in ("weak", "due", "both")]
@@ -187,14 +223,18 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None):
     name, count = (values[k] for k in ("name", "count"))
     options = {k: values[k] for k in ("instant", "active_right", "show_active_mastery")}
     adaptive = mode != "conventional"
-    questions = select_questions(path, int(count), scope,
-                                 retention_at=at if adaptive else None, retention_policy=config.retention,
-                                 coverage_first=mode == "adaptive",
-                                 weak=mode in ("weak", "both"), due=mode in ("due", "both"))
-    kwargs = {"name": name.strip() or None, "presentation_options": options}
-    if adaptive:
-        kwargs.update(adaptive=True, mastery_policy=config.policy, wider=population)
-    sid = create_session(path, questions, **kwargs)
+    selection = dict(retention_at=at if adaptive else None,retention_policy=config.retention,
+                     coverage_first=mode=="adaptive",weak=mode in ("weak","both"),due=mode in ("due","both"))
+    kwargs = {"name":name.strip() or None,"presentation_options":options}
+    if context is not None:
+        sid = create_scoped_session(path,int(count),scope,program_code=context.program_code,
+            as_of=day,adaptive=adaptive,mastery_policy=config.policy if adaptive else None,
+            **selection,**kwargs)
+    else:
+        questions = select_questions(path,int(count),scope,**selection)
+        if adaptive:
+            kwargs.update(adaptive=True,mastery_policy=config.policy,wider=population)
+        sid = create_session(path,questions,**kwargs)
     return saved_result if action == "save" else (sid, dict(new_examination=True, **options,
         **study_options(values.get("minutes", ""))))
 
@@ -206,7 +246,9 @@ def coverage_percent(count, total):
     return f"{min(99, percent) if count < total else 100}%"
 
 
-def show_coverage(screen, path):
+def show_coverage(screen, path, *, context=None):
+    if context is not None:
+        return show_program_coverage(screen,path,context)
     from .coverage import coverage_report
     initial = None
     while True:
@@ -231,6 +273,36 @@ def show_coverage(screen, path):
         if not pools:
             return None
         result = new_exam(screen, path, pools=pools, coverage=True, saved_result=_SAVED)
+        if result is _SAVED:
+            return None
+        if result is not None:
+            return result
+
+
+def show_program_coverage(screen,path,context):
+    from .coverage import scoped_coverage_report
+    codes = tuple(q.code for q in context.qualifications)
+    labels = {q.code:q.label for q in context.qualifications}
+    initial = None
+    while True:
+        report = scoped_coverage_report(path,context.program_code,codes) if codes else None
+        if not report or not report["population"]:
+            choose(screen, f"No currently eligible questions for {context.label}. Database: {path}. "
+                   "Check installed sources, qualification assignments and effective dates.",
+                   [Item("back","Back")],searchable=False)
+            return None
+        available = tuple(c for c in codes if report["qualifications"][c]["population"])
+        def item(key,label,row,enabled):
+            return Item(key,f"{label}: Practiced: {coverage_percent(row['answered'],row['population'])} | "
+                        f"Exam coverage: {coverage_percent(row['allocated'],row['population'])}",enabled=enabled)
+        items = [item("total","Total",report,context.multi_qualification or len(available)==1)]
+        items += [item("qualification:"+c,labels[c],report["qualifications"][c],c in available) for c in codes]
+        selected = choose_at(screen,f"{context.label} | Repertoire coverage",items,initial,searchable=False)
+        if selected is None:
+            return None
+        initial = selected
+        pools = available if selected=="total" else (selected.removeprefix("qualification:"),)
+        result = new_exam(screen,path,pools=pools,coverage=True,saved_result=_SAVED,context=context)
         if result is _SAVED:
             return None
         if result is not None:
@@ -444,7 +516,7 @@ def managed_subset_action(screen, path, action):
                 return None
 
 
-def execute_action(screen, path, action):
+def execute_action(screen, path, action, *, context=None):
     """Dispatch a leaf action; the caller retains the navigation context."""
     actions = {
         "configure": new_exam, "subset": subset_exam,
@@ -453,8 +525,17 @@ def execute_action(screen, path, action):
         "save-subset": export_subset,
     }
     if action == "settings":
-        title, items = NAVIGATION_MENUS["main"]
-        return edit_appearance(screen, ancestors=(MenuPanel(title, items, "settings"),))
+        title, items = navigation_menu("main",context)
+        ancestors = (MenuPanel(title,items,"settings"),)
+        return edit_settings(screen,path,ancestors=ancestors) if context is not None else edit_appearance(screen,ancestors=ancestors)
+    if context is not None:
+        if action=="configure":
+            return new_exam(screen,path,context=context)
+        if action=="coverage":
+            return show_coverage(screen,path,context=context)
+        if action in ("subset","start-managed","new-group") and (
+                context.program_code!=RADIO or not context.multi_qualification):
+            raise ValueError("Radio-specific creation requires Amateur radio with combined qualifications enabled")
     if action in actions:
         return actions[action](screen, path)
     if action in ("start-managed", "save-managed", "rename-managed", "delete-managed"):
@@ -532,23 +613,43 @@ def prepare_existing_exam(screen, path, action, sid):
     return new_id, {"instant": True, "new_examination": True, **budget}
 
 
+def navigation_menu(name,context):
+    title,items = NAVIGATION_MENUS[name]
+    if context is None:
+        return title,items
+    from dataclasses import replace
+    if name=="main":
+        title += " | "+context.label
+        items = tuple(replace(i,detail="Select active program or appearance") if i.key=="settings" else i for i in items)
+    if name=="new":
+        items = tuple(replace(i,detail="Choose qualifications, mode and options") if i.key=="configure" else
+                      replace(i,detail="Amateur radio fixed subset",enabled=context.program_code==RADIO and context.multi_qualification)
+                      if i.key in ("subset","start-managed") else i for i in items)
+    if name=="coverage-groups":
+        items = tuple(replace(i,detail="Amateur radio coverage groups",
+                              enabled=context.program_code==RADIO and context.multi_qualification)
+                      if i.key=="new-group" else i for i in items)
+    return title,items
+
+
 def select_action(screen, path, navigation=None):
     navigation = navigation if navigation is not None else MenuNavigation()
     while True:
-        title, items = NAVIGATION_MENUS[navigation.current]
+        context = active_context(path)
+        title, items = navigation_menu(navigation.current,context)
         ancestors = []
         for name, selected_child in zip(navigation.path, navigation.path[1:]):
-            parent_title, parent_items = NAVIGATION_MENUS[name]
+            parent_title, parent_items = navigation_menu(name,context)
             ancestors.append(MenuPanel(parent_title, parent_items, selected_child))
         parent_panel = ancestors[-1] if ancestors else None
         children = {}
         for item in items:
             if item.key in NAVIGATION_MENUS:
-                child_title, child_items = NAVIGATION_MENUS[item.key]
+                child_title, child_items = navigation_menu(item.key,context)
                 child_key = navigation.positions.get((*navigation.path, item.key))
                 children[item.key] = MenuPanel(child_title, child_items, child_key)
             elif item.key == "settings":
-                children[item.key] = settings_panel(menu_appearance())
+                children[item.key] = program_settings_panel(context) if context is not None else settings_panel(menu_appearance())
         action = choose(screen, title, items, navigation=True,
                         initial_key=navigation.selected, parent_panel=parent_panel,
                         child_panels=children, ancestor_panels=tuple(ancestors))
@@ -563,7 +664,7 @@ def select_action(screen, path, navigation=None):
             continue
         navigation.remember(action)
         try:
-            result = execute_action(screen, path, action)
+            result = execute_action(screen,path,action,context=context) if context is not None else execute_action(screen,path,action)
             if result is not None:
                 return result
         except (ValueError, OSError, sqlite3.Error) as exc:
