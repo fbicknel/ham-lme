@@ -112,6 +112,21 @@ def select_scoped_ids(path, count, program_code, qualification_codes, *,
     Acquisition/configuration policy and formal-profile quotas are not yet
     exposed through this internal study-selection API.
     """
+    with closing(connect(path)) as db:
+        db.execute("BEGIN")
+        return _select_scoped_ids(db, count, program_code, qualification_codes,
+            synthetic=synthetic, as_of=as_of, seed=seed,
+            shuffle_questions=shuffle_questions, retention_at=retention_at,
+            retention_policy=retention_policy, weak=weak, due=due,
+            unseen=unseen, coverage_first=coverage_first)
+
+
+def _select_scoped_ids(db, count, program_code, qualification_codes, *,
+                      synthetic=False, as_of=None, seed=None,
+                      shuffle_questions=True, retention_at=None,
+                      retention_policy=RetentionPolicy(), weak=False, due=False,
+                      unseen=False, coverage_first=False):
+    """Transaction-bound selection for atomic session creation."""
     from .catalog import eligible_memberships
     if count is not None and (type(count) is not int or count < 1):
         raise ValueError("Question count must be positive")
@@ -120,18 +135,16 @@ def select_scoped_ids(path, count, program_code, qualification_codes, *,
     rng = random.Random(seed)
     # Match the radio engine's question RNG stream, reserving the answer seed.
     rng.getrandbits(128)
-    with closing(connect(path)) as db:
-        db.execute("BEGIN")
-        memberships = eligible_memberships(db, program_code, qualification_codes,
-                                           as_of=day, synthetic=synthetic)
-        rows = [{"id": qid} for qid in sorted({qid for ids in memberships.values() for qid in ids})]
-        rows, count, priority = _focus_population(db, rows, count, selection_at,
-            retention_policy, weak, due, unseen, coverage_first)
-        weights, sample = _population_sampler(db, rows, priority, selection_at,
-            retention_policy, rng, coverage_first, weak, due, retention_at)
-        selected = [row["id"] for row in sample(rows, count)]
-        if not shuffle_questions:
-            selected.sort()
+    memberships = eligible_memberships(db, program_code, qualification_codes,
+                                       as_of=day, synthetic=synthetic)
+    rows = [{"id": qid} for qid in sorted({qid for ids in memberships.values() for qid in ids})]
+    rows, count, priority = _focus_population(db, rows, count, selection_at,
+        retention_policy, weak, due, unseen, coverage_first)
+    weights, sample = _population_sampler(db, rows, priority, selection_at,
+        retention_policy, rng, coverage_first, weak, due, retention_at)
+    selected = [row["id"] for row in sample(rows, count)]
+    if not shuffle_questions:
+        selected.sort()
     return ScopedSelection(tuple(selected), {
         "version": 2, "program": program_code, "qualifications": list(memberships),
         "as_of": day, "synthetic": synthetic, "at": selection_at.isoformat(),

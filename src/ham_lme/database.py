@@ -684,6 +684,15 @@ MIGRATIONS = (
     );
     INSERT INTO active_program_preference VALUES (1,'amateur-radio');
     """,
+    """
+    CREATE TABLE exam_scope (
+        session_id INTEGER PRIMARY KEY REFERENCES exam_session(id) ON DELETE CASCADE,
+        program_code TEXT NOT NULL REFERENCES program(code),
+        snapshot TEXT NOT NULL
+    );
+    CREATE TRIGGER exam_scope_immutable BEFORE UPDATE ON exam_scope
+    BEGIN SELECT RAISE(ABORT,'Examination scope is immutable'); END;
+    """,
 )
 
 # SQLite requires disabling FK enforcement outside the transaction to rebuild

@@ -9,7 +9,7 @@ import math
 import random
 import unicodedata
 from .database import connect
-from . import mastery_store, scheduler
+from . import mastery_store, scheduler, session_scope
 from .engine import Question, Attempt, evaluate, statistics
 
 def _decode(snapshot):
@@ -55,19 +55,23 @@ def _create_session(db, questions, *, mastery_policy=None, adaptive=False,
 def retake_session(path, sid):
     """Create a fresh attempt from the original immutable population."""
     with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
         row = _require(db, sid)
         adaptive = db.execute("SELECT * FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
         options = json.loads(row["presentation_options"]) if row["presentation_options"] else None
         if adaptive:
             candidates = db.execute("SELECT * FROM adaptive_candidate WHERE session_id=? ORDER BY ordinal", (sid,)).fetchall()
-            return _create_session(db, [_decode(r["snapshot"]) for r in candidates if r["initial"]],
+            target = _create_session(db, [_decode(r["snapshot"]) for r in candidates if r["initial"]],
                 adaptive=True, mastery_policy=mastery_store.session_policy(db, sid),
                 wider=[_decode(r["snapshot"]) for r in candidates if not r["initial"]],
                 shuffle_answers=bool(adaptive["shuffle_answers"]), presentation_options=options,
                 focused=bool(adaptive["focused"]))
-        questions = db.execute("SELECT snapshot FROM exam_question WHERE session_id=? ORDER BY position", (sid,)).fetchall()
-        return _create_session(db, [_decode(r["snapshot"]) for r in questions],
-                               presentation_options=options)
+        else:
+            questions = db.execute("SELECT snapshot FROM exam_question WHERE session_id=? ORDER BY position", (sid,)).fetchall()
+            target = _create_session(db, [_decode(r["snapshot"]) for r in questions],
+                                     presentation_options=options)
+        session_scope._inherit(db, sid, target)
+        return target
 
 
 def presentation_options(path, sid):
@@ -315,12 +319,18 @@ def _mastery_report(db, sid):
     answered = db.execute("SELECT count(*) FROM attempt WHERE session_id=?", (sid,)).fetchone()[0]
     qualifying = db.execute("SELECT count(*) FROM attempt a WHERE session_id=? AND correct=1 AND confidence IN ('C','R') AND NOT EXISTS (SELECT 1 FROM instructional_access i WHERE i.session_id=a.session_id AND i.position=a.position AND i.phase='before')", (sid,)).fetchone()[0]
     policy = mastery_store.session_policy(db, sid)
-    classes = {c: {"population": 0, "mastered": 0} for c in "TGE"}
+    scope = session_scope._stored(db, sid)
+    classes = {c: {"population": 0, "mastered": 0}
+               for c in (scope["qualifications"] if scope else "TGE")}
+    membership = ({c:set(ids) for c,ids in scope["memberships"].items()}
+                  if scope else None)
     for r in initial:
-        group = classes.setdefault(_decode(r["snapshot"]).license_class,
-                                   {"population": 0, "mastered": 0})
-        group["population"] += 1
-        group["mastered"] += int(state(r) == Status.MASTERED)
+        codes = ([c for c,ids in membership.items() if r["question_id"] in ids]
+                 if membership is not None else [_decode(r["snapshot"]).license_class])
+        for code in codes:
+            group = classes.setdefault(code, {"population": 0, "mastered": 0})
+            group["population"] += 1
+            group["mastered"] += int(state(r) == Status.MASTERED)
     # Lower bound: mandatory presentations and each independent spacing chain.
     # Chains may overlap; summing their spacing would overcount.
     seen = {r[0] for r in db.execute("""SELECT q.question_id FROM exam_question q
@@ -523,6 +533,7 @@ def review_session(path, source=None, *, outstanding=False, name=None, retention
         db.execute('UPDATE exam_session SET selection_telemetry=? WHERE id=?',
                    (json.dumps(telemetry), sid))
         mastery_store.configure(db, sid, mastery_store.session_policy(db, source) or Policy())
+        session_scope._inherit(db, source, sid)
         scheduler.configure(db, sid, questions, wider, True, focused=weak or due or outstanding)
         scheduler.schedule(db, sid)
         return sid

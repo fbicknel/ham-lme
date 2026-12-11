@@ -1,0 +1,68 @@
+"""Execute scoped four-choice Learning sessions through the existing engine.
+
+The answer encoding is intentionally unchanged until generalized answer
+handlers are introduced. Membership is independent of question ownership.
+"""
+from contextlib import closing
+import random
+
+from .database import connect
+from .engine import Question, SelectedQuestions, _select_scoped_ids
+from .program_scope import validate_selection
+from .retention_policy import RetentionPolicy
+from .session import _create_session
+from .session_scope import _save
+
+
+def _snapshot(db, qid, memberships, answer_rng, shuffle_answers):
+    row = db.execute("""SELECT q.*,p.revision FROM question q
+        JOIN pool p ON p.id=q.pool_id WHERE q.id=?""", (qid,)).fetchone()
+    choices = [tuple(c) for c in db.execute(
+        "SELECT letter,wording FROM choice WHERE question_id=? ORDER BY letter", (qid,))]
+    if row is None or row["withdrawn"] or tuple(c[0] for c in choices) != tuple("ABCD"):
+        raise ValueError("Scoped question requires four current labeled choices")
+    if shuffle_answers and row["shuffle_safe"]:
+        answer_rng.shuffle(choices)
+    # Compatibility label only; the immutable scope records all memberships.
+    label = next(c for c, ids in memberships.items() if qid in ids)
+    return Question(qid,row["official_id"],label,row["revision"],row["wording"],
+                    tuple(choices),row["correct_choice"],row["figure"])
+
+
+def create_scoped_session(path, count, qualification_codes, *, program_code=None,
+                          synthetic=False, as_of=None, seed=None, adaptive=False,
+                          mastery_policy=None, shuffle_questions=True, shuffle_answers=True,
+                          name=None, presentation_options=None, retention_at=None,
+                          retention_policy=RetentionPolicy(), weak=False, due=False,
+                          unseen=False, coverage_first=False):
+    """Select, snapshot and create atomically within the configured learning scope.
+
+    Adaptive mixers are limited to the same frozen distinct repertoire.
+    Explicit program selection is optional; the active database preference
+    supplies the default. Retakes and reviews inherit the saved scope.
+    """
+    if type(synthetic) is not bool:
+        raise ValueError("Expected boolean synthetic population flag")
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        program, codes = validate_selection(db, qualification_codes,
+                                            program_code=program_code)
+        selection = _select_scoped_ids(db,count,program,codes,synthetic=synthetic,
+            as_of=as_of,seed=seed,shuffle_questions=shuffle_questions,
+            retention_at=retention_at,retention_policy=retention_policy,
+            weak=weak,due=due,unseen=unseen,coverage_first=coverage_first)
+        telemetry = selection.telemetry
+        memberships = telemetry["memberships"]
+        answer_rng = random.Random(random.Random(seed).getrandbits(128))
+        def snapshot(qid):
+            return _snapshot(db,qid,memberships,answer_rng,
+                             shuffle_answers and not adaptive)
+        chosen = set(selection.question_ids)
+        questions = SelectedQuestions([snapshot(qid) for qid in selection.question_ids],
+                                      telemetry)
+        wider = [snapshot(qid) for qid in sorted({i for ids in memberships.values() for i in ids}-chosen)] if adaptive else ()
+        sid = _create_session(db,questions,adaptive=adaptive,mastery_policy=mastery_policy,
+                              wider=wider,shuffle_answers=shuffle_answers,name=name,
+                              presentation_options=presentation_options)
+        _save(db,sid,telemetry)
+        return sid

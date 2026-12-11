@@ -130,6 +130,7 @@ def test_active_preference_is_database_local(sample_db,tmp_path):
 def test_upgrade_from_schema24_preserves_source_and_learner_history(tmp_path,monkeypatch):
     from ham_lme.pool_ingest import Assignment, QuestionRecord, SourceRevision, install_revision
     path = tmp_path/"old.db"
+    monkeypatch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:25])
     with monkeypatch.context() as patch:
         patch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:24])
         seed(path)
