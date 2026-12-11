@@ -666,6 +666,24 @@ MIGRATIONS = (
         FOREIGN KEY(source_id,source_question) REFERENCES source_question(source_id,source_question)
     );
     """,
+    """
+    CREATE TABLE program_scope_policy (
+        program_code TEXT PRIMARY KEY NOT NULL REFERENCES program(code),
+        multi_qualification INTEGER NOT NULL DEFAULT 0
+            CHECK(multi_qualification IN (0,1))
+    );
+    INSERT INTO program_scope_policy(program_code,multi_qualification)
+        SELECT code,code='amateur-radio' FROM program;
+    CREATE TRIGGER program_default_scope AFTER INSERT ON program
+    BEGIN
+        INSERT INTO program_scope_policy(program_code) VALUES (NEW.code);
+    END;
+    CREATE TABLE active_program_preference (
+        singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+        program_code TEXT NOT NULL REFERENCES program(code)
+    );
+    INSERT INTO active_program_preference VALUES (1,'amateur-radio');
+    """,
 )
 
 # SQLite requires disabling FK enforcement outside the transaction to rebuild
