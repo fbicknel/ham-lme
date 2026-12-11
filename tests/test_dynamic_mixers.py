@@ -186,7 +186,7 @@ def test_resume_modal_excludes_elapsed_time(sample_db, monkeypatch, tmp_path):
         return value
 
     screen.getch.side_effect = key
-    assert tui._run(screen, sample_db, sid, instant=True, minutes=1) is None
+    assert tui._run(screen, sample_db, sid, instant=True, minutes=1) == "completed"
     assert session_status(sample_db, sid)["completed"]
     assert pending_mixer(sample_db, sid) is None
 

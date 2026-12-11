@@ -169,7 +169,7 @@ def test_real_settings_keyboard_switch_and_return(db,monkeypatch,width):
         encoding="utf-8"
         def __init__(self):
             # Main Settings -> active program -> Security -> return to main.
-            self.keys=iter(["j"]*5+["l","l","j","\n","q"])
+            self.keys=iter(["j"]*6+["l","l","j","\n","q"])
             self.frames=[]
         def getmaxyx(self): return 25,width
         def get_wch(self): return next(self.keys)
