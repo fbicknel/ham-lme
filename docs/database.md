@@ -63,3 +63,7 @@ Additive practice_definition table stores immutable local definition snapshots, 
 ## IIIb Practice evidence (schema 30)
 
 Practice category linked to immutable definition; rebuild common attempt with nullable confidence only for Practice (database category triggers), preserving rowids and typed responses. Learning still requires CREG. Category guards reject Learning-only adaptive policy/events and instruction; learner-facing Learning navigation excludes Practice sessions. Internal Practice fixed untimed persistence scores snapshots without confidence and replays common learner evidence; no public delivery yet. See practice-exams.md.
+
+## IIIb Practice launch (schema 31)
+
+Additive practice_launch stores effective shuffle flags, optional limit and start UTC epoch time, immutable while the population is retained. Existing schema-30 internal untimed sessions are backfilled from their definition and creation timestamp. No attempt or question rows are rewritten.
