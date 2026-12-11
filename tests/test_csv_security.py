@@ -81,12 +81,14 @@ def test_csv_sql_like_values_are_literal(sample_db,tmp_path,field):
         source_id=pool["source_id"]
         assert db.execute("SELECT namespace FROM content_source WHERE id=?",
                           (source_id,)).fetchone()[0]==meta.namespace
-        row=db.execute("""SELECT r.question_id,r.source_revision,p.source_reference
+        row=db.execute("""SELECT r.question_id,r.source_revision,m.source_reference,p.citation
             FROM source_question_revision r JOIN question_provenance p ON p.question_id=r.question_id
+            JOIN source_revision_member m ON m.question_id=r.question_id
             WHERE r.source_id=? AND r.source_question=?""",
             (source_id,expected.source_question)).fetchone()
         assert row["source_revision"]==expected.source_revision
         assert row["source_reference"]==expected.source_reference
+        assert row["citation"]==expected.source_reference
         qid=row["question_id"]
     assign_source(sample_db,source_id,Assignment("security-fixture","basic",(expected.source_question,)))
     presentation=read_presentation(sample_db,qid)
