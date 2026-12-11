@@ -272,3 +272,16 @@ def test_migration_29_to_30_preserves_learning_rowids_and_typed_responses(tmp_pa
         assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
     backup,=tmp_path.glob("old.db.schema-29-*.bak")
     assert session.load_attempts(backup,sid)==old
+
+
+def test_correct_practice_preserves_conventional_mastery_without_creating_anchor(fixture):
+    path,qid,did=fixture
+    learning=learn(path,adaptive=False)
+    mark_time(path,learning,1)
+    assert status(path,qid)==("mastered",4)
+    assert reconstruct(events(path,qid)) is None
+    sid=take(path,did)
+    mark_time(path,sid,10)
+    assert status(path,qid)==("mastered",4)
+    assert reconstruct(events(path,qid)) is None
+    assert events(path,qid)[-1].confidence is None
