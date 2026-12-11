@@ -1,14 +1,11 @@
-"""Execute scoped four-choice Learning sessions through the existing engine.
-
-The answer encoding is intentionally unchanged until generalized answer
-handlers are introduced. Membership is independent of question ownership.
-"""
+"""Execute scoped Learning sessions through the existing engine."""
 from contextlib import closing
 import random
 
 from .database import connect
 from .engine import Question, SelectedQuestions, _select_scoped_ids
 from .program_scope import validate_selection
+from .question_presentation import SessionChoice, _read
 from .retention_policy import RetentionPolicy
 from .session import _create_session
 from .session_scope import _save
@@ -17,8 +14,13 @@ from .session_scope import _save
 def _snapshot(db, qid, memberships, answer_rng, shuffle_answers):
     row = db.execute("""SELECT q.*,p.revision FROM question q
         JOIN pool p ON p.id=q.pool_id WHERE q.id=?""", (qid,)).fetchone()
-    if row is not None and row["correct_choice"] is None:
-        raise ValueError("Typed questions require generalized session answer persistence")
+    if row is None or row["withdrawn"]:
+        raise ValueError("Unavailable scoped question")
+    label = next(c for c, ids in memberships.items() if qid in ids)
+    if row["correct_choice"] is None:
+        shown = _read(db,qid,shuffle_answers=shuffle_answers,rng=answer_rng)
+        return SessionChoice(qid,shown.official_id,label,shown.revision,shown.wording,
+                             shown.choices,shown.key,shown.figure,bool(row["shuffle_safe"]))
     choices = [tuple(c) for c in db.execute(
         "SELECT letter,wording FROM choice WHERE question_id=? ORDER BY letter", (qid,))]
     if row is None or row["withdrawn"] or tuple(c[0] for c in choices) != tuple("ABCD"):
@@ -26,7 +28,6 @@ def _snapshot(db, qid, memberships, answer_rng, shuffle_answers):
     if shuffle_answers and row["shuffle_safe"]:
         answer_rng.shuffle(choices)
     # Compatibility label only; the immutable scope records all memberships.
-    label = next(c for c, ids in memberships.items() if qid in ids)
     return Question(qid,row["official_id"],label,row["revision"],row["wording"],
                     tuple(choices),row["correct_choice"],row["figure"])
 

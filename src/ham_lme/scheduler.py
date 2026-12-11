@@ -111,8 +111,12 @@ def schedule(db, sid):
         db.execute("UPDATE adaptive_exam SET outcome=? WHERE session_id=?", (outcome, sid))
         return False
     snapshot = json.loads(chosen["snapshot"])
-    safe = db.execute("SELECT shuffle_safe FROM question WHERE id=?", (chosen["question_id"],)).fetchone()[0]
-    snapshot["choices"].sort(key=lambda c: c[0])
+    if "key" in snapshot:
+        # Typed candidate order and shuffle permission are frozen at creation.
+        safe = snapshot["shuffle_safe"]
+    else:
+        safe = db.execute("SELECT shuffle_safe FROM question WHERE id=?", (chosen["question_id"],)).fetchone()[0]
+        snapshot["choices"].sort(key=lambda c: c[0])
     if safe and config["shuffle_answers"]:
         random.shuffle(snapshot["choices"])
     db.execute("INSERT INTO exam_question VALUES (?,?,?,?)",

@@ -13,6 +13,7 @@ from .terminal_policy import interactive_wrapper
 from .figure_viewer import FigureManager
 from .desktop_viewer import DesktopViewer
 from .export import export_session
+from .question_presentation import SessionChoice, TypedAttempt
 from .session import next_question, submit, pending_mixer, decide_mixer, load_attempts, session_status, session_statistics, discard_session, session_checkpoint, rollback_session, mastery_report, question_feedback, question_history, visual_question_history, retention_feedback
 
 def choice_labels(q):
@@ -479,6 +480,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
     pending = pending_mixer(path,sid) if current is None and path is not None else None
     export_message = None
     while True:
+        if current and isinstance(current[1],SessionChoice):
+            raise ValueError("Typed answer entry is not yet available in the terminal interface")
         if current and timer.expired(time.monotonic()):
             return "time_expired"
         screen.erase()
@@ -506,6 +509,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         mid = w//2
         status = session_status(path,sid)
         attempts = load_attempts(path,sid)
+        if any(isinstance(a,TypedAttempt) for a in attempts):
+            raise ValueError("Typed answer review is not yet available in the terminal interface")
         stats = session_statistics(path,sid)
         report = mastery_report(path,sid)
         ax,aw = (mid+3,w-mid-5) if active_right else (2,mid-4)

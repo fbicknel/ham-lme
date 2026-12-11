@@ -12,6 +12,9 @@ def save_subset(path, sid, output):
         questions, _ = review_population(db, sid)
     if not questions:
         raise ValueError("Source examination has no initial questions")
+    from .question_presentation import SessionChoice
+    if any(isinstance(q,SessionChoice) for q in questions):
+        raise ValueError("Typed questions are not supported by radio subset version 1")
     data = dict(version=1, questions=[dict(license_class=q.license_class,
         revision=q.revision, official_id=q.official_id) for q in questions])
     with open(output, "x", encoding="utf-8") as stream:

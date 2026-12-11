@@ -778,6 +778,46 @@ MIGRATIONS = (
     WHEN EXISTS (SELECT 1 FROM question WHERE id=NEW.question_id AND correct_choice IS NULL)
     BEGIN SELECT RAISE(ABORT,'Typed question cannot have legacy choices'); END;
     """,
+    """
+    CREATE TABLE attempt_v28 (
+        session_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        displayed_choice TEXT CHECK(displayed_choice IN ('A','B','C','D')),
+        original_choice TEXT CHECK(original_choice IN ('A','B','C','D')),
+        confidence TEXT NOT NULL CHECK(confidence IN ('C','R','E','G')),
+        correct INTEGER NOT NULL CHECK(correct IN (0,1)),
+        elapsed_seconds REAL NOT NULL CHECK(elapsed_seconds >= 0),
+        answered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        timing_quality TEXT NOT NULL DEFAULT 'unknown'
+            CHECK(timing_quality IN ('unknown','measured','interrupted')),
+        CHECK((displayed_choice IS NULL)=(original_choice IS NULL)),
+        PRIMARY KEY(session_id, position),
+        FOREIGN KEY(session_id, position) REFERENCES exam_question(session_id, position)
+    );
+    -- Evidence replay uses rowid insertion order, not session or timestamp.
+    INSERT INTO attempt_v28(rowid,session_id,position,displayed_choice,original_choice,
+        confidence,correct,elapsed_seconds,answered_at,timing_quality)
+        SELECT rowid,session_id,position,displayed_choice,original_choice,
+        confidence,correct,elapsed_seconds,answered_at,timing_quality FROM attempt;
+    DROP TABLE attempt;
+    ALTER TABLE attempt_v28 RENAME TO attempt;
+    CREATE TABLE typed_attempt (
+        session_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        displayed_positions TEXT NOT NULL CHECK(json_valid(displayed_positions)
+            AND json_type(displayed_positions)='array'),
+        original_ids TEXT NOT NULL CHECK(json_valid(original_ids)
+            AND json_type(original_ids)='array'),
+        PRIMARY KEY(session_id,position),
+        FOREIGN KEY(session_id,position) REFERENCES attempt(session_id,position) ON DELETE CASCADE
+    );
+    CREATE TRIGGER typed_attempt_scope BEFORE INSERT ON typed_attempt
+    WHEN NOT EXISTS (SELECT 1 FROM attempt WHERE session_id=NEW.session_id
+        AND position=NEW.position AND displayed_choice IS NULL AND original_choice IS NULL)
+    BEGIN SELECT RAISE(ABORT,'Typed response requires typed attempt'); END;
+    CREATE TRIGGER typed_attempt_immutable BEFORE UPDATE ON typed_attempt
+    BEGIN SELECT RAISE(ABORT,'Typed response is immutable'); END;
+    """,
 )
 
 # SQLite requires disabling FK enforcement outside the transaction to rebuild
@@ -827,7 +867,7 @@ def migrate(path):
             logging.getLogger(__name__).warning(
                 "Database migration %s -> %s; verified backup: %s", version, target, backup)
         rebuild = (version < POOL_REBUILD_SCHEMA <= target or version < 24 <= target
-                   or version < 27 <= target)
+                   or version < 27 <= target or version < 28 <= target)
         try:
             if rebuild:
                 db.execute("PRAGMA foreign_keys = OFF")

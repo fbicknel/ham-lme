@@ -581,7 +581,10 @@ def launch(path):
         if result is None:
             return
         sid, options = result
-        run(path, sid, menu=True, **options)
+        try:
+            run(path, sid, menu=True, **options)
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            interactive_wrapper(choose, "Error: " + str(exc), [Item("back", "Back")], searchable=False)
 
 
 def manage(screen, path):

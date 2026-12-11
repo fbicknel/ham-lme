@@ -132,7 +132,7 @@ def test_legacy_presentation_adapter(sample_db):
     assert ChoicePresentation.decode(shown.encode())==shown
 
 
-def test_typed_content_is_immutable_and_legacy_session_fails_closed(sample_db):
+def test_typed_content_is_immutable_and_legacy_submission_fails_closed(sample_db):
     pid=install_revision(sample_db,SOURCE,b"original",assignments=(ASSIGN,))
     qid=ids(sample_db,pid)["multi"]
     with closing(database.connect(sample_db)) as db, db:
@@ -144,14 +144,18 @@ def test_typed_content_is_immutable_and_legacy_session_fails_closed(sample_db):
         ):
             with pytest.raises(sqlite3.IntegrityError):
                 db.execute(sql,args)
-    before=list_sessions(sample_db)
-    with pytest.raises(ValueError,match="generalized session answer persistence"):
-        create_scoped_session(sample_db,None,("T",),as_of=DAY)
-    assert list_sessions(sample_db)==before
+    from ham_lme.question_presentation import SessionChoice
+    sid=create_scoped_session(sample_db,None,("T",),as_of=DAY,shuffle_questions=False)
+    pos,question=next_question(sample_db,sid)
+    assert isinstance(question,SessionChoice)
+    with pytest.raises(ValueError,match="requires submit_choice"):
+        submit(sample_db,sid,pos,"AC",1.0)
+    assert next_question(sample_db,sid)==(pos,question)
 
 
 def test_schema26_upgrade_retains_exact_existing_rows(tmp_path,monkeypatch):
     path=tmp_path/"old.db"
+    monkeypatch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:27])
     with monkeypatch.context() as patch:
         patch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:26])
         seed(path)
