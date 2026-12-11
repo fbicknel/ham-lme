@@ -1,8 +1,7 @@
 """Persistent program scope and qualification-selection policy.
 
 One learner database owns its active program; program policy is independent
-of source ownership and learner history. Existing radio navigation is not
-redirected until the scoped session/menu integration is available.
+of source ownership and learner history. Existing radio and generalized Learning share this configuration.
 """
 from contextlib import closing
 from dataclasses import dataclass
@@ -124,3 +123,40 @@ def validate_selection(db, qualification_codes, *, program_code=None):
     if len(codes) > 1 and not scope.multi_qualification:
         raise ValueError("Program permits only one qualification per examination")
     return scope.program_code, codes
+
+
+def add_qualification(path, program_code, code, label):
+    """Append a stable qualification identity; do not implicitly assign a source."""
+    if not _identifier(code) or not _label(label):
+        raise ValueError("Invalid qualification code or label")
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        _policy(db,program_code)
+        if db.execute("SELECT 1 FROM qualification WHERE program_code=? AND code=?",
+                      (program_code,code)).fetchone():
+            raise ValueError("Qualification already exists")
+        ordinal = db.execute("SELECT coalesce(max(ordinal)+1,0) FROM qualification WHERE program_code=?",
+                             (program_code,)).fetchone()[0]
+        db.execute("INSERT INTO qualification VALUES (?,?,?,?)",(program_code,code,label,ordinal))
+        return catalog.Qualification(program_code,code,label,ordinal)
+
+
+def rename_program(path,program_code,label):
+    """Change only a display label; program and historical identities are unchanged."""
+    if not _label(label):
+        raise ValueError("Invalid program label")
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        _policy(db,program_code)
+        db.execute("UPDATE program SET label=? WHERE code=?",(label,program_code))
+
+
+def rename_qualification(path,program_code,code,label):
+    if not _label(label):
+        raise ValueError("Invalid qualification label")
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        result = db.execute("UPDATE qualification SET label=? WHERE program_code=? AND code=?",
+                            (label,program_code,code))
+        if result.rowcount!=1:
+            raise ValueError("Unknown qualification")
