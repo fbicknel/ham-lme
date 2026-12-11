@@ -38,7 +38,9 @@ def desktop_csv(*, directory=None):
                                     stdin=subprocess.DEVNULL,check=False)
         except OSError:
             continue
-        if result.returncode == 1 and not result.stderr.strip():
+        if result.returncode == 1:
+            # Desktop dialogs may emit toolkit warnings even when cancelled.
+            # Do not mistake cancellation for permission to open another dialog.
             return None
         if result.returncode != 0:
             continue

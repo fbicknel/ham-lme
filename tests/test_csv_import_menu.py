@@ -55,13 +55,14 @@ def test_desktop_cancel_does_not_open_terminal_browser(monkeypatch):
     assert fc.browse_csv(None) is None
 
 
-def test_native_cancel_return_code(monkeypatch):
+@pytest.mark.parametrize("stderr",[b"",b"GTK toolkit warning"])
+def test_native_cancel_return_code(monkeypatch,stderr):
     monkeypatch.setenv("DISPLAY",":0")
     monkeypatch.setattr(fc.shutil,"which",lambda n:"/usr/bin/"+n)
     calls=[]
     def run(*a,**kw):
         calls.append(a)
-        return SimpleNamespace(returncode=1,stdout=b"",stderr=b"")
+        return SimpleNamespace(returncode=1,stdout=b"",stderr=stderr)
     monkeypatch.setattr(fc.subprocess,"run",run)
     assert fc.desktop_csv() is None
     assert len(calls)==1
@@ -148,3 +149,11 @@ def test_admin_selected_file_reaches_staging(monkeypatch,file):
     monkeypatch.setattr(admin_menu,"view",lambda *a:None)
     admin_menu.execute(None,"database","admin-stage-local")
     assert calls==[("database",str(file),meta)]
+
+
+def test_explicit_terminal_browser_option(monkeypatch,file):
+    monkeypatch.setattr(cm,"show_report",lambda *a,**kw:True)
+    monkeypatch.setattr(cm,"choose",lambda *a,**kw:"terminal")
+    monkeypatch.setattr(cm,"terminal_csv",lambda *a:file)
+    monkeypatch.setattr(cm,"browse_csv",lambda *a:pytest.fail("desktop launched"))
+    assert cm.select_csv_location(None)==str(file)

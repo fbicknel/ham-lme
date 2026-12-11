@@ -1,6 +1,6 @@
 """Contextual guidance and file selection for the CSV choice adapter."""
 from .csv_adapter import REQUIRED, OPTIONAL
-from .file_chooser import browse_csv, validate_document
+from .file_chooser import browse_csv, terminal_csv, validate_document
 from .selector import Item, choose, show_report
 from .form import edit_text
 
@@ -51,6 +51,7 @@ def select_csv_location(screen, *, remote=False):
     while True:
         items = ([Item("url","Enter HTTPS CSV URL")] if remote else
                  [Item("browse","Browse for CSV file","Desktop file chooser, or terminal browser"),
+                  Item("terminal","Browse in terminal","Search directories and CSV files"),
                   Item("path","Enter file path manually")])
         items += [Item("help","CSV format and example"),Item("back","Back")]
         action=choose(screen,"CSV import | Choose document",items,initial_key=initial,searchable=False)
@@ -62,6 +63,10 @@ def select_csv_location(screen, *, remote=False):
             continue
         if action=="browse":
             path=browse_csv(screen)
+            if path is not None:
+                return str(path)
+        elif action=="terminal":
+            path=terminal_csv(screen)
             if path is not None:
                 return str(path)
         elif action=="path":
