@@ -155,3 +155,31 @@ def test_radio_only_creation_guard(db,action):
     with pytest.raises(ValueError,match="Radio-specific"):
         menu.execute_action(None,db,action,context=read_context(db))
     assert list_sessions(db)==[]
+
+
+@pytest.mark.parametrize("width",[40,180])
+def test_real_settings_keyboard_switch_and_return(db,monkeypatch,width):
+    from ham_lme import selector
+    from ham_lme.appearance import Appearance
+    appearance=Appearance(layout="cascading")
+    monkeypatch.setattr(selector,"menu_appearance",lambda:appearance)
+    monkeypatch.setattr(menu,"menu_appearance",lambda:appearance)
+    monkeypatch.setattr(program_menu,"menu_appearance",lambda:appearance)
+    class Screen:
+        encoding="utf-8"
+        def __init__(self):
+            # Main Settings -> active program -> Security -> return to main.
+            self.keys=iter(["j"]*5+["l","l","j","\n","q"])
+            self.frames=[]
+        def getmaxyx(self): return 25,width
+        def get_wch(self): return next(self.keys)
+        def keypad(self,*args): pass
+        def erase(self): self.frames.append([])
+        def addnstr(self,y,x,text,n,*args):
+            assert 0<=y<25 and x+len(text[:n])<=width-1
+            self.frames[-1].append(text[:n])
+        def refresh(self): pass
+    screen=Screen()
+    assert menu.select_action(screen,db) is None
+    assert read_context(db).program_code=="security"
+    assert any("Security" in line for frame in screen.frames for line in frame)
