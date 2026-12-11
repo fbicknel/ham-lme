@@ -210,16 +210,21 @@ def test_ncvec_modified_report_rejected(sample_db,tmp_path,field):
 def test_menu_review_and_explicit_confirmation(sample_db,document,monkeypatch,action,confirmation):
     acquire.stage_csv_local(sample_db,document,META)
     seen=[]
-    answers=iter(["csv","back",confirmation,"back"])
+    answers=iter(["csv",confirmation,"back"])
     def choose(screen,title,items,**kw):
         seen.append((title,kw))
         return next(answers)
     monkeypatch.setattr(admin_menu,"choose",choose)
+    reviews=[]
+    def view(screen,title,pages,**kwargs):
+        reviews.append((title,pages,kwargs))
+        return confirmation is not None
+    monkeypatch.setattr(admin_menu,"view",view)
     admin_menu.execute(None,sample_db,action)
-    assert "Staged candidate review" in seen[1][0]
-    assert META.namespace in seen[1][0]
+    assert reviews[0][0]=="Staged candidate review"
+    assert any(META.namespace in line for line in reviews[0][1][0][2])
     if confirmation is not None:
-        assert seen[2][1]["initial_key"]=="cancel"
+        assert seen[1][1]["initial_key"]=="cancel"
     committed=action=="admin-commit-candidate" and confirmation=="confirm"
     removed=confirmation=="confirm"
     assert bool(installed(sample_db))==committed

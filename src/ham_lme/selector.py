@@ -271,20 +271,31 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
 
 def _notice(screen, title, item, attributes, glyphs):
     """Read-only acknowledgement with scrollable message text."""
-    offset = 0
     messages = [title]
     if item.label != "Back":
         messages.append(item.label)
     if item.detail:
         messages.append(item.detail)
+    return item.key if _read_report(screen,"Notice",messages,attributes,glyphs) else None
+
+
+def show_report(screen,title,messages,*,enter="Back"):
+    """Display a framed, scrollable, line-oriented report. Enter acknowledges; Esc cancels."""
+    screen.keypad(True)
+    with navigation_style(screen,menu_appearance()) as attributes:
+        return _read_report(screen,title,tuple(messages),attributes,box_glyphs(screen),enter=enter)
+
+
+def _read_report(screen,title,messages,attributes,glyphs,*,enter="Back"):
+    offset = 0
 
     def redraw():
         nonlocal offset
         height, width = screen.getmaxyx()
         screen.erase()
         frame, offset = message_frame(
-            "Notice", messages, offset, height, width,
-            guidance="Up/Down or PgUp/PgDn | Enter/Esc back | Ctrl-Q quit",
+            title, messages, offset, height, width,
+            guidance=f"Up/Down PgUp/PgDn | Enter: {enter} | Esc: Back | Ctrl-Q quit",
             glyphs=glyphs)
         for entry in frame.lines:
             screen.addnstr(entry.y, entry.x, entry.text, len(entry.text), attributes[entry.role])
@@ -295,9 +306,9 @@ def _notice(screen, title, item, attributes, glyphs):
         screen.refresh()
         key = read_menu_key(screen, redraw=redraw, attributes=attributes)
         if key in ("\n", "\r", curses.KEY_ENTER):
-            return item.key
+            return True
         if key in ("\x1b", "q", "Q"):
-            return None
+            return False
         if key in ("j", curses.KEY_DOWN):
             offset += 1
         elif key in ("k", curses.KEY_UP):
