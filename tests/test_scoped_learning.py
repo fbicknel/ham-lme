@@ -134,6 +134,7 @@ def test_source_collision_not_deduplicated_by_official_id(scoped):
 
 def test_scope_migration_retains_legacy_session(tmp_path,monkeypatch):
     path=tmp_path/"old.db"
+    monkeypatch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:26])
     with monkeypatch.context() as patch:
         patch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:25])
         seed(path)

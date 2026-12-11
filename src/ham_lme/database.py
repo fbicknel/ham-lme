@@ -693,6 +693,91 @@ MIGRATIONS = (
     CREATE TRIGGER exam_scope_immutable BEFORE UPDATE ON exam_scope
     BEGIN SELECT RAISE(ABORT,'Examination scope is immutable'); END;
     """,
+    """
+    DROP VIEW pool_question_membership;
+    DROP TRIGGER question_source_scope;
+    DROP TRIGGER shared_pool_question_scope;
+    DROP TRIGGER generalized_question_owner_immutable;
+    DROP TRIGGER source_question_owner;
+    CREATE TABLE question_v27 (
+        id INTEGER PRIMARY KEY,
+        pool_id INTEGER NOT NULL REFERENCES pool(id),
+        official_id TEXT NOT NULL,
+        wording TEXT NOT NULL,
+        correct_choice TEXT CHECK (correct_choice IN ('A','B','C','D')),
+        withdrawn INTEGER NOT NULL DEFAULT 0 CHECK (withdrawn IN (0,1)),
+        shuffle_safe INTEGER NOT NULL DEFAULT 1 CHECK (shuffle_safe IN (0,1)),
+        figure TEXT,
+        UNIQUE (pool_id, official_id),
+        FOREIGN KEY (id, correct_choice) REFERENCES choice(question_id, letter)
+            DEFERRABLE INITIALLY DEFERRED
+    );
+    INSERT INTO question_v27 SELECT * FROM question;
+    DROP TABLE question;
+    ALTER TABLE question_v27 RENAME TO question;
+    CREATE TRIGGER question_source_scope BEFORE INSERT ON question_source_identity
+    WHEN NOT EXISTS (
+        SELECT 1 FROM question q JOIN pool p ON p.id=q.pool_id
+        WHERE q.id=NEW.question_id AND p.program_code=NEW.program_code
+          AND p.synthetic=NEW.synthetic AND p.program_code<>'amateur-radio'
+    )
+    BEGIN
+        SELECT RAISE(ABORT,'Source identity must match the generalized owning pool');
+    END;
+    CREATE TRIGGER shared_pool_question_scope BEFORE INSERT ON shared_pool_question
+    WHEN NOT EXISTS (
+        SELECT 1 FROM pool p JOIN question_source_identity s
+            ON s.program_code=p.program_code AND s.synthetic=p.synthetic
+        JOIN question q ON q.id=s.question_id
+        WHERE p.id=NEW.pool_id AND q.id=NEW.question_id
+          AND p.id<>q.pool_id AND p.program_code<>'amateur-radio'
+          AND q.withdrawn=0
+    )
+    BEGIN
+        SELECT RAISE(ABORT,'Shared membership requires an active source identity in the same program and population type');
+    END;
+    CREATE TRIGGER generalized_question_owner_immutable BEFORE UPDATE OF pool_id ON question
+    WHEN NEW.pool_id<>OLD.pool_id AND EXISTS (
+        SELECT 1 FROM pool WHERE id IN (OLD.pool_id,NEW.pool_id)
+          AND program_code IS NOT 'amateur-radio')
+    BEGIN SELECT RAISE(ABORT,'Generalized question ownership is immutable'); END;
+    CREATE VIEW pool_question_membership AS
+        SELECT q.pool_id,q.id AS question_id
+        FROM question q JOIN pool p ON p.id=q.pool_id
+        WHERE p.program_code='amateur-radio' OR EXISTS (
+            SELECT 1 FROM question_source_identity s WHERE s.question_id=q.id
+        )
+        UNION ALL
+        SELECT pool_id,question_id FROM shared_pool_question;
+    CREATE TRIGGER source_question_owner BEFORE INSERT ON source_question_revision
+    WHEN NOT EXISTS (
+        SELECT 1 FROM question q JOIN pool p ON p.id=q.pool_id
+        WHERE q.id=NEW.question_id AND p.source_id=NEW.source_id)
+    BEGIN SELECT RAISE(ABORT,'Question revision must belong to its source'); END;
+    CREATE TABLE typed_question_content (
+        question_id INTEGER PRIMARY KEY REFERENCES question(id),
+        answer_kind TEXT NOT NULL CHECK(answer_kind IN ('single-choice','multiple-selection')),
+        choices TEXT NOT NULL CHECK(json_valid(choices) AND json_type(choices)='array'),
+        correct_ids TEXT NOT NULL CHECK(json_valid(correct_ids) AND json_type(correct_ids)='array')
+    );
+    CREATE TRIGGER typed_question_source_only BEFORE INSERT ON question
+    WHEN NEW.correct_choice IS NULL AND NOT EXISTS (
+        SELECT 1 FROM pool WHERE id=NEW.pool_id AND source_id IS NOT NULL)
+    BEGIN SELECT RAISE(ABORT,'Typed questions require a source-owned pool'); END;
+    CREATE TRIGGER typed_content_scope BEFORE INSERT ON typed_question_content
+    WHEN NOT EXISTS (SELECT 1 FROM question WHERE id=NEW.question_id AND correct_choice IS NULL)
+    BEGIN SELECT RAISE(ABORT,'Typed answer content requires a typed question'); END;
+    CREATE TRIGGER typed_content_immutable BEFORE UPDATE ON typed_question_content
+    BEGIN SELECT RAISE(ABORT,'Typed answer content is immutable'); END;
+    CREATE TRIGGER typed_content_no_delete BEFORE DELETE ON typed_question_content
+    BEGIN SELECT RAISE(ABORT,'Typed answer content is immutable'); END;
+    CREATE TRIGGER typed_question_immutable BEFORE UPDATE ON question
+    WHEN OLD.correct_choice IS NULL OR NEW.correct_choice IS NULL
+    BEGIN SELECT RAISE(ABORT,'Typed question content is immutable'); END;
+    CREATE TRIGGER typed_question_no_legacy_choice BEFORE INSERT ON choice
+    WHEN EXISTS (SELECT 1 FROM question WHERE id=NEW.question_id AND correct_choice IS NULL)
+    BEGIN SELECT RAISE(ABORT,'Typed question cannot have legacy choices'); END;
+    """,
 )
 
 # SQLite requires disabling FK enforcement outside the transaction to rebuild
@@ -741,7 +826,8 @@ def migrate(path):
             backup = _backup_before_migration(db, path, version)
             logging.getLogger(__name__).warning(
                 "Database migration %s -> %s; verified backup: %s", version, target, backup)
-        rebuild = (version < POOL_REBUILD_SCHEMA <= target or version < 24 <= target)
+        rebuild = (version < POOL_REBUILD_SCHEMA <= target or version < 24 <= target
+                   or version < 27 <= target)
         try:
             if rebuild:
                 db.execute("PRAGMA foreign_keys = OFF")
