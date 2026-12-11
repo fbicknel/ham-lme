@@ -6,17 +6,22 @@ import pytest
 from ham_lme import tui
 
 
-@pytest.mark.parametrize("keys, expected, discarded", [
-    ("qy", None, False),
-    ("qd", "discarded", True),
-    ("QD", "discarded", True),
-    ("qn", "discarded", True),
-    ("QN", "discarded", True),
-    ("q\x1bqy", None, False),
-    (":q\nn", "discarded", True),
-    (":quit!\n", "discarded", True),
+@pytest.mark.parametrize("keys, expected", [
+    ("qy", None), ("qd", "discarded"), ("QD", "discarded"),
+    ("qnqy", None), ("QNqy", None), ("q\x1bqy", None),
+    (":q\nnqy", None), (":quit\n\nqy", None),
+    (":q\ny", "discarded"), (":quit\nY", "discarded"),
+    (":q!\n", "discarded"), (":quit!\n", "discarded"),
+    ("ZZ", None), ("ZQy", "discarded"), ("ZQnZZ", None),
+    ("\x11y", "application"), ("\x11\nZZ", None),
+    (":w\n:quit\n", None), (":w!\n:q!\n", None),
+    (":wq\n", None), (":wq!\n", None), (":w!q\n", None),
+    (":export\n:q!\n", "discarded"),
 ])
-def test_quit_confirmation(monkeypatch, keys, expected, discarded):
+def test_quit_confirmation(monkeypatch, keys, expected):
+    exports = []
+    monkeypatch.setattr(tui, "session_checkpoint", lambda *args: (0, 1))
+    monkeypatch.setattr(tui, "export_session", lambda *args: exports.append(args))
     inputs = iter(map(ord, keys))
     screen = SimpleNamespace(
         getch=lambda: next(inputs),
@@ -39,4 +44,13 @@ def test_quit_confirmation(monkeypatch, keys, expected, discarded):
     calls = []
     monkeypatch.setattr(tui, "discard_session", lambda *args: calls.append(args))
     assert tui._run(screen, "test.db", 8) == expected
+    assert list(inputs) == []
+    assert exports == ([("test.db", 8)] if keys.startswith(":export") else [])
     assert calls == []  # UI returns intent; wrapper owns persistence.
+
+def test_narrow_exit_requires_visible_intent():
+    keys = iter([ord("d"), 27])
+    screen = SimpleNamespace(getch=lambda: next(keys), getmaxyx=lambda: (1, 5),
+                             refresh=lambda: None, addstr=lambda *args: None,
+                             addnstr=lambda *args: None)
+    assert tui.exit_dialog(screen, "menu", True) is False
