@@ -178,6 +178,7 @@ def test_legacy_submit_choice_preserves_attempt_shape(sample_db):
 
 def test_migration_27_to_28_preserves_attempt_rowids_and_history(tmp_path,monkeypatch):
     path=tmp_path/"old.db"
+    monkeypatch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:28])
     with monkeypatch.context() as patch:
         patch.setattr(database,"MIGRATIONS",database.MIGRATIONS[:27])
         seed(path)

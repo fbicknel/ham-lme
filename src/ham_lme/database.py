@@ -818,6 +818,22 @@ MIGRATIONS = (
     CREATE TRIGGER typed_attempt_immutable BEFORE UPDATE ON typed_attempt
     BEGIN SELECT RAISE(ABORT,'Typed response is immutable'); END;
     """,
+    """
+    CREATE TABLE practice_definition (
+        id INTEGER PRIMARY KEY,
+        program_code TEXT NOT NULL REFERENCES program(code),
+        label TEXT NOT NULL CHECK(length(label) BETWEEN 1 AND 160),
+        population_kind TEXT NOT NULL CHECK(population_kind IN ('fixed','generated')),
+        question_count INTEGER NOT NULL CHECK(question_count BETWEEN 1 AND 10000),
+        snapshot TEXT NOT NULL CHECK(length(CAST(snapshot AS BLOB))<=16777216
+            AND json_valid(snapshot) AND json_type(snapshot)='object'),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TRIGGER practice_definition_immutable BEFORE UPDATE ON practice_definition
+    BEGIN SELECT RAISE(ABORT,'Practice definition is immutable'); END;
+    CREATE TRIGGER practice_definition_no_delete BEFORE DELETE ON practice_definition
+    BEGIN SELECT RAISE(ABORT,'Practice definition is retained'); END;
+    """,
 )
 
 # SQLite requires disabling FK enforcement outside the transaction to rebuild
