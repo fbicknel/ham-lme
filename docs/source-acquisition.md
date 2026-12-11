@@ -34,3 +34,5 @@ ham-lme admin source discard csv
 ```
 
 Acquisition and administration are local trusted operations. Use only authorized sources. No public interoperability claim; QTI evaluation precedes any public exchange profile.
+
+Terminal review opens a concise staged-candidate overview, with detailed changes and complete saved report accessible through Enter. For installation or discard, select Continue in the detail selector, then explicitly confirm; Escape from the overview or details selector cancels the mutation. CLI report output is unchanged.

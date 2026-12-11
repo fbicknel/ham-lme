@@ -4,7 +4,7 @@ from . import program_scope as scope
 from .pool_ingest import Assignment, assign_source, pending_new_questions, decide_new_question
 from .selector import Item, choose
 from .form import edit_text
-from .pool_cli import report_lines
+from .admin_reports import source_pages, candidate_pages, view
 from . import admin_acquisition as acquisition
 from .csv_adapter import CSVMetadata
 
@@ -83,7 +83,7 @@ def _acquire(screen,path,action):
             [Item(s["namespace"],s["namespace"],s["cycle"]) for s in sources])
         if namespace is not None and _confirm(screen,f"Acquire and stage {namespace}?"):
             report=acquisition.stage_known(path,namespace)
-            _notice(screen,"Staged only (not installed). "+ " | ".join(report_lines(report)))
+            view(screen,"Staged source — not installed",candidate_pages(report))
         return
     if action in ("admin-stage-local","admin-stage-remote"):
         location=edit_text(screen,"Local CSV path" if action=="admin-stage-local" else "HTTPS CSV URL")
@@ -94,13 +94,17 @@ def _acquire(screen,path,action):
             return
         report=(acquisition.stage_csv_local(path,location,metadata) if action=="admin-stage-local"
                 else acquisition.stage_csv_remote(path,location,metadata))
-        _notice(screen,"Staged only (not installed). "+ " | ".join(report_lines(report)))
+        view(screen,"Staged source — not installed",candidate_pages(report))
         return
     kind=_candidate(screen,path)
     if kind is None:
         return
     report,digest=acquisition.reviewed(path,kind)
-    _notice(screen,"Staged candidate review (not installed). "+" | ".join(report_lines(report)))
+    proceed=view(screen,"Staged candidate review",candidate_pages(report),
+                 continue_label={"admin-commit-candidate":"Continue to installation confirmation",
+                                 "admin-discard-candidate":"Continue to discard confirmation"}.get(action))
+    if not proceed:
+        return
     if action=="admin-commit-candidate" and _confirm(screen,"Install this reviewed candidate?"):
         result=acquisition.commit(path,kind,expected=digest)
         _notice(screen,f"Installed publication IDs: {result['installed']}. Check pending membership decisions.")
@@ -161,7 +165,7 @@ def execute(screen,path,action):
             return
         source=inventory.source_details(path,source_id)
         if action=="admin-source-inspect":
-            _notice(screen,"\n".join(report_lines({k:v for k,v in source.items() if k!="selectable_questions"})))
+            view(screen,"Source details — "+source["namespace"],source_pages(source))
             return
         program=_program(screen,path)
         if program is None:

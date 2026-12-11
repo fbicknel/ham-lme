@@ -443,8 +443,8 @@ def message_frame(title, messages, offset, height, width, *, guidance,
     framed = usable >= 16 and height >= 6 + len(pinned)
     panel_width = min(usable, 72) if framed else usable
     inside = panel_width - 2 if framed else panel_width
-    wrapped = [part for message in messages for part in
-               (textwrap.wrap(message, width=inside) or [""])] or [""]
+    wrapped = [part for message in messages for line in message.split("\n") for part in
+               (textwrap.wrap(line, width=inside, break_on_hyphens=False) or [""])] or [""]
     lines = []
 
     def add(y, x, text, role="normal"):

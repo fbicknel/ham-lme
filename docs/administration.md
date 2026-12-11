@@ -20,3 +20,5 @@ ham-lme admin source pending
 ham-lme admin source decide 3 q3 include
 ```
 CLI subset assignment accepts explicitly supplied known stable source identities, including retained historical identities; only eligible current revisions enter Learning. The terminal subset picker is limited to the currently eligible publication. Divisibility, membership authority, assignment conflicts and per-assignment lifecycle rules are enforced by the shared installer/assignment API. Assignment changes/removal, public exchange formats, Practice Exams and RBAC remain subsequent work. See [source acquisition](source-acquisition.md) for staged imports. Existing radio pool commands remain compatible.
+
+Source inspection opens a read-only overview with separately labeled identity and current publication fields. Enter opens the details selector: publication history, individual publication provenance (complete URL and checksum), and explicit qualification assignments. Up/Down or Page Up/Down scrolls long reports; Escape returns or cancels. Built-in radio membership is distinguished from explicit assignments.
