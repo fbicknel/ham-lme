@@ -1,4 +1,4 @@
-"""Immutable local Practice Exam definitions; no learner delivery in this slice."""
+"""Immutable administrator Practice Exam definitions."""
 from contextlib import closing
 from dataclasses import asdict
 from datetime import date
@@ -7,6 +7,7 @@ import json
 from .catalog import eligible_memberships
 from .database import connect
 from .scoped_learning import _snapshot
+from . import practice_profile
 
 MAX_QUESTIONS = 10000
 MAX_SNAPSHOT_BYTES = 16 * 1024 * 1024
@@ -33,7 +34,7 @@ def _sequence(value,limit,valid,label,*,empty=False):
 def create_definition(path, program_code, qualification_codes, label, *,
                       count=None, fixed_ids=None, synthetic=False, as_of=None,
                       shuffle_questions=False, shuffle_answers=False,
-                      time_limit_seconds=None, allow_overrides=()):
+                      time_limit_seconds=None, allow_overrides=(), source_quotas=None, profile_reference=None):
     """Create one immutable, locally authored definition.
 
     Explicit administrator scope is independent of the learner's mixing policy.
@@ -52,6 +53,14 @@ def create_definition(path, program_code, qualification_codes, label, *,
     overrides=_sequence(allow_overrides,len(OVERRIDABLE),
                         lambda v: isinstance(v,str) and v in OVERRIDABLE,
                         "override settings",empty=True)
+    profile=None
+    if source_quotas is not None:
+        if count is not None or fixed_ids is not None:
+            raise ValueError("Profile quotas determine the locked count")
+        profile=practice_profile.normalize(source_quotas,profile_reference)
+        count=sum(n for _,n in profile["source_quotas"])
+    elif profile_reference is not None:
+        raise ValueError("Profile reference requires source quotas")
     if (count is None)==(fixed_ids is None):
         raise ValueError("Specify exactly one generated count or fixed population")
     if fixed_ids is not None:
@@ -69,6 +78,8 @@ def create_definition(path, program_code, qualification_codes, label, *,
         population={qid for members in memberships.values() for qid in members}
         if count>len(population) or not set(ids)<=population:
             raise ValueError("Practice population exceeds or falls outside eligible scope")
+        if profile is not None:
+            practice_profile.resolve(db,program_code,codes,day,synthetic,profile)
         fixed=set(ids)
         snapshot={
             "version":1,"qualifications":list(codes),"as_of":day,"synthetic":synthetic,
@@ -79,6 +90,9 @@ def create_definition(path, program_code, qualification_codes, label, *,
                                  for code,members in memberships.items()} if ids else None,
             "fixed_questions":[],"fixed_shuffle_safe":{},
         }
+        if profile is not None:
+            snapshot["authority"]="administrator-profile"
+            snapshot["profile"]=profile
         # Limit aggregate serialized content while collecting fixed snapshots.
         # Avoid constructing an unbounded list of large question texts.
         size=0

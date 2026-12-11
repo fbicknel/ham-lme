@@ -2,7 +2,7 @@
 from contextlib import closing
 from datetime import date
 
-from . import catalog_admin, practice_definition as definitions
+from . import catalog_admin, practice_definition as definitions, practice_profile
 from .catalog import eligible_memberships
 from .database import connect
 from .form import edit_text
@@ -74,7 +74,11 @@ def _summary(d):
            "Shuffling: "+(", ".join(flags) or "None"),
            "Learner may override: "+(", ".join(allowed) or "Nothing"),
            "", "Population and question count are locked."]
-    if d["population_kind"]=="fixed":
+    if d.get("profile"):
+        lines.extend(["","Source-constrained profile (administrator recorded; not provider verified)",
+                      "Reference: "+_safe(d["profile"]["reference"],512)])
+        lines.extend(f"Source #{source}: {count} questions" for source,count in d["profile"]["source_quotas"])
+    elif d["population_kind"]=="fixed":
         lines.extend(["","Fixed revision IDs (in examination order):",
                       ", ".join(str(i) for i in d["fixed_question_ids"])])
     else:
@@ -117,11 +121,34 @@ def create(screen,path):
         return
     mode=choose(screen,f"Practice | Population ({len(ids)} eligible distinct questions)",
                 [Item("generated","Generated","Select a specified count at each launch"),
-                 Item("fixed","Fixed","Select exact question revisions")],searchable=False)
+                 Item("fixed","Fixed","Select exact question revisions"),
+                 Item("profile","Source profile","Enforce recorded source quotas",enabled=len(codes)==1)],searchable=False)
     if mode is None:
         return
     fixed=None
-    if mode=="fixed":
+    profile=None
+    if mode=="profile":
+        sources=practice_profile.available(path,program,codes[0],synthetic=synthetic)
+        if not sources:
+            show_report(screen,"No profile sources",["No effective source is assigned to this qualification."])
+            return
+        selected=choose(screen,"Practice | Profile sources",[
+            Item(str(b["source_id"]),_safe(b["namespace"]),f'Available: {b["available"]}') for b in sources],multiple=True)
+        if not selected:
+            return
+        quotas=[]
+        for b in sources:
+            if str(b["source_id"]) in selected:
+                ok,n=_number_prompt(screen,"Quota | "+_safe(b["namespace"]),min(b["available"],definitions.MAX_QUESTIONS))
+                if not ok:
+                    return
+                quotas.append((b["source_id"],n))
+        reference=edit_text(screen,"Practice | Provider blueprint reference")
+        if reference is None:
+            return
+        profile=practice_profile.normalize(quotas,reference)
+        count=sum(n for _,n in quotas)
+    elif mode=="fixed":
         selected=choose(screen,"Practice | Select fixed revisions",_fixed_items(path,ids),multiple=True)
         if not selected:
             return
@@ -155,15 +182,17 @@ def create(screen,path):
                  shuffle_answers="shuffle_answers" in shuffles,time_limit_seconds=seconds,
                  allow_overrides=tuple(allowed))
     summary=dict(options,label=label,program_code=program,qualifications=codes,
-                 population_kind=mode,question_count=count,fixed_question_ids=fixed or ())
+                 population_kind="generated" if profile else mode,question_count=count,fixed_question_ids=fixed or (),profile=profile)
     if not show_report(screen,"Review Practice definition",_summary(summary),enter="Continue"):
         return
     if choose(screen,"Create this immutable definition?",
               [Item("cancel","Cancel"),Item("confirm","Create definition")],
               initial_key="cancel",searchable=False)!="confirm":
         return
+    if profile:
+        options.update(source_quotas=profile["source_quotas"],profile_reference=profile["reference"])
     did=definitions.create_definition(path,program,codes,label,
-                                      count=count if fixed is None else None,fixed_ids=fixed,**options)
+                                      count=count if fixed is None and not profile else None,fixed_ids=fixed,**options)
     show_report(screen,"Practice definition created",[f"Definition #{did}: "+_safe(label),
                 "Saved. Available from the learner Practice Exams menu for this program."])
 

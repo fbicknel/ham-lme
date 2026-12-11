@@ -21,6 +21,8 @@ def _save(db, sid, telemetry):
     snapshot = {k: telemetry[k] for k in (
         "program", "qualifications", "memberships", "as_of", "synthetic")}
     snapshot["origin"] = "explicit"
+    if "practice_profile" in telemetry:
+        snapshot["practice_profile"]=telemetry["practice_profile"]
     db.execute("INSERT INTO exam_scope VALUES (?,?,?)",
                (sid, snapshot["program"], json.dumps(snapshot, sort_keys=True)))
 
