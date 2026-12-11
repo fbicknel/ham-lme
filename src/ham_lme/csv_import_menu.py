@@ -17,7 +17,7 @@ EXAMPLE = "\n".join((
 def format_help(screen):
     show_report(screen,"CSV choice-import format",[
         "UTF-8 comma-separated text (CSV); one row per answer choice.",
-        "Include a header. Column order may vary.", "",
+        "Include a header. Column order may vary; surrounding spaces and tabs in headings and control values are ignored.", "",
         "REQUIRED COLUMNS",
         "question_id — stable source question identity",
         "question_revision — revision of that question",
@@ -33,6 +33,7 @@ def format_help(screen):
         "source_reference: reference in original source; shuffle_safe: true/false (default false); status: active/deprecated/retired/archived (default active).",
         "", "EXAMPLE (each line is one CSV row):", *EXAMPLE.splitlines(),
         "", "Namespace, publication revision, divisibility and effective dates are supplied after selecting the document.",
+        "Stable IDs and question/choice text are not trimmed. For a clean file, run ham-lme admin source example > math.csv in your shell.",
         "This is a local import adapter, not a public interchange standard.",
     ])
 
