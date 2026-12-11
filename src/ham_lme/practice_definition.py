@@ -77,13 +77,15 @@ def create_definition(path, program_code, qualification_codes, label, *,
             "allow_overrides":list(overrides),
             "fixed_memberships":{code:[qid for qid in members if qid in fixed]
                                  for code,members in memberships.items()} if ids else None,
-            "fixed_questions":[],
+            "fixed_questions":[],"fixed_shuffle_safe":{},
         }
         # Limit aggregate serialized content while collecting fixed snapshots.
         # Avoid constructing an unbounded list of large question texts.
         size=0
         for qid in ids:
             question=asdict(_snapshot(db,qid,memberships,None,False))
+            snapshot["fixed_shuffle_safe"][str(qid)]=bool(db.execute(
+                "SELECT shuffle_safe FROM question WHERE id=?",(qid,)).fetchone()[0])
             size+=len(json.dumps(question,ensure_ascii=False).encode("utf-8"))
             if size>MAX_SNAPSHOT_BYTES:
                 raise ValueError("Practice definition snapshot exceeds size limit")
@@ -105,7 +107,8 @@ def _summary(row):
 def list_definitions(path, *, program_code=None):
     """Administrative inventory, without disclosing answer keys."""
     with closing(connect(path)) as db:
-        return [_summary(r) for r in db.execute("""SELECT * FROM practice_definition
+        return [dict(r) for r in db.execute("""SELECT id,program_code,label,population_kind,
+            question_count,created_at FROM practice_definition
             WHERE (? IS NULL OR program_code=?) ORDER BY id""",(program_code,program_code))]
 
 

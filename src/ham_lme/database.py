@@ -824,12 +824,15 @@ MIGRATIONS = (
         program_code TEXT NOT NULL REFERENCES program(code),
         label TEXT NOT NULL CHECK(length(label) BETWEEN 1 AND 160),
         population_kind TEXT NOT NULL CHECK(population_kind IN ('fixed','generated')),
-        question_count INTEGER NOT NULL CHECK(question_count BETWEEN 1 AND 10000),
+        question_count INTEGER NOT NULL CHECK(typeof(question_count)='integer' AND question_count BETWEEN 1 AND 10000),
         snapshot TEXT NOT NULL CHECK(length(CAST(snapshot AS BLOB))<=16777216
             AND json_valid(snapshot) AND json_type(snapshot)='object'),
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     CREATE TRIGGER practice_definition_immutable BEFORE UPDATE ON practice_definition
+    BEGIN SELECT RAISE(ABORT,'Practice definition is immutable'); END;
+    CREATE TRIGGER practice_definition_no_replace BEFORE INSERT ON practice_definition
+    WHEN EXISTS (SELECT 1 FROM practice_definition WHERE id=NEW.id)
     BEGIN SELECT RAISE(ABORT,'Practice definition is immutable'); END;
     CREATE TRIGGER practice_definition_no_delete BEFORE DELETE ON practice_definition
     BEGIN SELECT RAISE(ABORT,'Practice definition is retained'); END;

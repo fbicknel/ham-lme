@@ -49,6 +49,7 @@ def test_generated_definition_independent_of_learning_policy_and_mastery(scoped)
     assert d["authority"]=="local" and d["population_kind"]=="generated"
     assert d["question_count"]==2 and not d["fixed_questions"]
     assert d["fixed_memberships"] is None and d["allow_overrides"]==[]
+    assert d["fixed_shuffle_safe"]=={}
     assert not d["shuffle_answers"] and not d["shuffle_questions"]
     assert d["time_limit_seconds"] is None
     assert list_sessions(scoped)==[]
@@ -80,6 +81,10 @@ def test_radio_fixed_population_retains_original_order(sample_db):
     d=practice.read_definition(sample_db,did)
     assert [q["id"] for q in d["fixed_questions"]]==list(ids[:2])
     assert all("correct_choice" in q and "key" not in q for q in d["fixed_questions"])
+    # Freeze legacy shuffle restrictions as well as typed ones.
+    did2=practice.create_definition(sample_db,"amateur-radio",("T",),"Order sensitive",
+        fixed_ids=(ids[8],),synthetic=True,as_of=DAY,shuffle_answers=True)
+    assert practice.read_definition(sample_db,did2)["fixed_shuffle_safe"]=={str(ids[8]):False}
 
 
 @pytest.mark.parametrize("options",[
@@ -132,7 +137,8 @@ def test_definition_database_immutability(scoped):
     before=practice.read_definition(scoped,did)
     with closing(database.connect(scoped)) as db:
         for sql in ("UPDATE practice_definition SET label='changed' WHERE id=?",
-                    "DELETE FROM practice_definition WHERE id=?"):
+                    "DELETE FROM practice_definition WHERE id=?",
+                    "INSERT OR REPLACE INTO practice_definition SELECT * FROM practice_definition WHERE id=?"):
             with pytest.raises(sqlite3.IntegrityError,match="immutable|retained"):
                 db.execute(sql,(did,))
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
