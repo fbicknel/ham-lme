@@ -83,7 +83,7 @@ def test_expiry_review_unanswered_no_fabricated_evidence(data,monkeypatch):
     detail=practice.review_question(path,sid,0)
     assert detail.outcome=="unanswered" and detail.selected==() and detail.correct_positions==(1,3)
     assert practice.status(path,sid)["outcome"]=="expired"
-    assert evidence(path,ids)==[[],[]]
+    assert evidence(path,ids)==[(),()]
 
 
 def test_review_uses_frozen_shuffled_display_order(data,monkeypatch):
@@ -168,7 +168,7 @@ def test_manage_discard_confirmation_and_evidence_replay(data,monkeypatch,decisi
     assert definitions.read_definition(path,did)["id"]==did
     if decision=="discard":
         assert practice.list_sittings(path,include_archived=True)==[]
-        assert evidence(path,ids)==[[],[]]
+        assert evidence(path,ids)==[(),()]
     else:
         assert practice.list_sittings(path)[0]["id"]==sid
         assert evidence(path,ids)==before
