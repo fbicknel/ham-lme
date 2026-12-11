@@ -462,6 +462,12 @@ NAVIGATION_MENUS = {
         Item("admin-programs", "Programs >", "Create and configure program identities"),
         Item("admin-qualifications", "Qualifications >", "Manage qualification identities"),
         Item("admin-sources", "Sources >", "Inspect and assign acquired sources"),
+        Item("admin-practice", "Practice Exams >", "Define local practice examinations"),
+        Item("back", "Back"),
+    )),
+    "admin-practice": ("Administration | Practice Exams", (
+        Item("admin-practice-create", "Create Practice Exam definition"),
+        Item("admin-practice-inspect", "Inspect Practice Exam definitions"),
         Item("back", "Back"),
     )),
     "admin-programs": ("Administration | Programs", (
@@ -657,7 +663,7 @@ def navigation_menu(name,context):
     if name=="main":
         title += " | "+context.label
         items = tuple(replace(i,detail="Select active program or appearance") if i.key=="settings" else i for i in items)
-        items = (*items[:-1],Item("administration","Administration >","Manage programs, qualifications and sources"),items[-1])
+        items = (*items[:-1],Item("administration","Administration >","Manage programs, qualifications, sources and Practice Exams"),items[-1])
     if name=="new":
         items = tuple(replace(i,detail="Choose qualifications, mode and options") if i.key=="configure" else
                       replace(i,detail="Amateur radio fixed subset",enabled=context.program_code==RADIO and context.multi_qualification)
