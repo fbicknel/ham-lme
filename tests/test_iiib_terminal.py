@@ -12,6 +12,7 @@ import pytest
 
 from ham_lme import results_menu, session, tui
 from ham_lme.engine import select_questions
+from ham_lme.appearance import Appearance, save_appearance
 from ham_lme.terminal_policy import interactive_wrapper
 
 
@@ -29,6 +30,15 @@ class Terminal:
     def read(self, reader):
         h, w = self.screen.getmaxyx()
         self.frames.append(b"\n".join(self.screen.instr(y, 0, w) for y in range(h)))
+        if b"Your selection:" in self.frames[-1]:
+            self.answer_cells = {}
+            for y in range(h):
+                for label in (b"Your selection:", b"Correct selection:"):
+                    if label in self.screen.instr(y, 0, w):
+                        x = next(i for i in range(w) if self.screen.instr(y, i, len(label)) == label)
+                        assert self.screen.instr(y, x-2, 2) == b"  "
+                        assert self.screen.instr(y, x-3, 3).strip() in (b"|", "│".encode())
+                        self.answer_cells[label] = self.screen.inch(y, x)
         curses.ungetch(ord(next(self.keys)))
         return reader()
 
@@ -42,7 +52,10 @@ class Terminal:
 def exercise(screen, path, scenario):
     questions = select_questions(path, 3, "T", synthetic=True, seed=13,
                                  as_of="2026-12-10", shuffle_answers=False)
-    if scenario == "results":
+    if scenario.startswith("results"):
+        palette = scenario.partition("-")[2] or "terminal"
+        if palette != "terminal":
+            save_appearance(Appearance(palette))
         question = questions[0]
         sid = session.create_session(path, [question])
         wrong = next(k for k, choice in zip("ABCD", question.choices)
@@ -57,6 +70,21 @@ def exercise(screen, path, scenario):
         assert question.official_id.encode() in questions_frame
         assert b"Your selection: " + wrong.encode() in detail
         assert b"Correct selection:" in detail
+        wrong_cell = terminal.answer_cells[b"Your selection:"]
+        right_cell = terminal.answer_cells[b"Correct selection:"]
+        assert wrong_cell & curses.A_UNDERLINE
+        assert right_cell & curses.A_BOLD
+        if palette == "monochrome":
+            assert not ((wrong_cell | right_cell) & curses.A_COLOR)
+        else:
+            red, bg = curses.pair_content(curses.pair_number(wrong_cell))
+            green, other_bg = curses.pair_content(curses.pair_number(right_cell))
+            assert bg == other_bg
+            if palette == "terminal":
+                assert (red, green, bg) == (curses.COLOR_RED, curses.COLOR_GREEN, -1)
+            else:
+                assert (red, green) == (210, 120)
+                assert bg == curses.pair_content(1)[1]
         assert question.official_id.encode() in returned
         assert path.read_bytes() == before
     elif scenario == "narrow":
@@ -93,6 +121,8 @@ def drain(master):
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux PTY acceptance")
 @pytest.mark.parametrize("scenario,rows,columns", [
+    ("results-classic", 24, 80), ("results-contemporary", 24, 80),
+    ("results-midnight", 24, 80), ("results-monochrome", 24, 80),
     ("results", 32, 100), ("narrow", 8, 30), ("checkpoint", 24, 80),
 ])
 def test_terminal(sample_db, tmp_path, scenario, rows, columns):
