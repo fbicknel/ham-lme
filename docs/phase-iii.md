@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #241, 1491 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
+Accepted development baseline: PR #242, 1494 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -59,7 +59,7 @@ Proposed acceptance: demonstrate a non-radio pool alongside existing pools witho
 Owner-approved scope decisions (#202): acquire programs with single-qualification study by default, optionally enable multi-qualification study; subsequent configuration edits suffice, no special compatibility menu. Preserve existing radio T/G/E multi-select. Settings persists active program; multiple programs coexist in one learner DB with historical access across programs. Source assignments alone determine qualification membership; explicitly shared exact question revisions share mastery, retention and attempt evidence, count toward each qualification's coverage, and appear once in the combined eligible population without inflated weight. Materially revised questions retain distinct revision identities; formal simulations obey provider profiles independently of mastery. Do not infer identity from similar wording or topics.
 
 - #199 (owner-approved): shared examination results dashboard at completion and later read-only inspection of retained exams, with question drill-down and access to associated instructional material as available; coordinate IIIc integration. No retake or mutation on inspection.
-- #200 uses explicit Learning checkpoints, synonymous quit spellings and separate JSON export. See the user guide. Named exports and overwrite controls remain Phase V (#238).
+- #200 uses explicit Learning checkpoints, synonymous quit spellings and separate JSON export. See the user guide. Destination safety checks apply now. Named terminal exports and general overwrite controls remain Phase V (#238).
 
 ### Direct upgrade acceptance
 

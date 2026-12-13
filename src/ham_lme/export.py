@@ -3,12 +3,37 @@ from contextlib import closing
 from pathlib import Path
 import json
 import os
+import stat
 import tempfile
 from .database import connect
 from .session import _decode, _decode_attempt, _mastery_report
 from .session_scope import _stored
 from .engine import statistics
 from .paths import database_path, data_dir
+
+def _export_target(path, sid, destination):
+    """Trust local parent directories, but never follow the output leaf."""
+    database = Path(path).resolve()
+    if destination is None:
+        folder = data_dir() / "exports" if database == database_path().resolve() else Path("exports")
+        target = folder / f"{Path(path).stem}-session-{sid}.json"
+    else:
+        target = Path(destination)
+    target = target.parent.resolve() / target.name
+    if target == database or target in {
+        database.with_name(database.name + suffix) for suffix in ("-wal", "-shm", "-journal")
+    }:
+        raise ValueError("Export cannot overwrite database or SQLite sidecar")
+    try:
+        info = target.lstat()
+    except FileNotFoundError:
+        return target
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError("Export requires a regular file, not a link or special file")
+    if os.path.samestat(info, database.stat()):
+        raise ValueError("Export cannot overwrite database")
+    return target
+
 
 def export_session(path,sid,destination=None):
     with closing(connect(path)) as db:
@@ -74,11 +99,8 @@ def export_session(path,sid,destination=None):
         report = _mastery_report(db,sid)
         if report is not None:
             data['mastery'] = report
-    target = Path(destination) if destination else (data_dir() / "exports" if Path(path).resolve() == database_path().resolve() else Path("exports")) / f"{Path(path).stem}-session-{sid}.json"
-    target = target.resolve()
-    if target == Path(path).resolve():
-        raise ValueError("Export cannot overwrite database")
-    target.parent.mkdir(parents=True,exist_ok=True)
+    target = _export_target(path, sid, destination)
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     temp = None
     try:
         with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=target.parent,delete=False) as stream:
