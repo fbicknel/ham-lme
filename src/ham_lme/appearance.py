@@ -148,3 +148,20 @@ def navigation_style(screen, preferences):
     finally:
         if original is not None:
             screen.bkgdset(original)
+
+
+def answer_attributes(attributes):
+    """Keep the panel background and provide distinct monochrome emphasis."""
+    normal = attributes["normal"]
+    correct, incorrect = normal | curses.A_BOLD, normal | curses.A_UNDERLINE
+    if attributes.get("canvas") and getattr(curses, "COLOR_PAIRS", 0) >= 7:
+        try:
+            _, panel = curses.pair_content(1)
+            green, red = (120, 210) if curses.COLORS >= 256 else (curses.COLOR_GREEN, curses.COLOR_RED)
+            curses.init_pair(5, green, panel)
+            curses.init_pair(6, red, panel)
+            correct = curses.color_pair(5) | curses.A_BOLD
+            incorrect = curses.color_pair(6) | curses.A_BOLD | curses.A_UNDERLINE
+        except curses.error:
+            pass
+    return dict(attributes, correct=correct, incorrect=incorrect)

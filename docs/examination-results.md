@@ -14,3 +14,6 @@ The inspection list is global and includes archived sessions and review-parent r
 Scroll past the question map on a completed or expired source-profile sitting to see the administrator's reference, eligibility date and each source's namespace, revision, publication ID and question count. The counts describe the selected population, including any unanswered questions. A later source update does not change these details. The dashboard uses the stored sitting snapshot and does not consult current assignments.
 
 Fixed and uniform sittings have no source-profile section. The reference records the administrator's intent. It does not certify provider endorsement or compliance with an official exam blueprint.
+
+
+Results and answer review leave two columns inside each side of the frame when space permits. Spare rows separate content from the top and bottom borders. Correct choices appear in green and incorrectly selected choices in red where supported. Monochrome uses bold and underline respectively. The labels [selected] and [correct] remain visible. For multiple selections, a correctly selected option retains both labels even if the overall answer was incorrect.

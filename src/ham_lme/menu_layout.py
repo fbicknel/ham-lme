@@ -431,7 +431,7 @@ def input_frame(title, rows, focus, offset, height, width, *, guidance,
 
 
 def message_frame(title, messages, offset, height, width, *, guidance,
-                  pinned=(), glyphs=UNICODE):
+                  pinned=(), glyphs=UNICODE, roles=None, inset=False):
     """Frame wrapped, scrollable messages with optional fixed input/status rows.
 
     The returned offset is clamped after resize. Pinned rows have priority
@@ -443,8 +443,10 @@ def message_frame(title, messages, offset, height, width, *, guidance,
     framed = usable >= 16 and height >= 6 + len(pinned)
     panel_width = min(usable, 72) if framed else usable
     inside = panel_width - 2 if framed else panel_width
-    wrapped = [part for message in messages for part in
-               wrap(message,inside,break_on_hyphens=False)] or [""]
+    margin = min(2, max(0, (inside - 32) // 2)) if inset and framed else 0
+    roles = roles or {}
+    wrapped = [(part, roles.get(i, "normal")) for i, message in enumerate(messages)
+               for part in wrap(message,inside-2*margin,break_on_hyphens=False)] or [("", "normal")]
     lines = []
 
     def add(y, x, text, role="normal"):
@@ -455,7 +457,10 @@ def message_frame(title, messages, offset, height, width, *, guidance,
         page = max(1, height - 3 - len(pinned))
         offset = max(0, min(offset, len(wrapped)-page))
         visible = wrapped[offset:offset+page]
-        panel_height = len(visible)+len(pinned)+2
+        rows = visible + list(pinned)
+        if inset and len(rows) + 2 <= page + len(pinned):
+            rows = [("", "normal"), *rows, ("", "normal")]
+        panel_height = len(rows)+2
         left = (usable-panel_width)//2
         top = (height-1-panel_height)//2
         caption = clip(" " + title + " ",inside-2)
@@ -463,11 +468,14 @@ def message_frame(title, messages, offset, height, width, *, guidance,
         add(top, left, glyphs.tl + glyphs.horizontal*before + caption +
             glyphs.horizontal*(inside-before-columns(caption)) + glyphs.tr, "title")
 
-        for n, (value, role) in enumerate(
-                [(line, "normal") for line in visible]+list(pinned)):
+        for n, (value, role) in enumerate(rows):
             y = top+1+n
             add(y, left, glyphs.vertical)
-            add(y, left+1, pad(value,inside), role)
+            if inset:
+                add(y, left+1, " " * inside)
+                add(y, left+1+margin, value, role)
+            else:
+                add(y, left+1, pad(value, inside), role)
             add(y, left+panel_width-1, glyphs.vertical)
         add(top+panel_height-1, left,
             glyphs.bl+glyphs.horizontal*inside+glyphs.br, "title")
@@ -480,8 +488,8 @@ def message_frame(title, messages, offset, height, width, *, guidance,
         visible = wrapped[offset:offset+page]
         for n, (value, role) in enumerate(fixed):
             add(n, 0, value, role)
-        for n, value in enumerate(visible):
-            add(len(fixed)+n, 0, value)
+        for n, (value, role) in enumerate(visible):
+            add(len(fixed)+n, 0, value, role)
 
     if footer:
         if len(wrapped) > page:

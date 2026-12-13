@@ -1,6 +1,6 @@
 """Shared framed completed-exam dashboard and read-only question inspection."""
 from . import examination_results as evidence
-from .selector import Item, choose, show_report
+from .selector import Item, choose, show_report, ResultLines
 from .terminal_text import safe_text
 from .desktop_viewer import DesktopViewer
 from .figure_viewer import FigureManager
@@ -9,7 +9,7 @@ from .instruction import articles_for_question, article_revision
 
 def show(screen,path,sid,*,report=show_report,pick=choose,reviewer=None):
     result=evidence.read(path,sid)
-    if report(screen,result.category+" | Results",evidence.summary_lines(result),enter="Inspect questions"):
+    if report(screen,result.category+" | Results",ResultLines(evidence.summary_lines(result)),enter="Inspect questions"):
         if reviewer is not None:
             reviewer(screen,path,sid)
         else:
@@ -64,11 +64,14 @@ def detail(screen,path,category,p,*,adaptive=False,report=show_report,pick=choos
     labels=tuple(str(i) for i in range(1,len(q.choices)+1)) if category=="Practice" or isinstance(q,SessionChoice) else tuple("ABCD"[:len(q.choices)])
     def label(positions):
         return ", ".join(labels[i-1] for i in positions)
-    lines=[f"{q.official_id} | Revision {q.revision}",
-           "Not presented" if p.position is None else f"Presentation {p.position+1}",
-           "Unanswered" if p.correct is None else "Correct" if p.correct else "Incorrect",
-           q.wording,"","Your selection: "+(label(p.selected) or "Unanswered"),
-           "Correct selection: "+label(p.correct_positions)]
+    lines = ResultLines([f"{q.official_id} | Revision {q.revision}",
+                         "Not presented" if p.position is None else f"Presentation {p.position+1}"])
+    outcome = "Unanswered" if p.correct is None else "Correct" if p.correct else "Incorrect"
+    role = "normal" if p.correct is None else "correct" if p.correct else "incorrect"
+    lines.add(outcome, role)
+    lines.extend(["", q.wording, ""])
+    lines.add("Your selection: " + (label(p.selected) or "Unanswered"), role)
+    lines.add("Correct selection: " + label(p.correct_positions), "correct")
     if category=="Learning":
         lines.append("Confidence: "+(p.confidence or "Unavailable"))
         if adaptive:
@@ -81,7 +84,8 @@ def detail(screen,path,category,p,*,adaptive=False,report=show_report,pick=choos
             markers.append("selected")
         if i in p.correct_positions:
             markers.append("correct")
-        lines.append(f"{labels[i-1]}. {wording}"+(" ["+", ".join(markers)+"]" if markers else ""))
+        role = "correct" if i in p.correct_positions else "incorrect" if i in p.selected else "normal"
+        lines.add(f"{labels[i-1]}. {wording}"+(" ["+", ".join(markers)+"]" if markers else ""), role)
     articles=articles_for_question(path,q.id)
     if q.figure:
         lines.extend(["","Figure: "+q.figure])
