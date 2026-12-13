@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #237.
-- Last owner-reported local test count: 1462 passing.
+- Last owner-accepted development regression baseline: #239.
+- Last owner-reported local test count: 1488 passing.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -126,7 +126,9 @@ Current slice: administrator-recorded source-constrained Practice profile with s
 
 Accepted #237: #199 shared completed Learning/Practice results model and dashboard, distinct initial/supplementary and presentations/unique questions, correctness and confidence, recorded adaptive completion aggregate and retained per-presentation mastery events (no current global inference), frozen response permutations and read-only instructional/figure access. Learning completion clears active UI; global inspection includes archived and review lineage references; existing review creation unchanged. Practice uses shared summary/detail renderer and existing review picker. Expiry materialized separately before read-only inspection. No schema changes. Security: completion gate, query-only transaction, no instructional_access writes, bound IDs, terminal display boundary. Owner confirmed 1462 passing. Manual visual review remains separate.
 
-Current slice #200 covers active Learning, Review and Resume. Owner approved :w checkpoint, :wq save and leave, :q/:quit confirm changed discard, identical immediate :q!/:quit! discard and separate :export. Preserve database autosave, timed-dialog exclusion and separate Practice lifecycle. No schema change. Existing export destination and replacement behavior unchanged. Named export and overwrite controls deferred to Phase V (#238). Pending owner regression and terminal acceptance. Next review remaining IIIb acceptance and evidence limitations. No release clearance.
+Accepted #239 (#200) covers active Learning, Review and Resume. Owner approved :w checkpoint, :wq save and leave, :q/:quit confirm changed discard, identical immediate :q!/:quit! discard and separate :export. Preserve database autosave, timed-dialog exclusion and separate Practice lifecycle. No schema change. Existing export destination and replacement behavior unchanged. Named export and overwrite controls deferred to Phase V (#238). Owner confirmed 1488 passing. Manual terminal acceptance remains separate.
+
+Current work for #202 covers one-step upgrade from the v1.4.2 schema (21) to the current schema, with populated synthetic history, rollback journals, live WAL, verified backups, results inspection, resume and rollback, and retry after late migration failure. See tests/test_iiib_upgrade.py. No production data or schema changes. Next verify manual terminal workflows (#199 and #200), release installation and remaining IIIb criteria before release review. No release clearance.
 
 ## Recovery
 
