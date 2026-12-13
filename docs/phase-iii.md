@@ -61,6 +61,17 @@ Owner-approved scope decisions (#202): acquire programs with single-qualificatio
 - #199 (owner-approved): shared examination results dashboard at completion and later read-only inspection of retained exams, with question drill-down and access to associated instructional material as available; coordinate IIIc integration. No retake or mutation on inspection.
 - #200 uses explicit Learning checkpoints, synonymous quit spellings and separate JSON export. See the user guide. Destination safety checks apply now. Named terminal exports and general overwrite controls remain Phase V (#238).
 
+### IIIb acceptance status — 2026-12-13
+
+| Area | Evidence | Remaining work |
+| --- | --- | --- |
+| Practice population | Fixed, uniform and administrator-defined source quotas (#236) | Inspect historical publications in #245. Within-source blueprints move to [IIIe](#iiie--multiple-learners-and-administration) under [#246](https://github.com/fbicknel/ham-lme/issues/246). |
+| Learning results and exit | #237, #239 and Linux terminal regression #242 | Run the manual checks below, including Practice. |
+| Database and packaging | Direct migration #240, installed upgrade #241 and artifact comparison #244 | Repeat on the eventual release candidate. |
+| Security | [Review record](security-review.md), including export protections #243 | Review outstanding findings against the release candidate before signing. |
+
+**Scope decision.** Keep IIIb selection unchanged. Source quotas constrain where questions come from. They cannot guarantee the mix of concepts within a source. Provider-specific subgroup distributions are outside IIIb acceptance. The target version remains provisional pending owner review.
+
 ### Direct upgrade acceptance
 
 Run `pytest -q tests/test_iiib_upgrade.py` for the schema 21 upgrade scenarios. The fixtures use the first 21 migrations and current legacy-compatible writers with synthetic radio data. Both default and WAL journal cases compare retained evidence against the pre-upgrade database and its backup. A separate case injects a final SQL failure and retries. This checks schema compatibility. Package CI additionally runs tests/wheel_upgrade.py in a fresh virtual environment. It installs the pinned v1.4.2 source, records synthetic completed and unfinished sittings, force-installs the candidate wheel even when package versions coincide, then runs the installed init command twice. The probe checks a single schema 21 backup, retained results and continued answering. This uses a build from the tagged commit, not a downloaded release binary. Installed upgrade accepted #241 (1491 local passes).
@@ -88,6 +99,8 @@ Practice source profiles use one qualification and exact quotas from disjoint el
 
 ## IIIc — Instructional content and topics
 
+For [#246](https://github.com/fbicknel/ham-lme/issues/246), support explicit subject, topic and concept classifications. Distinct questions can test the same concept without sharing question identity or mastery.
+
 Owner-approved deferred feature: full-text question search. Issue #169: show learner history, mastery and retention within the question editor; no standalone inspector or special read-only mode required. Viewing must not mutate evidence; question edits require explicit save. Revisit access permissions in IIIe.
 
 Proposed scope: question authoring, instructional associations, topic navigation and reconciliation across pool revisions.
@@ -95,10 +108,16 @@ Proposed acceptance: demonstrate authoring/import, topic-based learning and pres
 
 ## IIId — Intelligent guided study
 
+Use concept coverage alongside question coverage for guided study. For example, seeing one of ten questions in each of five concepts can give 5/5 concepts encountered and 5/50 questions encountered. Neither count establishes mastery.
+
 Proposed scope: use learner evidence, retention and topic weaknesses to guide study.
 Proposed acceptance: explainable recommendations and reproducible tests of selection behavior, with existing study modes retained.
 
 ## IIIe — Multiple learners and administration
+
+**Mandatory examination blueprints** ([#246](https://github.com/fbicknel/ham-lme/issues/246)). Educators and exam administrators define examination length, exact or minimum and maximum group counts, and mutually exclusive questions. Validate feasibility before generation and check each generated exam against the blueprint. Report unmet constraints explicitly. Leave ordinary Learning free to repeat related questions.
+
+Proposed acceptance example — draw exactly one resistor question and one question from each of four other required topics. Verify the distribution across controlled draws. Removing every eligible question in one required topic must prevent generation even if the overall pool is large enough. Decide how a question assigned to several groups earns quota credit before implementation. A shared question still appears only once.
 
 Proposed scope: separate learner histories and support teacher/administrator workflows and examination policies.
 Proposed acceptance: verify learner isolation, authorization and policy enforcement.
