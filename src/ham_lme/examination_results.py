@@ -81,6 +81,7 @@ class Results:
     questions: tuple[QuestionResult,...]
     final_mastery: dict | None
     profile: PracticeProfile | None = None
+    adaptive: bool = False
 
     @property
     def presentations(self):
@@ -143,7 +144,8 @@ def read(path,sid):
                 items.append(Presentation(None,q,(),tuple(i for i,c in enumerate(q.choices,1) if c[0] in keys),None,None,None,False))
         return Results(sid,category,row["name"],row["completed_at"],row["source_session_id"],
             tuple(QuestionResult(qid,initial.get(qid,not adaptive),tuple(items)) for qid,items in grouped.items()),final,
-            _practice_profile(db, sid) if category == "Practice" else None)
+            _practice_profile(db, sid) if category == "Practice" else None,
+            adaptive=adaptive is not None)
 
 
 def summary_lines(r):
@@ -164,7 +166,9 @@ def summary_lines(r):
     lines.append(f"Initial population: {sum(q.initial for q in r.questions)} | Supplementary: {sum(not q.initial for q in r.questions)}")
     if r.category=="Learning":
         lines.append("Confidence: "+" | ".join(f"{c}: {sum(p.confidence==c for p in attempts)}" for c in "CREG"))
-        if r.final_mastery is not None:
+        if not r.adaptive:
+            lines.append("Conventional exams do not record a mastery snapshot.")
+        elif r.final_mastery is not None:
             m=r.final_mastery
             lines.append(f"Recorded completion mastery: {m['mastered']}/{m['population']} initial questions")
             if m.get("outcome"):
@@ -176,12 +180,12 @@ def summary_lines(r):
     for start in range(0,len(r.questions),20):
         group=r.questions[start:start+20]
         lines.append(f"{start+1}–{start+len(group)}: "+" ".join(marks[q.outcome] for q in group))
-        if r.category=="Learning":
+        if r.adaptive:
             mastery={"mastered":"M","reinforcing":"R","deferred":"D"}
             lines.append("Mastery: "+" ".join(mastery.get(q.mastery,"?") for q in group))
-    if r.category=="Learning":
+    if r.adaptive:
         lines.append("M mastered / R reinforcing / D deferred / ? unavailable (last retained adaptive event; not current global mastery).")
-    else:
+    elif r.category=="Practice":
         lines.append("Unanswered questions count toward the score denominator but create no learner evidence.")
         if r.profile is not None:
             profile = r.profile

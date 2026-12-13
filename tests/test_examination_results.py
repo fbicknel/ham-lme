@@ -48,7 +48,7 @@ def test_repeated_presentations_preserve_permutation_and_confidence(sample_db):
     assert item.presentations[1].question.choices==permuted.choices
     assert item.presentations[1].confidence=="G"
     assert "Score: 1/2 (50.0%)" in results.summary_lines(r)
-    assert any("snapshot unavailable" in line for line in results.summary_lines(r))
+    assert "Conventional exams do not record a mastery snapshot." in results.summary_lines(r)
     assert path.read_bytes()==before
 
 
@@ -160,3 +160,45 @@ def test_completed_screen_leaves_active_exam_before_rendering(sample_db,monkeypa
 def test_invalid_results_identifier(sample_db,sid):
     with pytest.raises(ValueError):
         results.read(sample_db,sid)
+
+
+def test_conventional_dashboard_and_inspection_exclude_adaptive_controls(sample_db):
+    sid, _ = completed(sample_db)
+    before = sample_db.read_bytes()
+    report = results.read(sample_db, sid)
+    assert not report.adaptive
+    lines = results.summary_lines(report)
+    assert "1–1: +" in lines
+    assert not any(line.startswith(("Mastery:", "M mastered", "Unanswered questions")) for line in lines)
+    choices = iter(["all", "0", None])
+    details = []
+
+    def pick(screen, title, items, **kwargs):
+        assert all(item.key != "mastered" for item in items)
+        return next(choices)
+
+    ui.inspect(None, sample_db, sid, pick=pick,
+               report=lambda screen, title, rows: details.extend(rows))
+    assert "Confidence: C" in details
+    assert not any("mastery event" in line for line in details)
+    assert sample_db.read_bytes() == before
+
+
+@pytest.mark.parametrize("missing_report", [False, True])
+def test_adaptive_markers_survive_missing_aggregate(sample_db, missing_report):
+    q = question(sample_db)
+    sid = session.create_session(sample_db, [q], adaptive=True, mastery_policy=Policy())
+    position, shown = session.next_question(sample_db, sid)
+    assert session.submit(sample_db, sid, position, input_for(shown), 1).correct
+    if missing_report:
+        with closing(connect(sample_db)) as db, db:
+            db.execute("UPDATE adaptive_exam SET final_report=NULL WHERE session_id=?", (sid,))
+    report = results.read(sample_db, sid)
+    assert report.adaptive
+    lines = results.summary_lines(report)
+    assert "Mastery: M" in lines
+    assert any(line.startswith("M mastered") for line in lines)
+    assert any("snapshot unavailable" in line for line in lines) == missing_report
+    filters = []
+    ui.inspect(None, sample_db, sid, pick=lambda screen, title, items, **kw: filters.extend(items))
+    assert any(item.key == "mastered" for item in filters)

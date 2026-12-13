@@ -18,10 +18,12 @@ def show(screen,path,sid,*,report=show_report,pick=choose,reviewer=None):
 
 def inspect(screen,path,sid,*,report=show_report,pick=choose):
     result=evidence.read(path,sid)
-    scope=pick(screen,result.category+" | Inspect answers",[
+    filters=[
         Item("missed","Incorrect, mixed and unanswered"),Item("incorrect","Incorrect or mixed"),
-        Item("all","All questions"),Item("mastered","Recorded mastered questions",enabled=result.category=="Learning")],
-        searchable=False)
+        Item("all","All questions")]
+    if result.adaptive:
+        filters.append(Item("mastered","Recorded mastered questions"))
+    scope=pick(screen,result.category+" | Inspect answers",filters,searchable=False)
     if scope is None:
         return
     items=[Item(str(i),f"Question {i+1} | "+safe_text(q.presentations[0].question.official_id),
@@ -51,10 +53,10 @@ def inspect(screen,path,sid,*,report=show_report,pick=choose):
             record=records[int(p)]
         else:
             record=records[0]
-        detail(screen,path,result.category,record,report=report,pick=pick)
+        detail(screen,path,result.category,record,adaptive=result.adaptive,report=report,pick=pick)
 
 
-def detail(screen,path,category,p,*,report=show_report,pick=choose):
+def detail(screen,path,category,p,*,adaptive=False,report=show_report,pick=choose):
     q=p.question
     # Preserve original displayed labels: Learning legacy letters, typed
     # Learning and all Practice use numeric positions.
@@ -68,9 +70,10 @@ def detail(screen,path,category,p,*,report=show_report,pick=choose):
            q.wording,"","Your selection: "+(label(p.selected) or "Unanswered"),
            "Correct selection: "+label(p.correct_positions)]
     if category=="Learning":
-        lines.extend(["Confidence: "+(p.confidence or "Unavailable"),
-                      "Retained mastery event: "+(p.mastery or "Unavailable"),
-                      "Instruction before answer: "+("Yes" if p.assisted else "No")])
+        lines.append("Confidence: "+(p.confidence or "Unavailable"))
+        if adaptive:
+            lines.append("Retained mastery event: "+(p.mastery or "Unavailable"))
+        lines.append("Instruction before answer: "+("Yes" if p.assisted else "No"))
     lines.append("")
     for i,(_,wording) in enumerate(q.choices,1):
         markers=[]
