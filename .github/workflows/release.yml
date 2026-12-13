@@ -47,6 +47,28 @@ jobs:
           "$RUNNER_TEMP/wheel-test/bin/ham-lme" --version
           "$RUNNER_TEMP/wheel-test/bin/ham-lme" init
           "$RUNNER_TEMP/wheel-test/bin/ham-lme" pool validate
+      - name: Check out v1.4.2 source for upgrade acceptance
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: e3f8a32b895c19038e6f88622e3bd3c047e52ce9
+          path: legacy-source
+          persist-credentials: false
+      - name: Upgrade an installed v1.4.2 database with the candidate wheel
+        run: |
+          root="$(mktemp -d "$RUNNER_TEMP/upgrade.XXXXXXXX")"
+          export XDG_DATA_HOME="$root/data" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
+          python -m venv "$root/venv"
+          py="$root/venv/bin/python"
+          cli="$root/venv/bin/ham-lme"
+          probe="$GITHUB_WORKSPACE/tests/wheel_upgrade.py"
+          db="$root/history.db"
+          cd "$root"
+          "$py" -I -m pip install "$GITHUB_WORKSPACE/legacy-source"
+          "$py" -I "$probe" populate "$db"
+          "$py" -I -m pip install --force-reinstall "$GITHUB_WORKSPACE"/dist/*.whl
+          "$cli" --db "$db" init
+          "$cli" --db "$db" init
+          "$py" -I "$probe" verify "$db"
       - name: Generate checksums
         run: cd dist && sha256sum *.whl *.tar.gz > SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
