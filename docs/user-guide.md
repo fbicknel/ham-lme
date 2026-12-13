@@ -154,3 +154,12 @@ conventional and adaptive examinations. Active history is opt-in via
 include archived examinations, exclude discarded answers, and count correct
 answers regardless of confidence. Unanswered questions show 0/0 without a
 percentage. History is distinct from mastery.
+
+
+### Diagnostic export privacy
+
+Learning completion automatically attempts a JSON export. The file can contain questions, correct answers, selections, confidence, timing, names and mastery history. Treat it as private. A later rollback or deletion does not retract an existing export.
+
+The default database uses the application data directory's `exports` subdirectory. Other databases use `exports` under the working directory. The name is `<database-stem>-session-<id>.json`. Use a trusted working directory. Databases with the same stem and session ID can replace the same regular file. Explicit CLI destinations also replace existing regular files.
+
+The exporter refuses symbolic links at the output filename, special files, the active database and its SQLite journal, WAL and shared-memory names. Use a trusted parent directory. Newly created export directories and files are private on Linux. Existing directory permissions are unchanged. If automatic export fails, the completed sitting remains in the database. Use `ham-lme export SESSION --output FILE` to retry.

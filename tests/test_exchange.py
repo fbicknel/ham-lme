@@ -35,3 +35,59 @@ def test_export(sample_db,tmp_path):
     assert data["questions"][0]["choices"][0]["original"]==questions[0].choices[0][0]
     with pytest.raises(ValueError):
         export_session(sample_db,sid,sample_db)
+
+
+@pytest.fixture
+def export_sitting(sample_db):
+    questions = select_questions(sample_db, 2, "T", synthetic=True, seed=12,
+                                 as_of="2026-12-10")
+    return create_session(sample_db, questions)
+
+
+@pytest.mark.parametrize("generated", [False, True])
+@pytest.mark.parametrize("existing", [False, True])
+def test_export_rejects_link_leaf(sample_db, export_sitting, tmp_path, monkeypatch,
+                                  generated, existing):
+    monkeypatch.chdir(tmp_path)
+    destination = tmp_path / "exports" / f"{sample_db.stem}-session-{export_sitting}.json"
+    destination.parent.mkdir()
+    other = tmp_path / "unrelated"
+    if existing:
+        other.write_bytes(b"keep")
+    destination.symlink_to(other)
+    with pytest.raises(ValueError, match="regular file"):
+        export_session(sample_db, export_sitting, None if generated else destination)
+    assert destination.is_symlink()
+    assert list(destination.parent.iterdir()) == [destination]
+    if existing:
+        assert other.read_bytes() == b"keep"
+    else:
+        assert not other.exists()
+
+
+@pytest.mark.parametrize("suffix", ["-wal", "-shm", "-journal"])
+def test_export_reserves_sqlite_names(sample_db, export_sitting, suffix):
+    target = sample_db.with_name(sample_db.name + suffix)
+    with pytest.raises(ValueError, match="SQLite sidecar"):
+        export_session(sample_db, export_sitting, target)
+    assert not target.exists()
+
+
+def test_export_rejects_database_hardlink(sample_db, export_sitting, tmp_path):
+    alias = tmp_path / "alias.json"
+    alias.hardlink_to(sample_db)
+    with pytest.raises(ValueError, match="overwrite database"):
+        export_session(sample_db, export_sitting, alias)
+    assert alias.samefile(sample_db)
+
+
+def test_export_replaces_regular_file_privately(sample_db, export_sitting, tmp_path):
+    target = tmp_path / "private" / "history.json"
+    assert export_session(sample_db, export_sitting, target) == target
+    assert target.parent.stat().st_mode & 0o077 == 0
+    target.chmod(0o644)
+    submit(sample_db, export_sitting, 0, "AC", 1.5)
+    export_session(sample_db, export_sitting, target)
+    assert target.stat().st_mode & 0o077 == 0
+    assert json.loads(target.read_text())["statistics"]["overall"]["total"] == 1
+    assert list(target.parent.iterdir()) == [target]

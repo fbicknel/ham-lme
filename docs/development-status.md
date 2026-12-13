@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #241.
-- Last owner-reported local test count: 1491 passing in 29.01s.
+- Last owner-accepted development regression baseline: #242.
+- Last owner-reported local test count: 1494 passing in 30.69s.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -128,7 +128,7 @@ Accepted #237: #199 shared completed Learning/Practice results model and dashboa
 
 Accepted #239 (#200) covers active Learning, Review and Resume. Owner approved :w checkpoint, :wq save and leave, :q/:quit confirm changed discard, identical immediate :q!/:quit! discard and separate :export. Preserve database autosave, timed-dialog exclusion and separate Practice lifecycle. No schema change. Existing export destination and replacement behavior unchanged. Named export and overwrite controls deferred to Phase V (#238). Owner confirmed 1488 passing. Manual terminal acceptance remains separate.
 
-Accepted #240 (1491 local passes) for #202 covers one-step upgrade from the v1.4.2 schema (21) to the current schema, with populated synthetic history, rollback journals, live WAL, verified backups, results inspection, resume and rollback, and retry after late migration failure. See tests/test_iiib_upgrade.py. No production data or schema changes. Accepted #241 (1491 local passes in 29.01s) adds an isolated installed upgrade probe to package CI. It builds the pinned v1.4.2 source, writes synthetic history with that installation and replaces it with the candidate wheel. Package CI verified schema 21 to 31. Current work adds Linux PTY coverage for #199 and #200. See docs/phase-iii.md for the manual checks still needed. Review remaining IIIb scope and security findings before release review. No release clearance.
+Accepted #240 (1491 local passes) for #202 covers one-step upgrade from the v1.4.2 schema (21) to the current schema, with populated synthetic history, rollback journals, live WAL, verified backups, results inspection, resume and rollback, and retry after late migration failure. See tests/test_iiib_upgrade.py. No production data or schema changes. Accepted #241 (1491 local passes in 29.01s) adds an isolated installed upgrade probe to package CI. It builds the pinned v1.4.2 source, writes synthetic history with that installation and replaces it with the candidate wheel. Package CI verified schema 21 to 31. Accepted #242 (1494 local passes in 30.69s) adds Linux PTY coverage for #199 and #200. See docs/phase-iii.md for the manual checks still needed. Current #202 security follow-up protects diagnostic export destinations and records the scoped review in docs/security-review.md. Existing regular-file replacement remains. Next review remaining IIIb criteria, provider profile limitations and release workflow dependencies. No release clearance.
 
 ## Recovery
 
