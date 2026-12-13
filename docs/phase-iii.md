@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #244, 1503 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
+Accepted development baseline: PR #245, 1506 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -65,7 +65,7 @@ Owner-approved scope decisions (#202): acquire programs with single-qualificatio
 
 | Area | Evidence | Remaining work |
 | --- | --- | --- |
-| Practice population | Fixed, uniform and administrator-defined source quotas (#236) | Inspect historical publications in #245. Within-source blueprints move to [IIIe](#iiie--multiple-learners-and-administration) under [#246](https://github.com/fbicknel/ham-lme/issues/246). |
+| Practice population | Fixed, uniform and administrator-defined source quotas (#236) | Source history accepted in #245. Check the display manually. Within-source blueprints move to [IIIe](#iiie--multiple-learners-and-administration) under [#246](https://github.com/fbicknel/ham-lme/issues/246). |
 | Learning results and exit | #237, #239 and Linux terminal regression #242 | Run the manual checks below, including Practice. |
 | Database and packaging | Direct migration #240, installed upgrade #241 and artifact comparison #244 | Repeat on the eventual release candidate. |
 | Security | [Review record](security-review.md), including export protections #243 | Review outstanding findings against the release candidate before signing. |
@@ -80,7 +80,13 @@ Run `pytest -q tests/test_iiib_upgrade.py` for the schema 21 upgrade scenarios. 
 
 Run `pytest -q tests/test_iiib_terminal.py` on Linux. A child process renders real curses windows on a private pseudo-terminal with synthetic data. Input comes from the curses queue. This checks window contents and terminal restoration, leaving actual keyboard delivery, appearance and resizing for owner review.
 
-Use a disposable learner database for these manual checks.
+From the repository root in the Python 3.13 development environment, run `python scripts/iiib_acceptance.py`. The launcher runs the checkout with private temporary data, configuration, cache and working directory. It does not install anything. Use an ordinary desktop terminal so that the figure viewer preflight can run. Use only the supplied synthetic exercises. The launcher does not sandbox files you explicitly select.
+
+- Choose **Resume examination → Learning check**. Leave study minutes blank. Four of five questions are answered, including one deliberate miss. Submit the last answer with confidence C. Expect 4/5 if correct or 3/5 otherwise.
+- For the timed Review below, select Learning check and the entire population. Leave the menu with Ctrl-Q and Y when testing application exit. At the launcher's separate prompt, type **y** to reopen the same test data. Enter or **n** removes the temporary directory. Record any observations before leaving.
+- Under **Practice Exams → Take Practice Exam**, choose **Practice check**. The results should show the reference **IIIb synthetic check**, source **ncvec:T** and three questions. The synthetic source has a single publication. The publication-change check requires a separate disposable source, and automated coverage is in tests/test_practice_profile.py.
+
+Run these checks against the disposable data.
 
 - Finish a Learning exam with a wrong answer. Check dashboard centering and readability, inspect the missed question and compare the selection and correct answer. Reopen the same sitting through Inspect completed examinations. Confirm no new sitting appears.
 - Start a timed Review. Submit one answer, type `:w` and Enter, then answer another. Cancel `:quit` with N and Ctrl-Q with Enter. Confirm the question and timer are intact. Resize below 64 by 12 and restore. Type `:q!` and resume. Only the first answer should remain.
