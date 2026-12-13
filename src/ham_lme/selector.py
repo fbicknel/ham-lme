@@ -1,7 +1,7 @@
 """Reusable terminal selection controls, independent of examination content."""
 from dataclasses import dataclass
 import curses
-from .appearance import menu_appearance, navigation_style
+from .appearance import menu_appearance, navigation_style, answer_attributes
 from .menu_layout import cascade_frame, navigation_frame, data_frame, message_frame
 from .box_drawing import box_glyphs
 from .menu_commands import read_menu_key
@@ -279,14 +279,31 @@ def _notice(screen, title, item, attributes, glyphs):
     return item.key if _read_report(screen,"Notice",messages,attributes,glyphs) else None
 
 
+class ResultLines(list):
+    """Presentation metadata stays separate from potentially imported prose."""
+
+    def __init__(self, lines=()):
+        super().__init__(lines)
+        self.roles = {}
+
+    def add(self, text, role):
+        self.roles[len(self)] = role
+        self.append(text)
+
+
 def show_report(screen,title,messages,*,enter="Back"):
     """Display a framed, scrollable, line-oriented report. Enter acknowledges; Esc cancels."""
     screen.keypad(True)
     with navigation_style(screen,menu_appearance()) as attributes:
-        return _read_report(screen,title,tuple(messages),attributes,box_glyphs(screen),enter=enter)
+        inset = isinstance(messages, ResultLines)
+        roles = messages.roles if inset else None
+        if roles:
+            attributes = answer_attributes(attributes)
+        return _read_report(screen,title,tuple(messages),attributes,box_glyphs(screen),
+                            enter=enter,roles=roles,inset=inset)
 
 
-def _read_report(screen,title,messages,attributes,glyphs,*,enter="Back"):
+def _read_report(screen,title,messages,attributes,glyphs,*,enter="Back",roles=None,inset=False):
     offset = 0
 
     def redraw():
@@ -294,7 +311,7 @@ def _read_report(screen,title,messages,attributes,glyphs,*,enter="Back"):
         height, width = screen.getmaxyx()
         screen.erase()
         frame, offset = message_frame(
-            title, messages, offset, height, width,
+            title, messages, offset, height, width, roles=roles, inset=inset,
             guidance=f"Up/Down PgUp/PgDn | Enter: {enter} | Esc: Back | Ctrl-Q quit",
             glyphs=glyphs)
         for entry in frame.lines:
