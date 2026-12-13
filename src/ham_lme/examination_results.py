@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import json
 
 from .database import connect
+from .session_scope import _stored
+from .terminal_text import safe_text
 from .exam_category import is_practice
 from .question_presentation import SessionChoice
 from .session import _decode, _decode_attempt
@@ -40,6 +42,36 @@ class QuestionResult:
 
 
 @dataclass(frozen=True)
+class SourcePublication:
+    source_id: int
+    namespace: str
+    publication_id: int
+    revision: str
+    count: int
+
+
+@dataclass(frozen=True)
+class PracticeProfile:
+    reference: str
+    as_of: str
+    sources: tuple[SourcePublication, ...]
+
+
+def _practice_profile(db, sid):
+    """Use only the launch snapshot within the results read transaction."""
+    scope = _stored(db, sid)
+    if not scope or not scope.get("practice_profile"):
+        return None
+    profile = scope["practice_profile"]
+    sources = tuple(
+        SourcePublication(item["source_id"], item["namespace"], item["publication_id"],
+                          item["revision"], item["count"])
+        for item in profile["sources"]
+    )
+    return PracticeProfile(profile["reference"], scope["as_of"], sources)
+
+
+@dataclass(frozen=True)
 class Results:
     sid: int
     category: str
@@ -48,6 +80,7 @@ class Results:
     source_session_id: int | None
     questions: tuple[QuestionResult,...]
     final_mastery: dict | None
+    profile: PracticeProfile | None = None
 
     @property
     def presentations(self):
@@ -109,7 +142,8 @@ def read(path,sid):
                 keys=q.key.correct_ids if isinstance(q,SessionChoice) else (q.correct_choice,)
                 items.append(Presentation(None,q,(),tuple(i for i,c in enumerate(q.choices,1) if c[0] in keys),None,None,None,False))
         return Results(sid,category,row["name"],row["completed_at"],row["source_session_id"],
-            tuple(QuestionResult(qid,initial.get(qid,not adaptive),tuple(items)) for qid,items in grouped.items()),final)
+            tuple(QuestionResult(qid,initial.get(qid,not adaptive),tuple(items)) for qid,items in grouped.items()),final,
+            _practice_profile(db, sid) if category == "Practice" else None)
 
 
 def summary_lines(r):
@@ -149,4 +183,14 @@ def summary_lines(r):
         lines.append("M mastered / R reinforcing / D deferred / ? unavailable (last retained adaptive event; not current global mastery).")
     else:
         lines.append("Unanswered questions count toward the score denominator but create no learner evidence.")
+        if r.profile is not None:
+            profile = r.profile
+            lines.extend(["", "PRACTICE SOURCES AT LAUNCH",
+                          "Administrator-defined profile. Provider verification unavailable.",
+                          "Reference: " + safe_text(profile.reference),
+                          "Eligibility date: " + safe_text(profile.as_of)])
+            for source in profile.sources:
+                lines.append(f"Source #{source.source_id} | {safe_text(source.namespace)} | "
+                             f"Revision {safe_text(source.revision)} | Publication #{source.publication_id} | "
+                             f"Questions: {source.count}")
     return lines
