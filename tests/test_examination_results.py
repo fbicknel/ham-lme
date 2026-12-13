@@ -188,7 +188,8 @@ def test_conventional_dashboard_and_inspection_exclude_adaptive_controls(sample_
 def test_adaptive_markers_survive_missing_aggregate(sample_db, missing_report):
     q = question(sample_db)
     sid = session.create_session(sample_db, [q], adaptive=True, mastery_policy=Policy())
-    session.submit(sample_db, sid, 0, input_for(q), 1)
+    position, shown = session.next_question(sample_db, sid)
+    assert session.submit(sample_db, sid, position, input_for(shown), 1).correct
     if missing_report:
         with closing(connect(sample_db)) as db, db:
             db.execute("UPDATE adaptive_exam SET final_report=NULL WHERE session_id=?", (sid,))
