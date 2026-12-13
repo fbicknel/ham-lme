@@ -1,0 +1,124 @@
+"""Real ncurses windows on an isolated PTY. No desktop or live learner data."""
+import curses
+import errno
+import os
+from pathlib import Path
+import subprocess
+import sys
+import termios
+from threading import Thread
+
+import pytest
+
+from ham_lme import results_menu, session, tui
+from ham_lme.engine import select_questions
+from ham_lme.terminal_policy import interactive_wrapper
+
+
+class Terminal:
+    """Inspect the rendered window before supplying each key to ncurses."""
+
+    def __init__(self, screen, keys):
+        self.screen = screen
+        self.keys = iter(keys)
+        self.frames = []
+
+    def __getattr__(self, name):
+        return getattr(self.screen, name)
+
+    def read(self, reader):
+        h, w = self.screen.getmaxyx()
+        self.frames.append(b"\n".join(self.screen.instr(y, 0, w) for y in range(h)))
+        curses.ungetch(ord(next(self.keys)))
+        return reader()
+
+    def getch(self):
+        return self.read(self.screen.getch)
+
+    def get_wch(self):
+        return self.read(self.screen.get_wch)
+
+
+def exercise(screen, path, scenario):
+    questions = select_questions(path, 3, "T", synthetic=True, seed=13,
+                                 as_of="2026-12-10", shuffle_answers=False)
+    if scenario == "results":
+        question = questions[0]
+        sid = session.create_session(path, [question])
+        wrong = next(k for k, choice in zip("ABCD", question.choices)
+                     if choice[0] != question.correct_choice)
+        session.submit(path, sid, 0, wrong + "C", 1.0)
+        before = path.read_bytes()
+        terminal = Terminal(screen, "\n\n\nqq")
+        results_menu.show(terminal, path, sid)
+        dashboard, filters, questions_frame, detail, returned = terminal.frames
+        assert b"Score: 0/1" in dashboard
+        assert b"Incorrect, mixed and unanswered" in filters
+        assert question.official_id.encode() in questions_frame
+        assert b"Your selection: " + wrong.encode() in detail
+        assert b"Correct selection:" in detail
+        assert question.official_id.encode() in returned
+        assert path.read_bytes() == before
+    elif scenario == "narrow":
+        sid = session.create_session(path, questions)
+        terminal = Terminal(screen, "QnQy")
+        assert tui._run(terminal, path, sid) is None
+        assert b"Resize" in terminal.frames[0]
+        assert b"Y save/D undo" in terminal.frames[1]
+        assert b"Resize" in terminal.frames[2]
+    else:
+        sid = session.create_session(path, questions)
+        boundary = tui.ExitBoundary(path, sid, True)
+        terminal = Terminal(screen, "AC:w\nAC:quit\nn\x11\n:q\ny")
+        result = tui._run(terminal, path, sid, instant=True, minutes=5, boundary=boundary)
+        assert result == "discarded"
+        assert any(b"Progress saved" in frame for frame in terminal.frames)
+        assert any(b"Save and quit Test Foundry?" in frame for frame in terminal.frames)
+        assert b"Undo changes since last save or resume?" in terminal.frames[-1]
+        assert len(session.load_attempts(path, sid)) == 2
+        boundary.discard()
+        assert len(session.load_attempts(path, sid)) == 1
+    assert list(terminal.keys) == []
+
+
+def drain(master):
+    # A full output queue would stop refresh() before the next input.
+    try:
+        while os.read(master, 8192):
+            pass
+    except OSError as exc:
+        if exc.errno != errno.EIO:  # Linux closes the last slave with EIO.
+            raise
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux PTY acceptance")
+@pytest.mark.parametrize("scenario,rows,columns", [
+    ("results", 32, 100), ("narrow", 8, 30), ("checkpoint", 24, 80),
+])
+def test_terminal(sample_db, tmp_path, scenario, rows, columns):
+    env = dict(os.environ, TERM="xterm-256color", LC_ALL="C.UTF-8",
+               XDG_CONFIG_HOME=str(tmp_path / "config"), XDG_DATA_HOME=str(tmp_path / "data"),
+               XDG_CACHE_HOME=str(tmp_path / "cache"))
+    for name in ("LINES", "COLUMNS", "PYTHONOPTIMIZE"):
+        env.pop(name, None)
+    master, slave = os.openpty()
+    try:
+        termios.tcsetwinsize(slave, (rows, columns))
+        original = termios.tcgetattr(slave)
+        reader = Thread(target=drain, args=(master,), daemon=True)
+        reader.start()
+        try:
+            child = subprocess.run([sys.executable, str(Path(__file__).resolve()), str(sample_db), scenario],
+                                   stdin=slave, stdout=slave, stderr=subprocess.PIPE,
+                                   env=env, timeout=20, check=False)
+            assert child.returncode == 0, child.stderr.decode(errors="replace")
+            assert termios.tcgetattr(slave) == original
+        finally:
+            os.close(slave)
+            reader.join(timeout=2)
+    finally:
+        os.close(master)
+
+
+if __name__ == "__main__":
+    interactive_wrapper(exercise, Path(sys.argv[1]), sys.argv[2])

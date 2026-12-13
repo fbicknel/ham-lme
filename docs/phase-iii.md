@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #240, 1491 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
+Accepted development baseline: PR #241, 1491 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -63,7 +63,20 @@ Owner-approved scope decisions (#202): acquire programs with single-qualificatio
 
 ### Direct upgrade acceptance
 
-Run `pytest -q tests/test_iiib_upgrade.py` for the schema 21 upgrade scenarios. The fixtures use the first 21 migrations and current legacy-compatible writers with synthetic radio data. Both default and WAL journal cases compare retained evidence against the pre-upgrade database and its backup. A separate case injects a final SQL failure and retries. This checks schema compatibility. Package CI additionally runs tests/wheel_upgrade.py in a fresh virtual environment. It installs the pinned v1.4.2 source, records synthetic completed and unfinished sittings, force-installs the candidate wheel even when package versions coincide, then runs the installed init command twice. The probe checks a single schema 21 backup, retained results and continued answering. This uses a build from the tagged commit, not a downloaded release binary. Manual terminal checks remain separate.
+Run `pytest -q tests/test_iiib_upgrade.py` for the schema 21 upgrade scenarios. The fixtures use the first 21 migrations and current legacy-compatible writers with synthetic radio data. Both default and WAL journal cases compare retained evidence against the pre-upgrade database and its backup. A separate case injects a final SQL failure and retries. This checks schema compatibility. Package CI additionally runs tests/wheel_upgrade.py in a fresh virtual environment. It installs the pinned v1.4.2 source, records synthetic completed and unfinished sittings, force-installs the candidate wheel even when package versions coincide, then runs the installed init command twice. The probe checks a single schema 21 backup, retained results and continued answering. This uses a build from the tagged commit, not a downloaded release binary. Installed upgrade accepted #241 (1491 local passes).
+
+### Terminal acceptance
+
+Run `pytest -q tests/test_iiib_terminal.py` on Linux. A child process renders real curses windows on a private pseudo-terminal with synthetic data. Input comes from the curses queue. This checks window contents and terminal restoration, leaving actual keyboard delivery, appearance and resizing for owner review.
+
+Use a disposable learner database for these manual checks.
+
+- Finish a Learning exam with a wrong answer. Check dashboard centering and readability, inspect the missed question and compare the selection and correct answer. Reopen the same sitting through Inspect completed examinations. Confirm no new sitting appears.
+- Start a timed Review. Submit one answer, type `:w` and Enter, then answer another. Cancel `:quit` with N and Ctrl-Q with Enter. Confirm the question and timer are intact. Resize below 64 by 12 and restore. Type `:q!` and resume. Only the first answer should remain.
+- Resume that sitting, submit an answer and use `:wq`. Verify both answers on the next resume. Confirm Ctrl-Q exits the application after Y.
+- Complete a Practice sitting. Check results history, question filters and answer labels in both palettes. Verify that Learning checkpoint commands have no effect on Practice.
+
+Record terminal dimensions, palette and any unexpected behavior. These checks remain open until reported.
 
 ### Consolidated owner-approved source and examination design (#202)
 
