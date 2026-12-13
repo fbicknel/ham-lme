@@ -8,6 +8,8 @@ import pytest
 from ham_lme import cli, practice_definition as definitions, practice_session as practice
 from ham_lme import practice_profile, practice_admin_menu as ui, program_scope
 from ham_lme.database import connect
+from ham_lme import examination_results as results
+from ham_lme.answer_formats import ChoiceResponse
 from ham_lme.pool_ingest import Assignment, ChoiceQuestionRecord, SourceRevision, install_revision
 from ham_lme.session_scope import examination_scope
 
@@ -147,3 +149,57 @@ def test_profile_cli_and_menu_authoring(data,monkeypatch,capsys):
     d=definitions.inspect_definition(path,rows[-1]["id"])
     assert d["profile"]["source_quotas"]==[[ids["provider-b"],2]]
     assert any("not provider verified" in str(lines) for lines in reports)
+
+
+def finish(path, sid):
+    while current := practice.next_question(path, sid):
+        position, question = current
+        correct = next(i for i, (key, _) in enumerate(question.choices, 1) if key == "yes")
+        practice.submit(path, sid, position, ChoiceResponse((correct,)), 1.0)
+
+
+def test_results_keep_original_publication_after_source_update(data):
+    path, ids = data
+    did = define(path, ids)
+    sid = practice._launch(path, did, as_of=DAY)
+    finish(path, sid)
+    original = results.read(path, sid)
+    install_revision(path, replace(SRC, revision="2", effective_from="2026-01-01",
+        questions=(replace(Q, source_revision="2", wording="Revised?"), Q2, Q3)), b"new")
+    later = practice._launch(path, did, as_of=DAY)
+    finish(path, later)
+    before = path.read_bytes()
+    assert results.read(path, sid) == original
+    assert [(s.namespace, s.revision, s.count) for s in original.profile.sources] == [
+        ("provider-a", "1", 1), ("provider-b", "1", 2)]
+    updated = results.read(path, later).profile.sources[0]
+    assert updated.revision == "2"
+    assert updated.publication_id != original.profile.sources[0].publication_id
+    lines = results.summary_lines(original)
+    assert "Reference: Provider blueprint rev 1" in lines
+    assert "Eligibility date: " + DAY in lines
+    assert any("provider-a | Revision 1" in line and "Questions: 1" in line for line in lines)
+    assert any("Provider verification unavailable" in line for line in lines)
+    assert path.read_bytes() == before
+
+
+def test_uniform_practice_results_do_not_infer_profile(data):
+    path, _ = data
+    did = definitions.create_definition(path, "math", ("alpha",), "Uniform", count=2, as_of=DAY)
+    sid = practice._launch(path, did, as_of=DAY)
+    finish(path, sid)
+    report = results.read(path, sid)
+    assert report.profile is None
+    assert "PRACTICE SOURCES AT LAUNCH" not in results.summary_lines(report)
+
+
+def test_profile_display_neutralizes_control_characters(data):
+    path, ids = data
+    sid = practice._launch(path, define(path, ids), as_of=DAY)
+    finish(path, sid)
+    report = results.read(path, sid)
+    source = replace(report.profile.sources[0], namespace="provider\nname", revision="1\u202e")
+    profile = replace(report.profile, reference="ref\x1b", sources=(source,))
+    lines = results.summary_lines(replace(report, profile=profile))
+    assert all(not any(c in line for c in "\n\x1b\u202e") for line in lines)
+    assert profile.reference == "ref\x1b"

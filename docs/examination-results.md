@@ -7,3 +7,10 @@ The dashboard separates distinct question revisions from presentations and answe
 Enter opens inspection; select a question and, for repeated presentations, its exact presentation. The frozen displayed choice permutation, selected and correct answers, confidence and assistance where applicable are shown. Correct answers are text-marked independently of color. Associated current instructional revisions can be read without writing instructional access evidence; historical article revisions are not silently claimed to have been viewed during the examination. Figures use the retained question revision. No inspection creates a sitting, modifies mastery/retention, or writes attempts. The data layer uses a query-only transaction and refuses unfinished sessions. Local database ownership remains trusted.
 
 The inspection list is global and includes archived sessions and review-parent references, not a new grouped history model. The existing review-family picker is unchanged. Full graphical terminal acceptance, historical reconciliation edge cases and #200 exit semantics remain review items.
+
+
+### Practice source history
+
+Scroll past the question map on a completed or expired source-profile sitting to see the administrator's reference, eligibility date and each source's namespace, revision, publication ID and question count. The counts describe the selected population, including any unanswered questions. A later source update does not change these details. The dashboard uses the stored sitting snapshot and does not consult current assignments.
+
+Fixed and uniform sittings have no source-profile section. The reference records the administrator's intent. It does not certify provider endorsement or compliance with an official exam blueprint.

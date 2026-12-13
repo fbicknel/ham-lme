@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #243, 1503 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
+Accepted development baseline: PR #244, 1503 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -83,6 +83,8 @@ Record terminal dimensions, palette and any unexpected behavior. These checks re
 Sources are independently acquired and optionally assigned to qualifications; multiple sources, including across domains, may contribute to a local qualification. Source divisibility is fixed at import (default false). Whole-source assignments follow the eligible publication; divisible subsets follow confirmed successor identities, exclude retired/archived questions, retain deprecated questions, and require separate include/leave-out decisions for newly introduced identities. Unexplained disappearance requires reconciliation. Preserve exact revision evidence, provenance and historical instructional links; no inferred identity by wording or invented provider endorsement. Keep NCVEC compatibility. Built-in source discovery, local and configured remote imports and staged review/commit use adapters; no centralized distribution service. Investigate QTI 3.x before defining a public exchange profile; no conformance claim.
 
 Examination categories: Learning (CREG, conventional/adaptive study), Practice Exams (separate persisted history and learner menu, no CREG; administrator-defined fixed or generated populations, configurable overrides and shuffling; incorrect answers contribute weak evidence), and future Official Exams (controlled, possibly timed and proctored, no learning assistance). Owner-approved evidence policy: incorrect practice answers revoke/reset mastery and penalize retention; correct preserve existing mastery, may strengthen retention for mastered questions under spacing rules, but do not establish mastery, advance reinforcement or close a failure episode. No manufactured confidence. Administrator functions separate from learner navigation; source, qualification, exam and security/role administration boundaries should be extensible. RBAC/authentication enforcement and official delivery remain Phase IV/V, including scoring, result release and certification policies. Do not conflate practice with official certification.
+
+Practice source profiles use one qualification and exact quotas from disjoint eligible source sets. Results show the publications sampled at launch. To check manually, finish a source-profile sitting, update a source publication and reopen the prior sitting. Its revision and question counts must remain unchanged. An administrator reference alone cannot establish fidelity to a provider's domain or subgroup distribution.
 
 ## IIIc — Instructional content and topics
 
