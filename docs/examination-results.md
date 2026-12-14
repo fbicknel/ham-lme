@@ -17,3 +17,10 @@ Fixed and uniform sittings have no source-profile section. The reference records
 
 
 Results and answer review leave two columns inside each side of the frame when space permits. Spare rows separate content from the top and bottom borders. Correct choices appear in green and incorrectly selected choices in red where supported. Terminal default uses the terminal's red and green on its existing background. Monochrome and terminals without the required color support use bold and underline respectively. The labels [selected] and [correct] remain visible. For multiple selections, a correctly selected option retains both labels even if the overall answer was incorrect.
+
+
+### Going back during inspection
+
+Esc returns from the question list to the filters with your previous filter highlighted. Choose another filter, or press Esc again to return to the dashboard when you entered through Results. Empty categories return to the filters after the notice. For a repeated Learning question, leaving answer detail returns to the presentation picker first. On an answer with associated material, Enter opens that menu and Esc goes back.
+
+From the main menu, use **Inspect completed examinations** to reopen a completed Learning sitting without creating a new Review. For Practice, use **Practice Exams → Practice Exam results**. A disposable acceptance run keeps its sittings only until you close the launcher and remove the temporary data.

@@ -105,7 +105,7 @@ def test_review_and_instruction_are_read_only(sample_db):
     sid,q=completed(path)
     save_revision(path,"Explanation","This is a lesson",(q.id,),provenance="Local",license="MIT")
     before=path.read_bytes()
-    choices=iter(["all","0","article:0","back",None])
+    choices=iter(["all","0","article:0","back",None,None])
     reports=[]
     ui.inspect(None,path,sid,pick=lambda *a,**kw:next(choices),
                report=lambda screen,title,lines,**kw:reports.append((title,lines)))
@@ -170,7 +170,7 @@ def test_conventional_dashboard_and_inspection_exclude_adaptive_controls(sample_
     lines = results.summary_lines(report)
     assert "1–1: +" in lines
     assert not any(line.startswith(("Mastery:", "M mastered", "Unanswered questions")) for line in lines)
-    choices = iter(["all", "0", None])
+    choices = iter(["all", "0", None, None])
     details = []
 
     def pick(screen, title, items, **kwargs):
@@ -202,3 +202,58 @@ def test_adaptive_markers_survive_missing_aggregate(sample_db, missing_report):
     filters = []
     ui.inspect(None, sample_db, sid, pick=lambda screen, title, items, **kw: filters.extend(items))
     assert any(item.key == "mastered" for item in filters)
+
+
+def test_empty_filter_returns_to_same_filter_then_dashboard(sample_db):
+    sid, _ = completed(sample_db)
+    before = sample_db.read_bytes()
+    choices = iter(["incorrect", "all", None, None])
+    history = []
+    reports = []
+
+    def pick(screen, title, items, **kwargs):
+        history.append((title, kwargs.get("initial_key")))
+        return next(choices)
+
+    def report(screen, title, rows, **kwargs):
+        reports.append(title)
+        return len(reports) == 1
+
+    ui.show(None, sample_db, sid, report=report, pick=pick)
+    assert reports == ["Learning | Results", "Learning | Inspect", "Learning | Results"]
+    assert history == [("Learning | Inspect answers", None),
+                       ("Learning | Inspect answers", "incorrect"),
+                       ("Learning | Select question", None),
+                       ("Learning | Inspect answers", "all")]
+    assert sample_db.read_bytes() == before
+
+
+def test_back_from_repeated_answer_restores_presentation(sample_db):
+    q = question(sample_db)
+    sid = session.create_session(sample_db, [q, q])
+    for pos in (0, 1):
+        session.submit(sample_db, sid, pos, input_for(q), 1)
+    choices = iter(["all", "0", "1", None, None, None])
+    seen = []
+
+    def pick(screen, title, items, **kwargs):
+        seen.append((title, kwargs.get("initial_key")))
+        return next(choices)
+
+    ui.inspect(None, sample_db, sid, pick=pick, report=lambda *args: False)
+    assert seen[-3:] == [("Select presentation", "1"),
+                         ("Learning | Select question", "0"),
+                         ("Learning | Inspect answers", "all")]
+
+
+def test_escape_from_answer_skips_related_material(sample_db):
+    sid, q = completed(sample_db)
+    save_revision(sample_db, "Lesson", "Body", (q.id,), provenance="Local", license="MIT")
+    choices = iter(["all", "0", None, None])
+
+    def pick(screen, title, items, **kwargs):
+        assert "Associated material" not in title
+        return next(choices)
+
+    ui.inspect(None, sample_db, sid, pick=pick, report=lambda *args: False)
+    assert list(choices) == []
