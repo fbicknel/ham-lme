@@ -294,11 +294,12 @@ class ResultLines(list):
 def show_report(screen,title,messages,*,enter="Back"):
     """Display a framed, scrollable, line-oriented report. Enter acknowledges; Esc cancels."""
     screen.keypad(True)
-    with navigation_style(screen,menu_appearance()) as attributes:
+    preferences = menu_appearance()
+    with navigation_style(screen, preferences) as attributes:
         inset = isinstance(messages, ResultLines)
         roles = messages.roles if inset else None
         if roles:
-            attributes = answer_attributes(attributes)
+            attributes = answer_attributes(attributes, terminal_default=preferences.palette == "terminal")
         return _read_report(screen,title,tuple(messages),attributes,box_glyphs(screen),
                             enter=enter,roles=roles,inset=inset)
 

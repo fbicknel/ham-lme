@@ -63,3 +63,16 @@ def test_answer_colors_preserve_panel_background(monkeypatch, colors):
     assert pairs[5][1] == pairs[6][1] == 4
     assert pairs[5][0] != pairs[6][0]
     assert roles["correct"] != roles["incorrect"]
+
+
+def test_default_answer_colors_fall_back_when_background_unsupported(monkeypatch):
+    monkeypatch.setattr(curses, "has_colors", lambda: True)
+    monkeypatch.setattr(curses, "start_color", lambda: None)
+
+    def unsupported():
+        raise curses.error("no default background")
+
+    monkeypatch.setattr(curses, "use_default_colors", unsupported)
+    roles = appearance.answer_attributes({"normal": curses.A_NORMAL}, terminal_default=True)
+    assert roles["correct"] == curses.A_BOLD
+    assert roles["incorrect"] == curses.A_UNDERLINE
