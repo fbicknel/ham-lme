@@ -9,7 +9,8 @@ from .instruction import articles_for_question, article_revision
 
 def show(screen,path,sid,*,report=show_report,pick=choose,reviewer=None):
     result=evidence.read(path,sid)
-    if report(screen,result.category+" | Results",ResultLines(evidence.summary_lines(result)),enter="Inspect questions"):
+    summary = ResultLines(evidence.summary_lines(result))
+    while report(screen,result.category+" | Results",summary,enter="Inspect questions"):
         if reviewer is not None:
             reviewer(screen,path,sid)
         else:
@@ -23,9 +24,16 @@ def inspect(screen,path,sid,*,report=show_report,pick=choose):
         Item("all","All questions")]
     if result.adaptive:
         filters.append(Item("mastered","Recorded mastered questions"))
-    scope=pick(screen,result.category+" | Inspect answers",filters,searchable=False)
-    if scope is None:
-        return
+    scope = None
+    while True:
+        scope = pick(screen, result.category+" | Inspect answers", filters,
+                     searchable=False, initial_key=scope)
+        if scope is None:
+            return
+        _questions(screen, path, result, scope, report, pick)
+
+
+def _questions(screen, path, result, scope, report, pick):
     items=[Item(str(i),f"Question {i+1} | "+safe_text(q.presentations[0].question.official_id),
                 f"{q.outcome.title()} | {len(q.presentations)} record(s) | "+("Initial" if q.initial else "Supplementary"))
            for i,q in enumerate(result.questions)
@@ -43,17 +51,21 @@ def inspect(screen,path,sid,*,report=show_report,pick=choose):
         initial=selected
         item=result.questions[int(selected)]
         records=item.presentations
-        if len(records)>1:
-            p=pick(screen,"Select presentation",[
-                Item(str(i),f"Presentation {a.position+1}" if a.position is not None else "Not presented",
-                     "Unanswered" if a.correct is None else "Correct" if a.correct else "Incorrect")
-                for i,a in enumerate(records)])
-            if p is None:
-                continue
-            record=records[int(p)]
-        else:
-            record=records[0]
-        detail(screen,path,result.category,record,adaptive=result.adaptive,report=report,pick=pick)
+        if len(records) == 1:
+            detail(screen, path, result.category, records[0], adaptive=result.adaptive,
+                   report=report, pick=pick)
+            continue
+        options = [
+            Item(str(i), f"Presentation {a.position+1}" if a.position is not None else "Not presented",
+                 "Unanswered" if a.correct is None else "Correct" if a.correct else "Incorrect")
+            for i, a in enumerate(records)]
+        presentation = None
+        while True:
+            presentation = pick(screen, "Select presentation", options, initial_key=presentation)
+            if presentation is None:
+                break
+            detail(screen, path, result.category, records[int(presentation)],
+                   adaptive=result.adaptive, report=report, pick=pick)
 
 
 def detail(screen,path,category,p,*,adaptive=False,report=show_report,pick=choose):
@@ -91,7 +103,8 @@ def detail(screen,path,category,p,*,adaptive=False,report=show_report,pick=choos
         lines.extend(["","Figure: "+q.figure])
     if articles:
         lines.extend(["","Associated current instructional revisions available (read-only)."])
-    report(screen,category+" | Answer review",lines)
+    if report(screen,category+" | Answer review",lines) is False:
+        return
     if not q.figure and not articles:
         return
     actions=[Item("back","Back")]

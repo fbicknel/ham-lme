@@ -279,14 +279,22 @@ def run(screen,path,sid,resumed=False):
 def review(screen,path,sid):
     results=practice.results(path,sid)
     from .examination_results import read
-    from .results_menu import detail
     retained=read(path,sid)
-    scope=choose(screen,"Practice | Review answers",[
+    filters=[
         Item("missed","Incorrect and unanswered"),
         Item("incorrect","Incorrect only"),
-        Item("all","All questions")],searchable=False)
-    if scope is None:
-        return
+        Item("all","All questions")]
+    scope = None
+    while True:
+        scope = choose(screen, "Practice | Review answers", filters,
+                       searchable=False, initial_key=scope)
+        if scope is None:
+            return
+        _review_questions(screen, path, results, retained, scope)
+
+
+def _review_questions(screen, path, results, retained, scope):
+    from .results_menu import detail
     items=[Item(str(i),f"Question {i+1}",outcome.title())
            for i,outcome in enumerate(results["questions"])
            if scope=="all" or outcome=="incorrect" or (scope=="missed" and outcome=="unanswered")]

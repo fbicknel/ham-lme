@@ -138,7 +138,7 @@ def test_review_menu_filter_and_readonly_details(data,monkeypatch,scope,expected
     path,ids,did=data
     sid=finish(path,did)
     before=evidence(path,ids)
-    picks=iter([scope,"0",None])
+    picks=iter([scope,"0",None,None])
     reports=[]
     def choose(screen,title,items,**kwargs):
         if title=="Practice | Select question":
@@ -172,3 +172,28 @@ def test_manage_discard_confirmation_and_evidence_replay(data,monkeypatch,decisi
     else:
         assert practice.list_sittings(path)[0]["id"]==sid
         assert evidence(path,ids)==before
+
+
+def test_practice_back_reopens_filter_and_dashboard(data, monkeypatch):
+    path, ids, did = data
+    sid = finish(path, did)
+    before = evidence(path, ids)
+    choices = iter(["incorrect", None, "all", None, None])
+    filters = []
+    dashboards = []
+
+    def pick(screen, title, items, **kwargs):
+        if title == "Practice | Review answers":
+            filters.append(kwargs.get("initial_key"))
+        return next(choices)
+
+    def report(screen, title, lines, **kwargs):
+        dashboards.append(title)
+        return len(dashboards) == 1
+
+    monkeypatch.setattr(ui, "choose", pick)
+    monkeypatch.setattr(ui, "show_report", report)
+    ui.show_results(None, path, sid)
+    assert filters == [None, "incorrect", "all"]
+    assert dashboards == ["Practice | Results"] * 2
+    assert evidence(path, ids) == before

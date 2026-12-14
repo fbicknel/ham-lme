@@ -62,9 +62,14 @@ def exercise(screen, path, scenario):
                      if choice[0] != question.correct_choice)
         session.submit(path, sid, 0, wrong + "C", 1.0)
         before = path.read_bytes()
-        terminal = Terminal(screen, "\n\n\nqq")
+        terminal = Terminal(screen, "\nj\n\x1bk\n\n\x1b\x1b\x1b\x1b")
         results_menu.show(terminal, path, sid)
-        dashboard, filters, questions_frame, detail, returned = terminal.frames
+        (dashboard, filters, _, wrong_list, back_to_filters, _, questions_frame,
+         detail, returned, filters_again, dashboard_again) = terminal.frames
+        assert question.official_id.encode() in wrong_list
+        assert b"Inspect answers" in back_to_filters and b"Inspect answers" in filters_again
+        assert dashboard_again == dashboard
+        assert b"+ correct / - incorrect / ~ mixed / . unanswered" in dashboard
         assert b"Score: 0/1" in dashboard
         assert b"Incorrect, mixed and unanswered" in filters
         assert question.official_id.encode() in questions_frame

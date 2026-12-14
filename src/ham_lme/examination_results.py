@@ -175,7 +175,7 @@ def summary_lines(r):
                 lines.append("Adaptive outcome: "+str(m["outcome"]))
         else:
             lines.append("Completion mastery snapshot unavailable (not inferred from correctness).")
-    lines.extend(["","QUESTION RESULTS (+ correct / - incorrect / ~ mixed / . unanswered)"])
+    lines.extend(["","QUESTION RESULTS", "+ correct / - incorrect / ~ mixed / . unanswered"])
     marks={"correct":"+","incorrect":"-","mixed":"~","unanswered":"."}
     for start in range(0,len(r.questions),20):
         group=r.questions[start:start+20]
