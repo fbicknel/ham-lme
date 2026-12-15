@@ -441,17 +441,20 @@ class ExitBoundary:
 
 
 def exit_dialog(screen, mode, new):
-    """Return an exit intent or False to resume. Enter always cancels."""
+    """Return an exit intent or False to resume. Cancel is initially selected."""
     loss = "Delete this new sitting?" if new else "Undo changes since last save or resume?"
-    title, actions = {
-        "menu": ("Leave examination?", "[Y] Save   [D] Discard   [Esc] Cancel"),
-        "discard": (loss, "[Y] Discard   [N] Cancel"),
-        "application": ("Save and quit Test Foundry?", "[Y] Quit   [N] Cancel"),
+    title, choices = {
+        "menu": ("Leave examination?", (("[Y] Save", "save"), ("[D] Discard", "discarded"), ("[Esc] Cancel", False))),
+        "discard": (loss, (("[Y] Discard", "discarded"), ("[N] Cancel", False))),
+        "application": ("Save and quit Test Foundry?", (("[Y] Quit", "application"), ("[N] Cancel", False))),
     }[mode]
+    actions = "   ".join(label for label, _ in choices)
+    hint = "Left/Right  Enter selects  Esc cancels"
+    default = selected = len(choices) - 1
     while True:
         h, w = screen.getmaxyx()
-        width = min(w - 1, max(len(title), len(actions), len(loss)) + 4)
-        lines = [title, loss if mode == "menu" else "", actions, "Enter / Esc cancels"]
+        width = min(w - 1, max(len(title), len(actions), len(loss), len(hint)) + 4)
+        lines = [title, loss if mode == "menu" else "", actions, hint]
         if width >= max(map(len, lines)) + 2 and h >= 6:
             glyphs = box_glyphs(screen)
             edge = glyphs.horizontal * (width - 2)
@@ -461,24 +464,31 @@ def exit_dialog(screen, mode, new):
         else:
             lines = [{"menu": "Y save/D undo", "application": "Y save+quit",
                       "discard": "Y discard"}[mode], "Esc cancel"]
-        cancel = "[Esc] Cancel" if mode == "menu" else "[N] Cancel"
-        if len(lines) == 2:
-            cancel = "Esc cancel"
+        compact = len(lines) == 2
+        if compact:
+            selected = default
+        highlight = "Esc cancel" if compact else choices[selected][0]
         for i, line in enumerate(lines[:h]):
             y = max(0, (h - len(lines)) // 2) + i
             x = max(0, (w - len(line)) // 2)
             write(screen, y, x, line, max(0, w - 1), curses.A_NORMAL)
-            if cancel in line:
-                start = x + line.index(cancel)
-                write(screen, y, start, cancel, max(0, w - start - 1), curses.A_REVERSE)
+            if highlight in line:
+                start = x + line.index(highlight)
+                write(screen, y, start, highlight, max(0, w - start - 1), curses.A_REVERSE)
         screen.refresh()
         key = screen.getch()
-        if key in (27, 10, 13, curses.KEY_ENTER, ord("n"), ord("N")):
+        if key in (27, ord("n"), ord("N")):
             return False
+        if key in (10, 13, curses.KEY_ENTER):
+            return choices[selected][1]
+        if not compact and key in (curses.KEY_LEFT, curses.KEY_RIGHT):
+            step = 1 if key == curses.KEY_RIGHT else -1
+            selected = (selected + step) % len(choices)
+            continue
         if h < 1 or (len(lines) == 2 and w <= len(lines[0])):
             continue
         if key in (ord("y"), ord("Y")):
-            return {"menu": "save", "discard": "discarded", "application": "application"}[mode]
+            return choices[0][1]
         if mode == "menu" and key in (ord("d"), ord("D")):
             return "discarded"
 

@@ -75,3 +75,34 @@ def test_exit_highlights_only_cancel_after_resize(mode, label):
                if s == label and attr & curses.A_REVERSE]
     assert any(row == y and col + s.index(label) == x
                for row, col, s, _, attr in writes if label in s and attr == curses.A_NORMAL)
+
+
+@pytest.mark.parametrize("mode,keys,label,result", [
+    ("menu", [curses.KEY_LEFT, 10], "[D] Discard", "discarded"),
+    ("menu", [curses.KEY_RIGHT, 13], "[Y] Save", "save"),
+    ("menu", [curses.KEY_LEFT, curses.KEY_RIGHT, 10], "[Esc] Cancel", False),
+    ("application", [curses.KEY_LEFT, curses.KEY_ENTER], "[Y] Quit", "application"),
+    ("discard", [curses.KEY_RIGHT, 10], "[Y] Discard", "discarded"),
+    ("discard", [curses.KEY_LEFT, 27], "[Y] Discard", False),
+])
+def test_exit_arrow_selection(mode, keys, label, result):
+    inputs = iter(keys)
+    writes = []
+    screen = SimpleNamespace(
+        getmaxyx=lambda: (24, 80), getch=lambda: next(inputs),
+        refresh=lambda: None, addnstr=lambda *args: writes.append(args),
+    )
+    assert tui.exit_dialog(screen, mode, True) == result
+    highlighted = [s for _, _, s, _, attr in writes if attr & curses.A_REVERSE]
+    assert highlighted[0].endswith("Cancel")
+    assert highlighted[-1] == label
+
+
+def test_compact_resize_clears_discard_selection():
+    sizes = iter([(24, 80), (24, 80), (8, 30), (24, 80)])
+    keys = iter([curses.KEY_LEFT, curses.KEY_RESIZE, curses.KEY_RESIZE, 10])
+    screen = SimpleNamespace(
+        getmaxyx=lambda: next(sizes), getch=lambda: next(keys),
+        refresh=lambda: None, addnstr=lambda *args: None,
+    )
+    assert tui.exit_dialog(screen, "menu", True) is False

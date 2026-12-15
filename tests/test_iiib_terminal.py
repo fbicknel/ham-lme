@@ -105,6 +105,51 @@ def timed_review(screen, path, questions, discard):
     return terminal
 
 
+def confirm_exit(screen, path, questions, palette):
+    if palette == "monochrome":
+        save_appearance(Appearance(palette))
+    sid = session.create_session(path, questions)
+
+    def check_actions():
+        h, w = screen.getmaxyx()
+        actions = b"[Y] Quit   [N] Cancel"
+        for y in range(h):
+            row = screen.instr(y, 0, w)
+            if actions in row:
+                # The border may occupy multiple bytes per terminal cell.
+                x = next(i for i in range(w) if screen.instr(y, i, len(actions)) == actions)
+                for i in range(len(actions)):
+                    reverse = bool(screen.inch(y, x + i) & curses.A_REVERSE)
+                    assert reverse == (i >= actions.index(b"[N]"))
+                return
+        pytest.fail("Missing application exit actions")
+
+    def keys():
+        yield from "AC"
+        saved = session.load_attempts(path, sid)
+        assert len(saved) == 1
+        pending = session.next_question(path, sid)
+        yield "\x11"
+        check_actions()
+        yield (8, 30)
+        assert b"Esc cancel" in terminal.frames[-1]
+        yield (24, 80)
+        check_actions()
+        yield "\n"
+        assert session.next_question(path, sid) == pending
+        assert session.load_attempts(path, sid) == saved
+        yield "\x11"
+        check_actions()
+        yield "Y"
+
+    terminal = Terminal(screen, keys())
+    boundary = tui.ExitBoundary(path, sid, True)
+    assert tui._run(terminal, path, sid, instant=True, boundary=boundary) == "application"
+    assert len(session.load_attempts(path, sid)) == 1
+    assert not session.session_status(path, sid)["completed"]
+    return terminal
+
+
 def exercise(screen, path, scenario):
     questions = select_questions(path, 3, "T", synthetic=True, seed=13,
                                  as_of="2026-12-10", shuffle_answers=False)
@@ -151,6 +196,8 @@ def exercise(screen, path, scenario):
     elif scenario in ("review-short", "review-long"):
         command = ":q!\n" if scenario == "review-short" else ":quit!\n"
         terminal = timed_review(screen, path, questions, command)
+    elif scenario.startswith("exit-"):
+        terminal = confirm_exit(screen, path, questions, scenario.partition("-")[2])
     elif scenario == "narrow":
         sid = session.create_session(path, questions)
         terminal = Terminal(screen, "QnQy")
@@ -185,6 +232,7 @@ def drain(master):
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux PTY acceptance")
 @pytest.mark.parametrize("scenario,rows,columns", [
+    ("exit-terminal", 24, 80), ("exit-monochrome", 24, 80),
     ("review-short", 24, 80), ("review-long", 24, 80),
     ("results-classic", 24, 80), ("results-contemporary", 24, 80),
     ("results-midnight", 24, 80), ("results-monochrome", 24, 80),
