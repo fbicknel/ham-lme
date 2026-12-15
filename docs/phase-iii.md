@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #251, 1528 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
+Accepted development baseline: PR #252, 1530 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -82,14 +82,18 @@ Run `pytest -q tests/test_iiib_terminal.py` on Linux. The suite also exercises b
 
 From the repository root in the Python 3.13 development environment, run `python scripts/iiib_acceptance.py`. The launcher runs the checkout with private temporary data, configuration, cache and working directory. It does not install anything. Use an ordinary desktop terminal so that the figure viewer preflight can run. Use only the supplied synthetic exercises. The launcher does not sandbox files you explicitly select.
 
-- Choose **Resume examination → Learning check**. Leave study minutes blank. Four of five questions are answered, including one deliberate miss. Submit the last answer with confidence C. Expect 4/5 if correct or 3/5 otherwise.
-- For the timed Review below, select Learning check and the entire population. Leave the menu with Ctrl-Q and Y when testing application exit. At the launcher's separate prompt, type **y** to reopen the same test data. Enter or **n** removes the temporary directory. Record any observations before leaving.
+Every invocation creates a fresh database. **Review examination** lists completed exams only. Choose either starting point.
+
+- For Review alone, run `python scripts/iiib_acceptance.py --review`. Learning check starts completed with a score of 4/5.
+- With the default command, Review starts empty. Choose **Resume examination → Learning check**. Leave study minutes blank. Four of five questions are answered, including one deliberate miss. Submit the last answer with confidence C. Expect 4/5 if correct or 3/5 otherwise. This ends the original exam. Press Esc from Results to return to the menu.
+
+- The save and discard checks start in a **new Review sitting**. Choose the entire population so there are multiple questions. Leave the menu with Ctrl-Q and Y when testing application exit. At the launcher's separate prompt, type **y** to reopen the same test data. Enter or **n** removes the temporary directory. Record any observations before leaving.
 - Under **Practice Exams → Take Practice Exam**, choose **Practice check**. The results should show the reference **IIIb synthetic check**, source **ncvec:T** and three questions. The synthetic source has a single publication. The publication-change check requires a separate disposable source, and automated coverage is in tests/test_practice_profile.py.
 
 Run these checks against the disposable data.
 
 - Finish a Learning exam with a wrong answer. Check dashboard centering and readability. In answer review, verify the side margins and confirm that the missed selection and correct answer are distinct in Terminal default and Monochrome. For conventional Learning expect a short mastery explanation and no adaptive marker row. Then inspect the missed question and compare the selection and correct answer. Reopen the same sitting through Inspect completed examinations. Confirm no new sitting appears.
-- Select **Review examination → Learning check → Entire original population** and enter **5** for study minutes. Submit one answer, type `:w` and Enter, then note the next question and choice order before answering it. Cancel `:quit` with N and Ctrl-Q with Enter. Confirm the question and timer are intact. Resize below 64 by 12 and restore. Type `:q!` and resume. Only the first answer should remain. Confirm the question and choice order match what you noted. The new time budget applies to this invocation.
+- Select **Review examination → Learning check → Entire original population** and enter **5** for study minutes. Answer the first question of this new Review. At the second question’s answer prompt, type `:w` and press Enter. Note the question and choice order, then answer it. Cancel `:quit` with N and Ctrl-Q with Enter. Confirm the question and timer are intact. Resize below 64 by 12 and restore. Type `:q!` and resume. Only the first answer should remain. Confirm the question and choice order match what you noted. The new time budget applies to this invocation.
 - Resume that sitting, submit an answer and use `:wq`. Verify both answers on the next resume. Confirm Ctrl-Q exits the application after Y.
 - Complete a Practice sitting. Check results history, question filters and answer labels in both palettes. Verify that Learning checkpoint commands have no effect on Practice.
 
