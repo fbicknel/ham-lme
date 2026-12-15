@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #251, 1528 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
+Accepted development baseline: PR #252, 1530 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -82,8 +82,12 @@ Run `pytest -q tests/test_iiib_terminal.py` on Linux. The suite also exercises b
 
 From the repository root in the Python 3.13 development environment, run `python scripts/iiib_acceptance.py`. The launcher runs the checkout with private temporary data, configuration, cache and working directory. It does not install anything. Use an ordinary desktop terminal so that the figure viewer preflight can run. Use only the supplied synthetic exercises. The launcher does not sandbox files you explicitly select.
 
-- Choose **Resume examination → Learning check**. Leave study minutes blank. Four of five questions are answered, including one deliberate miss. Submit the last answer with confidence C. Expect 4/5 if correct or 3/5 otherwise.
-- For the timed Review below, select Learning check and the entire population. Leave the menu with Ctrl-Q and Y when testing application exit. At the launcher's separate prompt, type **y** to reopen the same test data. Enter or **n** removes the temporary directory. Record any observations before leaving.
+Every invocation creates a fresh database. **Review examination** lists completed exams only. Choose either starting point.
+
+- For Review alone, run `python scripts/iiib_acceptance.py --review`. Learning check starts completed with a score of 4/5.
+- With the default command, Review starts empty. Choose **Resume examination → Learning check**. Leave study minutes blank. Four of five questions are answered, including one deliberate miss. Submit the last answer with confidence C. Expect 4/5 if correct or 3/5 otherwise.
+
+- For the timed Review below, return to the menu and choose **Review examination → Learning check** and the entire population. Leave the menu with Ctrl-Q and Y when testing application exit. At the launcher's separate prompt, type **y** to reopen the same test data. Enter or **n** removes the temporary directory. Record any observations before leaving.
 - Under **Practice Exams → Take Practice Exam**, choose **Practice check**. The results should show the reference **IIIb synthetic check**, source **ncvec:T** and three questions. The synthetic source has a single publication. The publication-change check requires a separate disposable source, and automated coverage is in tests/test_practice_profile.py.
 
 Run these checks against the disposable data.

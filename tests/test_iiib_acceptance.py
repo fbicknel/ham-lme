@@ -10,8 +10,9 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "iiib_acceptance.py"
 
 
+@pytest.mark.parametrize("flags", [[], ["--review"]])
 @pytest.mark.parametrize("answers,visits", [("n\n", 1), ("y\nn\n", 2)])
-def test_disposable_acceptance(tmp_path, answers, visits):
+def test_disposable_acceptance(tmp_path, answers, visits, flags):
     caller = tmp_path / "caller"
     caller.mkdir()
     env = dict(os.environ, TMPDIR=str(tmp_path))
@@ -32,9 +33,13 @@ def launch(path):
         assert path == seen[0]
         assert session.session_status(path, 1)["completed"]
     else:
-        assert session.session_status(path, 1)["answered"] == 4
-        pos, question = session.next_question(path, 1)
-        session.submit(path, 1, pos, "AC", 1.0)
+        status = session.session_status(path, 1)
+        if "--review" in sys.argv:
+            assert status["completed"] and status["answered"] == 5
+        else:
+            assert not status["completed"] and status["answered"] == 4
+            pos, question = session.next_question(path, 1)
+            session.submit(path, 1, pos, "AC", 1.0)
         definition, = practice_definition.list_definitions(path, program_code="amateur-radio")
         sid = practice_session.start(path, definition["id"])
         profile = examination_scope(path, sid)["practice_profile"]
@@ -48,6 +53,6 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 assert len(seen) == expected
 assert not seen[0].exists()
 """
-    subprocess.run([sys.executable, "-c", probe, str(SCRIPT), str(visits)],
+    subprocess.run([sys.executable, "-c", probe, str(SCRIPT), *flags, str(visits)],
                    input=answers, text=True, cwd=tmp_path, env=env, check=True, timeout=30)
     assert list(caller.iterdir()) == []
