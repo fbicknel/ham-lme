@@ -2,6 +2,7 @@
 import curses
 import errno
 import os
+import random
 from pathlib import Path
 import subprocess
 import sys
@@ -39,7 +40,11 @@ class Terminal:
                         assert self.screen.instr(y, x-2, 2) == b"  "
                         assert self.screen.instr(y, x-3, 3).strip() in (b"|", "│".encode())
                         self.answer_cells[label] = self.screen.inch(y, x)
-        curses.ungetch(ord(next(self.keys)))
+        key = next(self.keys)
+        if isinstance(key, tuple):
+            curses.resizeterm(*key)
+            return curses.KEY_RESIZE
+        curses.ungetch(ord(key))
         return reader()
 
     def getch(self):
@@ -47,6 +52,57 @@ class Terminal:
 
     def get_wch(self):
         return self.read(self.screen.get_wch)
+
+
+def timed_review(screen, path, questions, discard):
+    # This exercise has its own Python process and isolated synthetic database.
+    random.seed(2431)
+    source = session.create_session(path, questions, name="Review source")
+    for pos, question in enumerate(questions):
+        wrong = next(k for k, choice in zip("ABCD", question.choices)
+                     if choice[0] != question.correct_choice)
+        session.submit(path, source, pos, wrong + "C", 1.0)
+    original = session.load_attempts(path, source)
+    sid = session.review_session(path, source)
+    saved = []
+
+    def answer():
+        _, shown = session.next_question(path, sid)
+        letter = next(k for k, choice in zip("ABCD", shown.choices)
+                      if choice[0] == shown.correct_choice)
+        return letter + "C"
+
+    def keys():
+        yield from answer()
+        yield from ":w\n"
+        saved.append(session.next_question(path, sid))
+        yield from answer()
+        assert len(session.load_attempts(path, sid)) == 2
+        yield from ":quit\nn\x11\n"
+        yield (8, 30)
+        yield (24, 80)
+        yield from discard
+
+    terminal = Terminal(screen, keys())
+    boundary = tui.ExitBoundary(path, sid, True)
+    assert tui._run(terminal, path, sid, instant=True, minutes=5, boundary=boundary) == "discarded"
+    assert any(b"Resize" in frame for frame in terminal.frames)
+    assert screen.getmaxyx() == (24, 80)
+    assert len(session.load_attempts(path, sid)) == 2
+    boundary.discard()
+    assert len(session.load_attempts(path, sid)) == 1
+    assert session.next_question(path, sid) == saved[0]
+
+    resumed = Terminal(screen, answer() + ":wq\n")
+    checkpoint = tui.ExitBoundary(path, sid, False)
+    assert tui._run(resumed, path, sid, minutes=5, boundary=checkpoint,
+                    **session.presentation_options(path, sid)) is None
+    assert list(resumed.keys) == []
+    attempts = session.load_attempts(path, sid)
+    assert len(attempts) == 2 and all(a.correct for a in attempts)
+    assert not checkpoint.changed()
+    assert session.load_attempts(path, source) == original
+    return terminal
 
 
 def exercise(screen, path, scenario):
@@ -92,6 +148,9 @@ def exercise(screen, path, scenario):
                 assert bg == curses.pair_content(1)[1]
         assert question.official_id.encode() in returned
         assert path.read_bytes() == before
+    elif scenario in ("review-short", "review-long"):
+        command = ":q!\n" if scenario == "review-short" else ":quit!\n"
+        terminal = timed_review(screen, path, questions, command)
     elif scenario == "narrow":
         sid = session.create_session(path, questions)
         terminal = Terminal(screen, "QnQy")
@@ -126,6 +185,7 @@ def drain(master):
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux PTY acceptance")
 @pytest.mark.parametrize("scenario,rows,columns", [
+    ("review-short", 24, 80), ("review-long", 24, 80),
     ("results-classic", 24, 80), ("results-contemporary", 24, 80),
     ("results-midnight", 24, 80), ("results-monochrome", 24, 80),
     ("results", 32, 100), ("narrow", 8, 30), ("checkpoint", 24, 80),

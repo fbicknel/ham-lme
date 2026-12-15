@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #249, 1519 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
+Accepted development baseline: PR #251, 1528 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -78,7 +78,7 @@ Run `pytest -q tests/test_iiib_upgrade.py` for the schema 21 upgrade scenarios. 
 
 ### Terminal acceptance
 
-Run `pytest -q tests/test_iiib_terminal.py` on Linux. A child process renders real curses windows on a private pseudo-terminal with synthetic data. Input comes from the curses queue. This checks window contents and terminal restoration, leaving actual keyboard delivery, appearance and resizing for owner review.
+Run `pytest -q tests/test_iiib_terminal.py` on Linux. The suite also exercises both immediate discard spellings during timed adaptive Review, including a programmatic resize and resumption with the same presentation. A child process renders real curses windows on a private pseudo-terminal with synthetic data. Input comes from the curses queue. This checks window contents and terminal restoration, leaving actual keyboard delivery, appearance and resizing for owner review.
 
 From the repository root in the Python 3.13 development environment, run `python scripts/iiib_acceptance.py`. The launcher runs the checkout with private temporary data, configuration, cache and working directory. It does not install anything. Use an ordinary desktop terminal so that the figure viewer preflight can run. Use only the supplied synthetic exercises. The launcher does not sandbox files you explicitly select.
 
@@ -89,7 +89,7 @@ From the repository root in the Python 3.13 development environment, run `python
 Run these checks against the disposable data.
 
 - Finish a Learning exam with a wrong answer. Check dashboard centering and readability. In answer review, verify the side margins and confirm that the missed selection and correct answer are distinct in Terminal default and Monochrome. For conventional Learning expect a short mastery explanation and no adaptive marker row. Then inspect the missed question and compare the selection and correct answer. Reopen the same sitting through Inspect completed examinations. Confirm no new sitting appears.
-- Start a timed Review. Submit one answer, type `:w` and Enter, then answer another. Cancel `:quit` with N and Ctrl-Q with Enter. Confirm the question and timer are intact. Resize below 64 by 12 and restore. Type `:q!` and resume. Only the first answer should remain.
+- Select **Review examination → Learning check → Entire original population** and enter **5** for study minutes. Submit one answer, type `:w` and Enter, then note the next question and choice order before answering it. Cancel `:quit` with N and Ctrl-Q with Enter. Confirm the question and timer are intact. Resize below 64 by 12 and restore. Type `:q!` and resume. Only the first answer should remain. Confirm the question and choice order match what you noted. The new time budget applies to this invocation.
 - Resume that sitting, submit an answer and use `:wq`. Verify both answers on the next resume. Confirm Ctrl-Q exits the application after Y.
 - Complete a Practice sitting. Check results history, question filters and answer labels in both palettes. Verify that Learning checkpoint commands have no effect on Practice.
 
