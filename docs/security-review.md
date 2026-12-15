@@ -103,3 +103,8 @@ Baseline #243 at 80de6b5763f9ca8d95a83ac5a0b0d94365df966e. Reviewed both workflo
 The previous build did not verify its downloaded output before a tag run. The read-only build now downloads the artifact, fails on digest mismatch, compares all files with the original dist directory and checks the SHA-256 manifest. The tag-only job checks the manifest again before the release command. Pull requests have no publishing step or write grant. Only the existing tag publication job receives contents write permission.
 
 These checks address transfer integrity. They do not authenticate the builder, independently verify source signatures or replace owner signing and release review. The action sources and hosted runner were not independently audited. The pull request exercises the read-only path. Tag publication remains untested here.
+
+
+### #252 package verification follow-up
+
+At PR #252 the immediate download inside the upload job failed twice despite successful uploads. Verification now runs after the build in a separate read-only job. The build passes the upload ID and an independent SHA-256 digest of the sorted file hashes and filenames, including SHA256SUMS, as job outputs. Verification checks this inventory, artifact digest and package manifest. Only a successful build and verification allow the existing tag-only publication job to download the same ID and recheck the manifest. No write permission added. A failed verification can be rerun without rebuilding the packages. This change does not establish independent authenticity of the builder.
