@@ -144,7 +144,7 @@ def confirm_exit(screen, path, questions, palette):
 
     terminal = Terminal(screen, keys())
     boundary = tui.ExitBoundary(path, sid, True)
-    assert tui._run(terminal, path, sid, boundary=boundary) == "application"
+    assert tui._run(terminal, path, sid, instant=True, boundary=boundary) == "application"
     assert len(session.load_attempts(path, sid)) == 1
     assert not session.session_status(path, sid)["completed"]
     return terminal
