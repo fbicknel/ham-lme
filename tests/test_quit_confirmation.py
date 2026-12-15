@@ -71,6 +71,7 @@ def test_exit_highlights_only_cancel_after_resize(mode, label):
     assert [s for _, _, s, _, attr in writes if attr & curses.A_REVERSE] == [
         "Esc cancel", label,
     ]
-    y, x, _, _, _ = writes[-1]
+    (y, x), = [(row, col) for row, col, s, _, attr in writes
+               if s == label and attr & curses.A_REVERSE]
     assert any(row == y and col + s.index(label) == x
-               for row, col, s, _, _ in writes[:-1] if label in s)
+               for row, col, s, _, attr in writes if label in s and attr == curses.A_NORMAL)
