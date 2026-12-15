@@ -461,9 +461,16 @@ def exit_dialog(screen, mode, new):
         else:
             lines = [{"menu": "Y save/D undo", "application": "Y save+quit",
                       "discard": "Y discard"}[mode], "Esc cancel"]
+        cancel = "[Esc] Cancel" if mode == "menu" else "[N] Cancel"
+        if len(lines) == 2:
+            cancel = "Esc cancel"
         for i, line in enumerate(lines[:h]):
-            write(screen, max(0, (h-len(lines))//2)+i, max(0, (w-len(line))//2),
-                  line, max(0, w-1), curses.A_REVERSE)
+            y = max(0, (h - len(lines)) // 2) + i
+            x = max(0, (w - len(line)) // 2)
+            write(screen, y, x, line, max(0, w - 1), curses.A_NORMAL)
+            if cancel in line:
+                start = x + line.index(cancel)
+                write(screen, y, start, cancel, max(0, w - start - 1), curses.A_REVERSE)
         screen.refresh()
         key = screen.getch()
         if key in (27, 10, 13, curses.KEY_ENTER, ord("n"), ord("N")):

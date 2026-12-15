@@ -54,3 +54,23 @@ def test_narrow_exit_requires_visible_intent():
                              refresh=lambda: None, addstr=lambda *args: None,
                              addnstr=lambda *args: None)
     assert tui.exit_dialog(screen, "menu", True) is False
+
+
+@pytest.mark.parametrize("mode,label", [
+    ("application", "[N] Cancel"), ("discard", "[N] Cancel"), ("menu", "[Esc] Cancel"),
+])
+def test_exit_highlights_only_cancel_after_resize(mode, label):
+    sizes = iter([(3, 24), (24, 80)])
+    keys = iter([curses.KEY_RESIZE, 10])
+    writes = []
+    screen = SimpleNamespace(
+        getmaxyx=lambda: next(sizes), getch=lambda: next(keys),
+        refresh=lambda: None, addnstr=lambda *args: writes.append(args),
+    )
+    assert tui.exit_dialog(screen, mode, False) is False
+    assert [s for _, _, s, _, attr in writes if attr & curses.A_REVERSE] == [
+        "Esc cancel", label,
+    ]
+    y, x, _, _, _ = writes[-1]
+    assert any(row == y and col + s.index(label) == x
+               for row, col, s, _, _ in writes[:-1] if label in s)
