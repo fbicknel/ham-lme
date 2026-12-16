@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #254.
-- Last owner-reported local test count: 1535 passing in 34.06s.
+- Last owner-accepted development regression baseline: #256.
+- Last owner-reported local test count: 1544 passing in 35.61s.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -132,7 +132,7 @@ Accepted #240 (1491 local passes) for #202 covers one-step upgrade from the v1.4
 
 ## Next acceptance checks
 
-PR #255 merged. Local regression confirmation is pending. Verify Left/Right and Enter in Learning exit dialogs, then complete Practice check, inspect results and switch filters in both palettes. Confirm Learning checkpoint commands leave Practice unaffected. [Authoring decisions and proposed timing](answer-authoring.md) are deferred beyond IIIb.
+Owner accepted #255 and #256 with 1544 local passes in 33.52s and 35.61s respectively. Linux terminal tests exercise Practice command isolation, completion, filter switching and read-only answer inspection. Manual checks remain open. Verify Left/Right and Enter in Learning exit dialogs, then complete Practice check, inspect results and switch filters in both palettes. Confirm Learning checkpoint commands leave Practice unaffected. [Authoring decisions and proposed timing](answer-authoring.md) are deferred beyond IIIb.
 
 ## Recovery
 

@@ -150,6 +150,60 @@ def confirm_exit(screen, path, questions, palette):
     return terminal
 
 
+def practice_review(screen, path, questions, palette):
+    from ham_lme import practice_definition, practice_menu, practice_session as practice
+
+    if palette == "monochrome":
+        save_appearance(Appearance(palette))
+    day = "2026-12-10"
+    definition = practice_definition.create_definition(
+        path, "amateur-radio", ("T",), "Terminal practice", synthetic=True,
+        fixed_ids=tuple(q.id for q in questions), as_of=day)
+    sid = practice._start_fixed(path, definition, as_of=day)
+
+    def keys():
+        pending = practice.learner_question(path, sid)
+        for command in (":w\n", ":wq\n"):
+            yield from command
+            assert practice.status(path, sid)["answered"] == 0
+            assert practice.learner_question(path, sid) == pending
+        for i, question in enumerate(questions):
+            assert practice.status(path, sid)["answered"] == i
+            assert b"Correct selection:" not in terminal.frames[-1]
+            number = next(n for n, (key, _) in enumerate(question.choices, 1)
+                          if (key == question.correct_choice) == (i != 0))
+            yield from f"{number}\n"
+        assert b"Practice | Results" in terminal.frames[-1]
+        assert practice.results(path, sid)["correct"] == 2
+        before = path.read_bytes()
+        yield from "\nj\n"
+        assert b"Question 1" in terminal.frames[-1]
+        assert b"Question 2" not in terminal.frames[-1]
+        yield "\x1b"
+        assert b"Practice | Review answers" in terminal.frames[-1]
+        yield from "j\n"
+        assert all(f"Question {i}".encode() in terminal.frames[-1] for i in (1, 2, 3))
+        yield "\n"
+        assert b"Your selection:" in terminal.frames[-1]
+        wrong = terminal.answer_cells[b"Your selection:"]
+        right = terminal.answer_cells[b"Correct selection:"]
+        assert wrong & curses.A_UNDERLINE and right & curses.A_BOLD
+        if palette == "monochrome":
+            assert not ((wrong | right) & curses.A_COLOR)
+        else:
+            assert curses.pair_content(curses.pair_number(wrong))[0] == curses.COLOR_RED
+            assert curses.pair_content(curses.pair_number(right))[0] == curses.COLOR_GREEN
+        yield from "\x1b\x1b\x1b"
+        assert b"Practice | Results" in terminal.frames[-1]
+        assert path.read_bytes() == before
+        yield "\x1b"
+
+    terminal = Terminal(screen, keys())
+    practice_menu.run(terminal, path, sid)
+    assert practice.status(path, sid)["completed"]
+    return terminal
+
+
 def exercise(screen, path, scenario):
     questions = select_questions(path, 3, "T", synthetic=True, seed=13,
                                  as_of="2026-12-10", shuffle_answers=False)
@@ -196,6 +250,8 @@ def exercise(screen, path, scenario):
     elif scenario in ("review-short", "review-long"):
         command = ":q!\n" if scenario == "review-short" else ":quit!\n"
         terminal = timed_review(screen, path, questions, command)
+    elif scenario.startswith("practice-"):
+        terminal = practice_review(screen, path, questions, scenario.partition("-")[2])
     elif scenario.startswith("exit-"):
         terminal = confirm_exit(screen, path, questions, scenario.partition("-")[2])
     elif scenario == "narrow":
@@ -232,6 +288,7 @@ def drain(master):
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux PTY acceptance")
 @pytest.mark.parametrize("scenario,rows,columns", [
+    ("practice-terminal", 32, 100), ("practice-monochrome", 32, 100),
     ("exit-terminal", 24, 80), ("exit-monochrome", 24, 80),
     ("review-short", 24, 80), ("review-long", 24, 80),
     ("results-classic", 24, 80), ("results-contemporary", 24, 80),
