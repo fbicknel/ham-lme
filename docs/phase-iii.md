@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #254, 1535 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
+Accepted development baseline: PR #256, 1544 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -95,7 +95,7 @@ Run these checks against the disposable data.
 - Finish a Learning exam with a wrong answer. Check dashboard centering and readability. In answer review, verify the side margins and confirm that the missed selection and correct answer are distinct in Terminal default and Monochrome. For conventional Learning expect a short mastery explanation and no adaptive marker row. Then inspect the missed question and compare the selection and correct answer. Reopen the same sitting through Inspect completed examinations. Confirm no new sitting appears.
 - Select **Review examination → Learning check → Entire original population** and enter **5** for study minutes. Answer the first question of this new Review. At the second question’s answer prompt, type `:w` and press Enter. Note the question and choice order, then answer it. Cancel `:quit` with N and Ctrl-Q with Enter. Confirm the question and timer are intact. Resize below 64 by 12 and restore. Type `:q!` and resume. Only the first answer should remain. Confirm the question and choice order match what you noted. The new time budget applies to this invocation.
 - Resume that sitting, submit an answer and use `:wq`. Verify both answers on the next resume. Press Ctrl-Q. Only [N] Cancel should be highlighted. Shrink the terminal to 30 columns by 8 rows, restore it and check the highlight again. Enter cancels. Repeat Ctrl-Q and confirm Y exits the application. At the launcher prompt choose y to keep the same data.
-- Complete a Practice sitting. Check results history, question filters and answer labels in both palettes. Verify that Learning checkpoint commands have no effect on Practice.
+- Complete a Practice sitting. Check results history, question filters and answer labels in both palettes. Before answering, try `:w` and `:wq` with Enter. Both should leave the same Practice question unanswered. After completion, switch from Incorrect only to All questions via Esc and inspect a missed answer.
 
 Record terminal dimensions, palette and any unexpected behavior. These checks remain open until reported.
 
