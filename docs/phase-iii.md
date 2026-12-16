@@ -109,6 +109,8 @@ Practice source profiles use one qualification and exact quotas from disjoint el
 
 ## IIIc — Instructional content and topics
 
+Start authoring work with the [CSV and answer design decisions](answer-authoring.md). Preserve the existing importer. Prioritize grouped choice records before adding numeric and text responses. The proposed sequence leaves IIIb acceptance unchanged.
+
 For [#246](https://github.com/fbicknel/ham-lme/issues/246), support explicit subject, topic and concept classifications. Distinct questions can test the same concept without sharing question identity or mastery.
 
 Owner-approved deferred feature: full-text question search. Issue #169: show learner history, mastery and retention within the question editor; no standalone inspector or special read-only mode required. Viewing must not mutate evidence; question edits require explicit save. Revisit access permissions in IIIe.
@@ -124,6 +126,8 @@ Proposed scope: use learner evidence, retention and topic weaknesses to guide st
 Proposed acceptance: explainable recommendations and reproducible tests of selection behavior, with existing study modes retained.
 
 ## IIIe — Multiple learners and administration
+
+Consider [composite questions](answer-authoring.md) when defining how blueprint quotas count related items. Composite delivery remains deferred.
 
 **Mandatory examination blueprints** ([#246](https://github.com/fbicknel/ham-lme/issues/246)). Educators and exam administrators define examination length, exact or minimum and maximum group counts, and mutually exclusive questions. Validate feasibility before generation and check each generated exam against the blueprint. Report unmet constraints explicitly. Leave ordinary Learning free to repeat related questions.
 
