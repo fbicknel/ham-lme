@@ -30,7 +30,8 @@ class Terminal:
 
     def read(self, reader):
         h, w = self.screen.getmaxyx()
-        self.frames.append(b"\n".join(self.screen.instr(y, 0, w) for y in range(h)))
+        # instr limits bytes. A UTF-8 box edge can consume three per column.
+        self.frames.append(b"\n".join(self.screen.instr(y, 0, 4 * w) for y in range(h)))
         if b"Your selection:" in self.frames[-1]:
             self.answer_cells = {}
             for y in range(h):
@@ -173,7 +174,7 @@ def practice_review(screen, path, questions, palette):
             number = next(n for n, (key, _) in enumerate(question.choices, 1)
                           if (key == question.correct_choice) == (i != 0))
             yield from f"{number}\n"
-        assert b"Practice | Results" in terminal.frames[-1]
+        assert b"Practice | Results" in terminal.frames[-1], terminal.frames[-1]
         assert practice.results(path, sid)["correct"] == 2
         before = path.read_bytes()
         yield from "\nj\n"
@@ -194,7 +195,7 @@ def practice_review(screen, path, questions, palette):
             assert curses.pair_content(curses.pair_number(wrong))[0] == curses.COLOR_RED
             assert curses.pair_content(curses.pair_number(right))[0] == curses.COLOR_GREEN
         yield from "\x1b\x1b\x1b"
-        assert b"Practice | Results" in terminal.frames[-1]
+        assert b"Practice | Results" in terminal.frames[-1], terminal.frames[-1]
         assert path.read_bytes() == before
         yield "\x1b"
 
