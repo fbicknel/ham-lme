@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #256, 1544 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
+Accepted development baseline: PR #257, 1546 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -9,7 +9,7 @@ The milestone sequence below is owner-approved. Detailed acceptance criteria are
 | IIIa | Learner-first experience | Complete, v1.3.0 |
 | IIIa.1 | Interface architecture | Complete, v1.4.0 |
 | IIIa.2 | Interface consistency | Complete, v1.4.2 |
-| IIIb | Generalized examination architecture | Current priority; v1.5.0 provisional |
+| IIIb | Generalized examination architecture | Release candidate preparation; v1.5.0 provisional |
 | IIIc | Instructional content and topics | Educational depth |
 | IIId | Intelligent guided study | Product differentiation |
 | IIIe | Multiple learners and administration | Broader use cases |
@@ -61,14 +61,14 @@ Owner-approved scope decisions (#202): acquire programs with single-qualificatio
 - #199 (owner-approved): shared examination results dashboard at completion and later read-only inspection of retained exams, with question drill-down and access to associated instructional material as available; coordinate IIIc integration. No retake or mutation on inspection.
 - #200 uses explicit Learning checkpoints, synonymous quit spellings and separate JSON export. See the user guide. Destination safety checks apply now. Named terminal exports and general overwrite controls remain Phase V (#238).
 
-### IIIb acceptance status — 2026-12-13
+### IIIb acceptance status — 2026-12-21
 
 | Area | Evidence | Remaining work |
 | --- | --- | --- |
-| Practice population | Fixed, uniform and administrator-defined source quotas (#236) | Source history accepted in #245. Check the display manually. Within-source blueprints move to [IIIe](#iiie--multiple-learners-and-administration) under [#246](https://github.com/fbicknel/ham-lme/issues/246). |
-| Learning results and exit | #237, #239 and Linux terminal regression #242 | Run the manual checks below, including Practice. |
+| Practice population | Fixed, uniform and administrator-defined source quotas (#236) | Source history accepted in #245; manual Practice checks accepted 2026-12-21. Within-source blueprints move to [IIIe](#iiie--multiple-learners-and-administration) under [#246](https://github.com/fbicknel/ham-lme/issues/246). |
+| Learning results and exit | #237, #239 and Linux terminal regression #242 | Owner confirmed remaining Practice checks and previously confirmed Learning checkpoint/resume/resize. Confirm any outstanding precise visual exit-dialog check during candidate acceptance. |
 | Database and packaging | Direct migration #240, installed upgrade #241 and artifact comparison #244 | Repeat on the eventual release candidate. |
-| Security | [Review record](security-review.md), including export protections #243 | Review outstanding findings against the release candidate before signing. |
+| Security | [Review record](security-review.md), including export protections #243 | Pre-release scoped review recorded at #257; repeat on candidate before signing. |
 
 **Scope decision.** Keep IIIb selection unchanged. Source quotas constrain where questions come from. They cannot guarantee the mix of concepts within a source. Provider-specific subgroup distributions are outside IIIb acceptance. The target version remains provisional pending owner review.
 
@@ -97,7 +97,7 @@ Run these checks against the disposable data.
 - Resume that sitting, submit an answer and use `:wq`. Verify both answers on the next resume. Press Ctrl-Q. Only [N] Cancel should be highlighted. Shrink the terminal to 30 columns by 8 rows, restore it and check the highlight again. Enter cancels. Repeat Ctrl-Q and confirm Y exits the application. At the launcher prompt choose y to keep the same data.
 - Complete a Practice sitting. Check results history, question filters and answer labels in both palettes. Before answering, try `:w` and `:wq` with Enter. Both should leave the same Practice question unanswered. After completion, switch from Incorrect only to All questions via Esc and inspect a missed answer.
 
-Record terminal dimensions, palette and any unexpected behavior. These checks remain open until reported.
+Record terminal dimensions, palette and any unexpected behavior. Owner confirmed all remaining Practice checks after #257 (1546 local passes). See the development checkpoint for prior Learning manual results; exact outstanding visual confirmation, if any, remains separate. The candidate checklist is [release-1.5.0.md](release-1.5.0.md). No release clearance until signed packaging, clean installation and isolated upgrade are accepted.
 
 ### Consolidated owner-approved source and examination design (#202)
 
@@ -148,3 +148,6 @@ Selective search and #175 navigation improvements are now in IIIa.1. Other oppor
 ## Cross-cutting requirements
 
 Preserve existing functionality and data; maintain accessible presentation, including color choices. Deliver incremental, tested PRs. See development-workflow.md and development-status.md.
+
+
+Deferred future design and research (not IIIb scope): [#258](https://github.com/fbicknel/ham-lme/issues/258) records the owner’s priorities for persistent study collections, content sharing, graphical UI, evidence-driven retention and finite-budget study scheduling, plus nonblocking Practice and dialog presentation refinements. Resolve learner-facing organizational model before a substantial graphical frontend redesign.

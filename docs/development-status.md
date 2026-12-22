@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #256.
-- Last owner-reported local test count: 1544 passing in 35.61s.
+- Last owner-accepted development regression baseline: #257.
+- Last owner-reported local test count: 1546 passing in 38.11s.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -132,7 +132,9 @@ Accepted #240 (1491 local passes) for #202 covers one-step upgrade from the v1.4
 
 ## Next acceptance checks
 
-Owner accepted #255 and #256 with 1544 local passes in 33.52s and 35.61s respectively. Linux terminal tests exercise Practice command isolation, completion, filter switching and read-only answer inspection. Manual checks remain open. Verify Left/Right and Enter in Learning exit dialogs, then complete Practice check, inspect results and switch filters in both palettes. Confirm Learning checkpoint commands leave Practice unaffected. [Authoring decisions and proposed timing](answer-authoring.md) are deferred beyond IIIb.
+Owner accepted #255 and #256 with 1544 local passes in 33.52s and 35.61s; #257 merged and owner accepted 1546 in 38.11s (2026-12-21). Owner confirmed all remaining manual Practice checks passed, including command isolation, completion, filters, both palettes and read-only reopening. Learning inspection returned retained 4/5; owner showed default Cancel and Esc labels and discussed distinct Q/Ctrl-Q/Vim commands. Preserve these commands. Earlier owner-confirmed timed Review, checkpoint, resume and resize checks remain accepted; confirm any remaining exact Learning dialog/resize visual check on the candidate if not already observed. Cosmetic dialog labels, Practice panel width/menu simplification and broader learner-facing organization/research are deferred under #258, not release blockers.
+
+Owner reported pip-audit no known vulnerabilities (local unpublished ham-lme excluded), Bandit 20 low/7 medium/0 high, no suppressions, 12,329 scanned lines. Pre-release review at merged #257 head reconciled exact findings and reviewed source/workflow delta, no new confirmed release-blocking findings in the current trusted-local scope; see security-review.md. Preparation: propose v1.5.0 package metadata, literal MANIFEST paths and curated release notes only, no production feature/schema changes. Consult [release candidate verification](release-1.5.0.md). Next action: owner review/merge after both CI workflows, pull and confirm local regression and pre-release checks; make signed bundle, verify clean install and isolated v1.4.2 upgrade, then sign/tag, verify draft assets and publish manually. No tag, publication or release acceptance implied. Reconcile and close completed issue requirements after acceptance, then enter IIIc. [Authoring decisions and proposed timing](answer-authoring.md) stay beyond IIIb.
 
 ## Recovery
 
