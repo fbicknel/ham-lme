@@ -1,0 +1,42 @@
+# Learner navigation and the Learn-o-Meter
+
+Owner decisions for implementation. Only the count calculation is introduced in this slice.
+
+## Learn and Focus
+
+Show L Learn, F Focus and P Practice alongside history and settings. Display the current selection. Focus combines one or more qualifications and optional subject groups with a study choice (Recommended, New, Weak, Due or All). Allow changes during Learning. Cancelling preserves the segment.
+
+Keep at most one active or suspended learning segment per learner. Space pauses. Saving on quit offers Continue or change Focus on return. Resume against current evidence. Committing a different Focus ends the previous segment. Returning to General/Weak after Technician/New starts a fresh segment. Keep all learner evidence and outstanding mastery obligations. Preserve historical examination records through the transition.
+
+Recommended uses existing adaptive spacing and priorities for recovery, overdue review, weak questions, unseen material and reinforcement of the weakest mastered questions. Avoid starving unseen material. New introduces questions unseen by this learner and retains misses for reinforcement until mastery. When none remain to introduce, explain why New is unavailable for a fresh segment. Allow pending reinforcement to finish.
+
+Celebrate complete mastery and offer continued work on the weakest questions or a change of Focus. Determine mastery with the existing algorithm. A blue question can already be mastered.
+
+## Learn-o-Meter
+
+Use the rightmost column, with digits 0 through 9 at ten-percent intervals from the bottom. The upper edge represents 100%. Count distinct questions in the selected qualifications and groups before filtering by study choice. A proposed main menu meter uses the learner's whole eligible population. Omit the meter during Practice.
+
+| Bottom to top | Evidence |
+| --- | --- |
+| Red | Missed and still awaiting mastery or recovery |
+| Green | Mastery restored after a miss, or established beyond the introductory window |
+| Blue | Never missed, from encounter 1 through M + 1 inclusive, where M is the mastery requirement |
+| Dark | Never encountered |
+
+A miss permanently rules out blue. Use current mastery for subsequent red and green transitions. Proposed edge rule for confidence-based grading: after M + 1 error-free encounters, count a still-unmastered question as red until mastery.
+
+For 20 questions with 5 red, 5 green, 1 blue and 9 unseen, boundaries are 25%, 50% and 55%. Returning to a scope with unchanged evidence and policy reproduces its counts. A shared question can change both scopes and counts once in their union.
+
+## Practice
+
+Allow Practice independently of suspended Learning. Administrators define groups, composition and passing rules. Learners select a predefined exam. Support groups independently of radio identifiers. For Technician simulation draw one eligible question per specified group, independent of mastery. Preserve existing fixed and generated definitions.
+
+Use Learning spacing and lettered single-choice answers. Remember immediate submission or editable selection confirmed by Enter. Support optional timing and Space pause, with untimed practice by default. Retain history and defer feedback until completion.
+
+## Proposed delivery and acceptance sequence
+
+1. Verify count boundaries, recovery, empty populations and overlapping scopes with deterministic tests.
+2. Map persisted learner evidence to counts. Check historical data, confidence and shared identity against real database fixtures. Render and test resizing, palettes, rounding and small scopes.
+3. Add Focus and segment navigation. Test pause, save, resume, cancellation, replacement, mastery celebration and preservation of legacy records.
+4. Test independent Practice launch, common layout, both submission preferences and shuffled choice identity.
+5. Validate administrator-defined group allocations, including missing groups and overlapping membership, before offering provider-specific simulations.

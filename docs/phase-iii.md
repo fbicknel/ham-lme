@@ -49,6 +49,10 @@ Settings integration accepted in #193 (718 local passes). Framed selectors accep
 
 Acceptance: inventory and migrate remaining legacy menu surfaces, regression coverage for selection/editing/folding/search/resize/cancellation, owner terminal verification and signed v1.4.2 follow-up release acceptance. Keep IIIb scope unchanged.
 
+## Learner interface work
+
+[Focus, learning segments and Practice](learner-focus.md) records approved behavior and a proposed delivery sequence across guided study and examination architecture. The initial Learn-o-Meter calculation is pending review.
+
 ## IIIb — Generalized examination architecture
 
 Proposed scope: decouple amateur-radio-specific assumptions from the examination engine; support generalized pools, import adapters, answer inputs and command namespaces.

@@ -7,6 +7,10 @@
 - Roadmap: [phase-iii.md](phase-iii.md).
 - Workflow: [development-workflow.md](development-workflow.md).
 
+## Current learner interface work
+
+#259 merged on main. Earlier release preparation notes below are historical. Proposed first [learner Focus](learner-focus.md) slice adds pure Learn-o-Meter counts and six isolated tests. No UI or persistence change. After owner acceptance, connect learner evidence to scoped counts and test the database mapping before rendering. No new owner acceptance inferred.
+
 ## Pending work
 
 Feature issues #157, #158 and #159 accepted in local regression testing.
