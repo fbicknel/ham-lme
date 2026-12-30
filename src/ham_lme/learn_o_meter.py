@@ -64,3 +64,29 @@ def learn_o_meter(
             # Confidence can prevent mastery even after many correct answers.
             red += 1
     return MeterCounts(red, green, blue, unseen)
+
+
+def stored_meter(db, question_ids: Iterable[int], mastery_requirement: int) -> MeterCounts:
+    """Read submitted encounters and current mastery for a resolved subject scope.
+
+    Both legacy and typed responses use the same attempt ledger. Practice counts
+    as exposure but cannot grant mastery. Call inside a read transaction when
+    the scope and evidence need to share a snapshot.
+    """
+    ids = tuple(set(question_ids))
+    history = {}
+    for start in range(0, len(ids), 500):
+        batch = ids[start:start + 500]
+        placeholders = ",".join("?" for _ in batch)
+        rows = db.execute(
+            f"""SELECT q.question_id, COUNT(*), MIN(a.correct), m.status
+                FROM exam_question AS q
+                JOIN attempt AS a ON a.session_id=q.session_id AND a.position=q.position
+                LEFT JOIN question_mastery AS m ON m.question_id=q.question_id
+                WHERE q.question_id IN ({placeholders})
+                GROUP BY q.question_id, m.status""",
+            batch,
+        )
+        for qid, count, all_correct, status in rows:
+            history[qid] = QuestionProgress(count, not all_correct, status == "mastered")
+    return learn_o_meter(ids, history, mastery_requirement)

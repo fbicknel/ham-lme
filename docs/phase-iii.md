@@ -1,6 +1,6 @@
 # Phase III — Generalized Test Foundry
 
-Accepted development baseline: PR #257, 1546 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
+Accepted development baseline: PR #262, 1552 tests passing locally (owner report). Published release baseline: v1.4.2 (owner confirmed; GitHub verified five assets); IIIa through IIIa.2 complete.
 
 The milestone sequence below is owner-approved. Detailed acceptance criteria are proposed planning criteria, subject to refinement before implementation.
 
@@ -51,7 +51,7 @@ Acceptance: inventory and migrate remaining legacy menu surfaces, regression cov
 
 ## Learner interface work
 
-[Focus, learning segments and Practice](learner-focus.md) records approved behavior and a proposed delivery sequence across guided study and examination architecture. The initial Learn-o-Meter calculation is pending review.
+[Focus, learning segments and Practice](learner-focus.md) records approved behavior and a proposed delivery sequence across guided study and examination architecture. Learn-o-Meter counts accepted in #262. Mapping retained attempts to those counts is under review.
 
 ## IIIb — Generalized examination architecture
 

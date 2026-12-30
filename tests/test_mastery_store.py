@@ -50,3 +50,36 @@ def test_discard_preserves_other_evidence(sample_db):
     discard_session(sample_db, second)
     with closing(connect(sample_db)) as db:
         assert current_state(db, first, q.id).status == Status.MASTERED
+
+
+def test_meter_tracks_recovery_and_discard(sample_db):
+    from ham_lme.learn_o_meter import MeterCounts, stored_meter
+
+    q, filler = select_questions(sample_db, 2, "TGE", synthetic=True, seed=42,
+                                 as_of="2026-11-27")
+    sid = create_session(sample_db, [q, filler, q], mastery_policy=Policy((1,)))
+    with closing(connect(sample_db)) as db:
+        db.execute("PRAGMA query_only=ON")
+        scope = [q.id, q.id, filler.id]
+        assert stored_meter(db, scope, 1) == MeterCounts(0, 0, 0, 2)
+        submit(sample_db, sid, 0, answer(q, False), 1)
+        assert stored_meter(db, scope, 1) == MeterCounts(1, 0, 0, 1)
+        submit(sample_db, sid, 1, answer(filler), 1)
+        submit(sample_db, sid, 2, answer(q), 1)
+        assert stored_meter(db, scope, 1) == MeterCounts(0, 1, 1, 0)
+        assert stored_meter(db, [q.id], 1) == MeterCounts(0, 1, 0, 0)
+        discard_session(sample_db, sid)
+        assert stored_meter(db, scope, 1) == MeterCounts(0, 0, 0, 2)
+
+
+def test_meter_correct_guess_is_not_a_miss_or_mastery(sample_db):
+    from ham_lme.learn_o_meter import MeterCounts, stored_meter
+
+    q, = select_questions(sample_db, 1, "TGE", synthetic=True, seed=42,
+                          as_of="2026-11-27")
+    with closing(connect(sample_db)) as db:
+        for n in range(3):
+            sid = create_session(sample_db, [q])
+            submit(sample_db, sid, 0, answer(q)[0] + "G", 1)
+            expected = MeterCounts(0, 0, 1, 0) if n < 2 else MeterCounts(1, 0, 0, 0)
+            assert stored_meter(db, [q.id], 1) == expected

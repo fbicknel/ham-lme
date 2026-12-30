@@ -286,3 +286,16 @@ def test_correct_practice_preserves_conventional_mastery_without_creating_anchor
     assert status(path,qid)==("mastered",4)
     assert reconstruct(events(path,qid)) is None
     assert events(path,qid)[-1].confidence is None
+
+
+def test_meter_counts_typed_practice_without_granting_mastery(fixture):
+    from ham_lme.learn_o_meter import MeterCounts, stored_meter
+
+    path, qid, did = fixture
+    take(path, did)
+    with closing(database.connect(path)) as db:
+        assert stored_meter(db, [qid], 3) == MeterCounts(0, 0, 1, 0)
+        assert status(path, qid) is None
+        take(path, did, False)
+        take(path, did)
+        assert stored_meter(db, [qid], 3) == MeterCounts(1, 0, 0, 0)

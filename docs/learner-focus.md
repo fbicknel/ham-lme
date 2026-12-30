@@ -1,6 +1,6 @@
 # Learner navigation and the Learn-o-Meter
 
-Owner decisions for implementation. Only the count calculation is introduced in this slice.
+Owner decisions for implementation. The calculation and stored evidence reader precede terminal integration.
 
 ## Learn and Focus
 
@@ -26,6 +26,8 @@ Use the rightmost column, with digits 0 through 9 at ten-percent intervals from 
 A miss permanently rules out blue. Use current mastery for subsequent red and green transitions. Proposed edge rule for confidence-based grading: after M + 1 error-free encounters, count a still-unmastered question as red until mastery.
 
 For 20 questions with 5 red, 5 green, 1 blue and 9 unseen, boundaries are 25%, 50% and 55%. Returning to a scope with unchanged evidence and policy reproduces its counts. A shared question can change both scopes and counts once in their union.
+
+The stored meter reads submitted attempts across Learning and Practice, including typed answers. A displayed but unanswered question contributes no encounter. An incorrect answer counts as a miss. A correct guess counts as an encounter and the existing mastery projection decides its credit. A correct Practice answer alone cannot restore mastery. Explicit evidence deletion follows existing history reconciliation. Switching Focus never deletes evidence. Callers supply eligible subject IDs and the introductory threshold M.
 
 ## Practice
 
