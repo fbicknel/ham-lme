@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #257.
-- Last owner-reported local test count: 1546 passing in 38.11s.
+- Last owner-accepted development regression baseline: #262.
+- Last owner-reported local test count: 1552 passing plus 15 subtests in 78.75s.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -9,7 +9,7 @@
 
 ## Current learner interface work
 
-#259 merged on main. Earlier release preparation notes below are historical. Proposed first [learner Focus](learner-focus.md) slice adds pure Learn-o-Meter counts and six isolated tests. No UI or persistence change. After owner acceptance, connect learner evidence to scoped counts and test the database mapping before rendering. No new owner acceptance inferred.
+#262 accepted for [Learn-o-Meter](learner-focus.md) counts. Current proposal reads existing attempts and question_mastery for a resolved scope, and adds a focused local test target. After acceptance, render the meter in Learning with resizing, palette and rounding checks. Keep #260 release hold and all audits intact. Earlier release preparation notes below are historical.
 
 ## Pending work
 

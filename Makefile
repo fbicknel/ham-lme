@@ -7,12 +7,17 @@ PYTHON ?= python
 SIGNING_KEY ?= BF3D477CBF25853AC9AB77FFE3776DA97E689D63
 export SIGNING_KEY
 
-.PHONY: help test audit clean build checksum verify bundle release publish testduration
+.PHONY: help test testquick audit clean build checksum verify bundle release publish testduration
 help:
-	@printf '%s\n' 'test      Run regression tests' 'testduration Run regression tests and show 15 slowest tests' 'audit     Run dependency and source security checks' 'clean     Remove generated release artifacts' 'build     Build wheel and sdist' 'checksum  Sign manifest checksums' 'verify    Verify signed checksums' 'bundle    Verify, archive and sign distribution' 'release   Clean, test, audit, build, sign and verify locally' 'publish   Prepare and verify GitHub draft (never publish)' 'Overrides: PYTHON, SIGNING_KEY'
+	@printf '%s\n' 'test      Run all regression tests' 'testquick Run focused tests for the current change' 'testduration Run regression tests and show 15 slowest tests' 'audit     Run dependency and source security checks' 'clean     Remove generated release artifacts' 'build     Build wheel and sdist' 'checksum  Sign manifest checksums' 'verify    Verify signed checksums' 'bundle    Verify, archive and sign distribution' 'release   Clean, test, audit, build, sign and verify locally' 'publish   Prepare and verify GitHub draft (never publish)' 'Overrides: PYTHON, SIGNING_KEY'
 
 test:
 	$(PYTHON) -m pytest -q
+
+# Review this selection with each PR. CI and release always run the full suite.
+testquick:
+	$(PYTHON) -m pytest -q tests/test_learn_o_meter.py tests/test_mastery.py \
+		tests/test_mastery_store.py tests/test_practice_evidence.py tests/test_quick_target.py
 
 testduration:
 	$(PYTHON) -m pytest -q --durations=15
