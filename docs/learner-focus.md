@@ -1,6 +1,6 @@
 # Learner navigation and the Learn-o-Meter
 
-Owner decisions for implementation. The calculation and stored evidence reader precede terminal integration.
+Owner decisions for implementation. The Learning meter uses the existing session scope pending Focus navigation.
 
 ## Learn and Focus
 
