@@ -151,3 +151,17 @@ def test_scope_migration_retains_legacy_session(tmp_path,monkeypatch):
         assert not db.execute("SELECT * FROM exam_scope").fetchall()
     assert examination_scope(path,sid)["origin"]=="observed-legacy"
     assert next_question(path,sid) is not None
+
+
+def test_meter_uses_entire_shared_scope_and_refreshes_after_answer(scoped):
+    from ham_lme.meter_display import LearningMeter
+    from ham_lme.learn_o_meter import MeterCounts
+
+    sid = create_scoped_session(scoped, 1, ("A", "B"), as_of=DAY, seed=7)
+    meter = LearningMeter(scoped, sid)
+    initial = meter.read(0)
+    assert initial == MeterCounts(0, 0, 0, 2)
+    assert meter.read(0) is initial
+    answer(scoped, sid)
+    assert meter.read(1) == MeterCounts(0, 0, 1, 1)
+    assert LearningMeter(scoped, sid).read(1) == meter.read(1)

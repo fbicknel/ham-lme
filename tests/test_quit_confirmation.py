@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from ham_lme import tui
+from ham_lme.learn_o_meter import MeterCounts
 
 
 @pytest.mark.parametrize("keys, expected", [
@@ -20,6 +21,9 @@ from ham_lme import tui
 ])
 def test_quit_confirmation(monkeypatch, keys, expected):
     exports = []
+    # Supply the new evidence reader alongside the other simulated session reads.
+    meter = SimpleNamespace(read=lambda answered: MeterCounts(0, 0, 0, 1))
+    monkeypatch.setattr(tui, "LearningMeter", lambda path, sid: meter)
     monkeypatch.setattr(tui, "session_checkpoint", lambda *args: (0, 1))
     monkeypatch.setattr(tui, "export_session", lambda *args: exports.append(args))
     inputs = iter(map(ord, keys))

@@ -6,6 +6,7 @@ import random
 from .terminal_text import safe_text, wrap, write
 import time
 from .config import load_config
+from .meter_display import LearningMeter, draw_meter, meter_palette
 from .box_drawing import box_glyphs
 from .appearance import menu_appearance, navigation_style
 from .menu_layout import message_frame
@@ -285,6 +286,9 @@ def help_lines():
         return f"{label:<14} {description}"
     return ["HELP / ABOUT", "", f"ham-lme {version('ham-lme')}",
             "MIT License", "https://github.com/fbicknel/ham-lme", "",
+            "Learn-o-Meter: bottom to top, 10% per digit",
+            "Red ! needs work, green + established,",
+            "blue ~ introductory, dark unseen.", "",
             "ANSWERING", key("A-D", "Select legacy answer"),
             key("1-C", "Numbered single choice plus confidence"),
             key("1,3-R", "Numbered multiple selection plus confidence"),
@@ -629,6 +633,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
     started = time.monotonic()
     last_activity = started
     timing_quality = "measured"
+    meter = LearningMeter(path, sid) if path is not None else None
+    meter_styles = meter_palette(menu_appearance().palette == "monochrome") if meter else None
     current = next_question(path,sid)
     pending = pending_mixer(path,sid) if current is None and path is not None else None
     export_message = None
@@ -768,6 +774,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 write(screen,h-1,len(prefix),"Esc close",w-1-len(prefix),curses.A_REVERSE | curses.A_BOLD)
         else:
             write(screen,h-1,0,f"{timer.label(time.monotonic()) if current else ''}Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | Ctrl-R/T: instruction | F2/F3: figures | Q: quit",w-1)
+        if meter is not None and current:
+            draw_meter(screen, meter.read(status["answered"]), h, w, meter_styles)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
         if pending is not None:

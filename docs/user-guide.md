@@ -68,6 +68,19 @@ When a focused adaptive examination needs intervening questions for reinforcemen
 
 A correct supplementary answer with E or G confidence still counts as correct for scoring but resets its mastery progression to zero. No dialog appears, and the question does not become a reinforcement target in the current examination. Initial and promoted targets continue under the normal reinforcement rules.
 
+### Learn-o-Meter
+
+During Learning, read the rightmost column from the bottom up. Digits 0 through 9 mark 10% steps, with 100% at the top. The meter counts each question once across the session's selected qualifications, including questions outside the current exercise. Older radio sessions without a saved scope use their recorded population. Unknown scopes have no meter.
+
+| Band | Monochrome | Meaning |
+| --- | --- | --- |
+| Red | ! | Needs work |
+| Green | + | Established or recovered mastery |
+| Blue | ~ | First two answered encounters without a miss |
+| Dark | blank | Unanswered |
+
+The first qualifying answer can establish mastery. Blue includes one further encounter. A miss ends blue eligibility even after recovery. Evidence includes Practice answers, which alone cannot grant mastery. The bands round to whole rows, so small shares can disappear. Press H for the legend.
+
 ## Terminal controls
 
 The active question is on the left by default. The evaluation pane shows the preceding answer, running score and adaptive mastery information. Its border is green for correct and red for incorrect when terminal colors are supported. Correct C/R answers are qualifying; the border alone does not indicate mastery. Mastery progress bars in both panes use blue for unseen questions, red for zero earned reinforcement stages, orange for early progress, yellow for middle progress, lime green for late progress, and green for mastery. With the default four stages, the intermediate colors correspond to one, two and three earned stages respectively. Custom stage counts use the same proportional thresholds (below 50%, 50% to below 75%, and 75% to below 100%). Basic-color terminals substitute yellow for orange and green for lime; monochrome terminals retain the exact numeric and textual status.
