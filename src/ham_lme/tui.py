@@ -6,7 +6,8 @@ import random
 from .terminal_text import safe_text, wrap, write
 import time
 from .config import load_config
-from .meter_display import LearningMeter, draw_meter, meter_palette
+from .meter_display import (HistoryLine, LearningMeter, adjusted_line, draw_history_block,
+                            draw_meter, meter_palette, meter_summary)
 from .box_drawing import box_glyphs
 from .appearance import menu_appearance, navigation_style
 from .menu_layout import message_frame
@@ -201,7 +202,7 @@ def progress_palette(good, bad, *, colors=False):
     return palette
 
 
-def feedback_lines(info, *, answered=False, width=None, graphical=True):
+def feedback_lines(info, *, answered=False, width=None, graphical=True, progress=None):
     if info is None:
         return []
     def label(status, level):
@@ -222,26 +223,16 @@ def feedback_lines(info, *, answered=False, width=None, graphical=True):
         lines[0] += f" | Cycle {cycle}/{limit}" if limit is not None else f" | Cycle {cycle} (unlimited)"
     if answered and info["interval"] is not None:
         lines.append(f"Next reinforcement: after {info['interval']} intervening {'question' if info['interval'] == 1 else 'questions'} (minimum)")
-    lines.append(history_line(info, width=width))
+    lines.append(history_line(info, width=width, progress=progress))
     if graphical:
         lines.append(mastery_segments(info["status"],info["level"],info["levels"],width))
     return lines
 
 
-def history_line(info, *, width=None):
-    total = info["presentations"]
-    correct = total - info["incorrect"]
-    if not total:
-        return "History: 0/0 correct (unanswered)"
-    stats = f"{correct}/{total} correct ({correct/total:.0%})"
-    symbols = info.get("symbols", "")[-20:]
-    if not symbols:
-        return "History: " + stats
-    limit = 20 if width is None else max(0, width - len("History:  ") - len(stats))
-    if total > min(limit, len(symbols)):
-        keep = 20 if width is None else max(0, limit - 2)
-        symbols = "__" + (symbols[-keep:] if keep else "")
-    return f"History: {symbols} {stats}"
+def history_line(info, *, width=None, progress=None):
+    if progress is not None:
+        return adjusted_line(info, progress, width)
+    return "History: unanswered" if not info["presentations"] else "History: " + info.get("symbols", "")
 
 
 def retention_lines(states, *, now=None):
@@ -267,6 +258,9 @@ def retention_lines(states, *, now=None):
 def wrap_lines(lines, width):
     result = []
     for line in lines:
+        if isinstance(line, HistoryLine):
+            result.append(line)
+            continue
         for paragraph in safe_text(line,multiline=True).split("\n"):
             prefix = re.match(r"^(?:[A-D]|[1-9][0-9]*)\. ",paragraph)
             indent = " " * len(prefix[0]) if prefix and width > len(prefix[0])+1 else ""
@@ -289,6 +283,9 @@ def help_lines():
             "Learn-o-Meter: bottom to top, 10% per digit",
             "Red ! needs work, green + established,",
             "blue ~ introductory, dark unseen.", "",
+            "History: recent answers, adjusted % and meter color.",
+            "A miss counts once. Recovery earns one success.",
+            "Intervening drills are excluded. A dash means no score yet.", "",
             "ANSWERING", key("A-D", "Select legacy answer"),
             key("1-C", "Numbered single choice plus confidence"),
             key("1,3-R", "Numbered multiple selection plus confidence"),
@@ -679,20 +676,26 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         report = mastery_report(path,sid)
         ax,aw = (mid+3,w-mid-5) if active_right else (2,mid-4)
         rx,rw = (2,mid-4) if active_right else (mid+3,w-mid-5)
+        counts = meter.read(status["answered"]) if meter is not None else None
+        history = getattr(meter, "history", {})
+        previous_progress = history.get(attempts[-1].question.id) if attempts and history else None
+        active_progress = history.get(current[1].id) if current and history else None
         previous_feedback = active_feedback = None
         left = ["PREVIOUS QUESTION", ""]
         left += evaluation_lines(attempts[-1]) if attempts else [f"Session {sid}", "No answers yet."]
         if report is not None and attempts:
             previous_feedback = question_feedback(path,sid,status["answered"]-1,answered=True)
-            left += feedback_lines(previous_feedback,answered=True,width=rw-2,graphical=not text_mastery)
+            left += feedback_lines(previous_feedback,progress=previous_progress,answered=True,width=rw-2,graphical=not text_mastery)
             left += retention_lines(retention_feedback(path,sid,status["answered"]-1,load_config().retention))
         elif attempts:
-            left.append(history_line(visual_question_history(path, attempts[-1].question.id), width=rw-2))
+            left.append(history_line(visual_question_history(path, attempts[-1].question.id), progress=previous_progress, width=rw-2))
         left += ["", "RUNNING SCORE", *(mastery_score_lines(report) if report is not None else score_lines(stats))]
         if report is not None:
             left += ["", *mastery_lines(report)]
         if help_started is not None:
             left = instruction_lines if instruction_lines is not None else help_lines()
+            if instruction_lines is None and counts and counts.total:
+                left[2:2] = meter_summary(counts) + [""]
             if current and show_active_mastery:
                 left[1:1] = [f"Class {current[1].license_class} | Question {status['answered']+1} | {current[1].official_id}"]
         right = [f"QUESTION {status['answered']+1}" if report is not None else f"QUESTION {status['answered']+1} OF {status['total']}", ""]
@@ -704,9 +707,9 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             if report is not None and show_active_mastery:
                 right += [f"Class {current[1].license_class} | {current[1].official_id}"]
                 active_feedback = question_feedback(path,sid,current[0])
-                right += feedback_lines(active_feedback, width=aw,graphical=not text_mastery) + [""]
+                right += feedback_lines(active_feedback, progress=active_progress, width=aw,graphical=not text_mastery) + [""]
             elif show_active_mastery:
-                right += [history_line(visual_question_history(path, current[1].id), width=aw), ""]
+                right += [history_line(visual_question_history(path, current[1].id), progress=active_progress, width=aw), ""]
             right += question_lines(current[1])
             if typed:
                 right += ["Enter e.g. 1-C" if current[1].key.kind==SINGLE_CHOICE else "Enter e.g. 1,3-C"]
@@ -749,6 +752,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                     category = progress_category(line, feedback.get("status") if feedback else None)
                     attr |= palette.get(category, 0)
                 write(screen,y+(2 if i == 0 else 0),x,line,width,attr | styles.get(y+offset,0))
+                if isinstance(line, HistoryLine):
+                    draw_history_block(screen, y+(2 if i == 0 else 0), x, line, meter_styles)
             if i == 1:
                 visible = min(capacity,len(wrapped)-offsets[i])
                 if len(wrapped)>capacity:
@@ -774,8 +779,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 write(screen,h-1,len(prefix),"Esc close",w-1-len(prefix),curses.A_REVERSE | curses.A_BOLD)
         else:
             write(screen,h-1,0,f"{timer.label(time.monotonic()) if current else ''}Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | Ctrl-R/T: instruction | F2/F3: figures | Q: quit",w-1)
-        if meter is not None and current:
-            draw_meter(screen, meter.read(status["answered"]), h, w, meter_styles)
+        if counts is not None and current:
+            draw_meter(screen, counts, h, w, meter_styles)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
         if pending is not None:

@@ -3,10 +3,28 @@ import unittest
 from unittest.mock import Mock, patch
 
 from ham_lme.learn_o_meter import MeterCounts
-from ham_lme.meter_display import draw_meter, meter_palette, meter_rows
+from ham_lme.meter_display import draw_meter, meter_palette, meter_rows, meter_summary
 
 
 class MeterDisplayTests(unittest.TestCase):
+    def test_small_red_band_and_exact_counts(self):
+        counts = MeterCounts(2, 100, 50, 248)
+        rows = list(meter_rows(counts, 46))
+        self.assertEqual(rows[0], (45, "red", "0"))
+        self.assertEqual(sum(b == "red" for _, b, _ in rows), 1)
+        self.assertEqual(meter_summary(counts), [
+            "Learn-o-Meter (400 questions)", "Red 2 | Green 100", "Blue 50 | Unseen 248"])
+        recovered = list(meter_rows(MeterCounts(0, 102, 50, 248), 46))
+        self.assertEqual(recovered[0], (45, "green", "0"))
+        self.assertEqual(rows[1:], recovered[1:])
+
+    def test_single_miss_with_other_tiny_bands(self):
+        for height in (10, 11, 23, 46, 100):
+            rows = list(meter_rows(MeterCounts(1, 1, 1, 997), height))
+            self.assertEqual([r for r, _, _ in rows], list(reversed(range(height))))
+            self.assertEqual(rows[0][1:], ("red", "0"))
+            self.assertEqual(rows[1][1], "unseen")
+
     def test_example(self):
         rows = list(meter_rows(MeterCounts(5, 5, 1, 9), 20))
         self.assertEqual([b for _, b, _ in rows],

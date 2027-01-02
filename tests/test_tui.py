@@ -40,9 +40,11 @@ def test_feedback_singular():
     from ham_lme.tui import feedback_lines
     info = dict(status="reinforcing", level=0, levels=4, prior=None,
                 failed_cycles=0, max_cycles=2, interval=1, presentations=1, incorrect=1)
-    lines = feedback_lines(info, answered=True)
+    from ham_lme.learn_o_meter import QuestionProgress
+    info["symbols"] = "."
+    lines = feedback_lines(info, answered=True, progress=QuestionProgress(1, True, False, 0, 1))
     assert "1 intervening question (minimum)" in lines[1]
-    assert lines[2] == "History: 0/1 correct (0%)"
+    assert lines[2] == "History: . 0%"
 
 
 def test_old_schema_message(tmp_path, capsys):

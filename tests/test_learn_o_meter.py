@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from ham_lme.learn_o_meter import MeterCounts, QuestionProgress, learn_o_meter
+from ham_lme.learn_o_meter import MeterCounts, QuestionProgress, adjusted_progress, learn_o_meter
 
 
 class LearnOMeterTests(TestCase):
@@ -13,11 +13,33 @@ class LearnOMeterTests(TestCase):
                     expected = MeterCounts(0, 0, 1, 0) if n <= m + 1 else MeterCounts(0, 1, 0, 0)
                     self.assertEqual(result, expected)
 
-    def test_recovery_and_relapse_never_return_to_blue(self):
-        for n, mastered in enumerate((False, False, True, False, True), start=1):
-            evidence = QuestionProgress(n, True, mastered)
-            result = learn_o_meter([1], {1: evidence}, 2)
-            self.assertEqual(result, MeterCounts(0, 1, 0, 0) if mastered else MeterCounts(1, 0, 0, 0))
+    def test_first_miss_practice_recovery_and_freebies(self):
+        miss, drill, success = (False, False), (True, False), (True, True)
+        events = [miss, drill, drill, miss, drill, drill, drill, success]
+        for end in range(1, len(events)):
+            progress = adjusted_progress(events[:end], False)
+            self.assertEqual((progress.credited, progress.failures), (0, 1))
+            self.assertEqual(learn_o_meter([1], {1: progress}, 1), MeterCounts(1, 0, 0, 0))
+        for extra in range(4):
+            progress = adjusted_progress(events + [drill] * extra, True)
+            self.assertEqual((progress.credited, progress.failures), (1 + extra, 1))
+            expected = MeterCounts(0, 1, 0, 0) if extra == 3 else MeterCounts(1, 0, 0, 0)
+            self.assertEqual(learn_o_meter([1], {1: progress}, 1), expected)
+
+    def test_high_average_cannot_override_relapse(self):
+        events = [(True, True)] * 10 + [(False, False), (False, False)]
+        progress = adjusted_progress(events, False)
+        self.assertEqual((progress.credited, progress.failures), (10, 1))
+        self.assertEqual(learn_o_meter([1], {1: progress}, 1).red, 1)
+        events.append((True, True))
+        self.assertEqual(learn_o_meter([1], {1: adjusted_progress(events, True)}, 1).green, 1)
+        events.extend([(False, False), (True, True)])
+        self.assertEqual(adjusted_progress(events, True).failures, 2)
+
+    def test_initial_learning_before_mastery(self):
+        p = adjusted_progress([(True, False), (True, True)], True)
+        self.assertEqual((p.credited, p.failures), (1, 0))
+        self.assertEqual(learn_o_meter([1], {1: p}, 1).blue, 1)
 
     def test_refocus_shared_identity_and_population(self):
         history = {"shared": QuestionProgress(2, True, False)}
@@ -27,7 +49,7 @@ class LearnOMeterTests(TestCase):
         history["t"] = QuestionProgress(1, False, False)
         self.assertEqual(learn_o_meter(general, history, 3), before)
         self.assertEqual(learn_o_meter(general + technician, history, 3), MeterCounts(1, 0, 1, 1))
-        history["shared"] = QuestionProgress(7, True, True)
+        history["shared"] = QuestionProgress(7, True, True, 4, 1)
         self.assertEqual(learn_o_meter(general, history, 3), MeterCounts(0, 1, 0, 1))
 
     def test_example_and_missing_history(self):

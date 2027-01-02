@@ -66,8 +66,16 @@ def test_meter_tracks_recovery_and_discard(sample_db):
         assert stored_meter(db, scope, 1) == MeterCounts(1, 0, 0, 1)
         submit(sample_db, sid, 1, answer(filler), 1)
         submit(sample_db, sid, 2, answer(q), 1)
-        assert stored_meter(db, scope, 1) == MeterCounts(0, 1, 1, 0)
-        assert stored_meter(db, [q.id], 1) == MeterCounts(0, 1, 0, 0)
+        assert current_state(db, sid, q.id).status == Status.MASTERED
+        assert stored_meter(db, scope, 1) == MeterCounts(1, 0, 1, 0)
+        later = []
+        for extra in range(1, 4):
+            later.append(create_session(sample_db, [q]))
+            submit(sample_db, later[-1], 0, answer(q), 1)
+            assert stored_meter(db, [q.id], 1).green == int(extra == 3)
+        for other in reversed(later):
+            discard_session(sample_db, other)
+        assert stored_meter(db, [q.id], 1).red == 1
         discard_session(sample_db, sid)
         assert stored_meter(db, scope, 1) == MeterCounts(0, 0, 0, 2)
 

@@ -18,12 +18,12 @@ Use the rightmost column, with digits 0 through 9 at ten-percent intervals from 
 
 | Bottom to top | Evidence |
 | --- | --- |
-| Red | Missed and still awaiting mastery or recovery |
-| Green | Mastery restored after a miss, or established beyond the introductory window |
+| Red | Recovering, or outside the introductory window without both mastery and adjusted accuracy above 75% |
+| Green | Mastered with adjusted accuracy strictly above 75%, outside blue |
 | Blue | Never missed, from encounter 1 through M + 1 inclusive, where M is the mastery requirement |
 | Dark | Never encountered |
 
-A miss permanently rules out blue. Use current mastery for subsequent red and green transitions. Proposed edge rule for confidence-based grading: after M + 1 error-free encounters, count a still-unmastered question as red until mastery.
+A miss permanently rules out blue. Count the first miss in each recovery period, including on first exposure. Ignore intermediate attempts, even further misses, and credit the correct answer restoring mastery. Initial error-free learning earns its first credit at mastery. After mastery, correct answers count even before the next review. Calculate this display-only percentage from retained attempts in insertion order. Never feed it into scheduling, selection or grading.
 
 For 20 questions with 5 red, 5 green, 1 blue and 9 unseen, boundaries are 25%, 50% and 55%. Returning to a scope with unchanged evidence and policy reproduces its counts. A shared question can change both scopes and counts once in their union.
 

@@ -75,11 +75,13 @@ During Learning, read the rightmost column from the bottom up. Digits 0 through 
 | Band | Monochrome | Meaning |
 | --- | --- | --- |
 | Red | ! | Needs work |
-| Green | + | Established or recovered mastery |
+| Green | + | Mastered with adjusted accuracy above 75% after the introductory period |
 | Blue | ~ | First two answered encounters without a miss |
 | Dark | blank | Unanswered |
 
-The first qualifying answer can establish mastery. Blue includes one further encounter. A miss ends blue eligibility even after recovery. Evidence includes Practice answers, which alone cannot grant mastery. The bands round to whole rows, so small shares can disappear. Press H for the legend.
+The first qualifying answer can establish mastery. Blue includes one further encounter. A miss ends blue eligibility even after recovery. Evidence includes Practice answers, which alone cannot grant mastery. Bands round to whole rows. The bottom 0 stays red while even one question needs work, so a small red share can look larger than its percentage. Press h for exact counts and the legend.
+
+Adjusted accuracy affects only the display. A miss counts once, including on first exposure. During recovery, all answers are practice until the answer restoring mastery earns one success. That gives 1 out of 2 (50%) after an initial miss and recovery. Each later correct answer counts immediately, even in the same sitting. Three more give 2/3, 3/4 and 4/5. A mastered question stays red at exactly 75% and turns green at 80% in this example. A fresh miss always turns it red. The underlying answer history, mastery and review schedule remain unchanged.
 
 ## Terminal controls
 
@@ -161,12 +163,7 @@ subcommand to retain its previous JSON format, for example
 `ham-lme pool status --json`. Examination lists support `ham-lme list --json`.
 Errors remain on stderr. Diagnostic export files retain their existing format.
 
-The previous question displays retained lifetime correctness history in both
-conventional and adaptive examinations. Active history is opt-in via
-`--show-active-mastery`. Counts refer to the exact stored question revision,
-include archived examinations, exclude discarded answers, and count correct
-answers regardless of confidence. Unanswered questions show 0/0 without a
-percentage. History is distinct from mastery.
+Learning shows recent answers (| correct, . incorrect, __ older answers omitted), the adjusted percentage and a block matching the question’s Learn-o-Meter band. A dash means no scored result yet. The percentage uses the entire retained history for this revision, including archived sessions and excluding discarded answers. The color also reflects current mastery and introductory status. For example, a new miss can turn a 90% question red. Enable `--show-active-mastery` to see history for the active question too.
 
 
 ### Diagnostic export privacy

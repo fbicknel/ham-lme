@@ -3,16 +3,42 @@ from ham_lme.retention_state import RetentionState
 from datetime import datetime, timezone
 
 
+from unittest.mock import Mock
+from ham_lme.tui import wrap_lines
+from ham_lme.learn_o_meter import QuestionProgress
+from ham_lme.meter_display import draw_history_block
+
+
 def test_visual_history():
-    assert history_line(dict(presentations=8, incorrect=2, symbols=".||.||||")) == "History: .||.|||| 6/8 correct (75%)"
+    info = dict(presentations=14, incorrect=2, symbols=".||||||.||||||")
+    line = history_line(info, progress=QuestionProgress(14, True, True, 6, 2))
+    assert line == "History: .||||||.|||||| 75%"
+    assert wrap_lines([line], 30)[0] is line
+    screen = Mock()
+    draw_history_block(screen, 3, 2, line, {"red": (" ", 7)})
+    screen.addstr.assert_called_once_with(3, 2 + len(line) + 1, " ", 7)
 
 
 def test_truncated_history():
     info = dict(presentations=100, incorrect=13, symbols="|"*20)
-    assert history_line(info) == "History: __" + "|"*20 + " 87/100 correct (87%)"
-    line = history_line(info, width=38)
-    assert len(line) <= 38
-    assert "__" in line and line.endswith("87/100 correct (87%)")
+    evidence = QuestionProgress(100, True, True, 41, 9)
+    assert history_line(info, progress=evidence) == "History: __" + "|"*20 + " 82%"
+    for width in (25, 26, 38):
+        line = history_line(info, width=width, progress=evidence)
+        assert len(line) + 2 <= width
+        assert "__" in line and line.endswith("82%")
+        assert line.band == "green"
+
+
+def test_blue_and_recovery_do_not_follow_percentage_alone():
+    info = dict(presentations=1, symbols="|")
+    line = history_line(info, progress=QuestionProgress(1, False, False))
+    assert line == "History: | -" and line.band == "blue"
+    line = history_line(info, progress=QuestionProgress(1, False, True, 1))
+    assert line.endswith("100%") and line.band == "blue"
+    line = history_line(dict(presentations=10, symbols="|"*9+"."),
+                        progress=QuestionProgress(10, True, False, 9, 1))
+    assert line.endswith("90%") and line.band == "red"
 
 
 def test_retention_lines():
