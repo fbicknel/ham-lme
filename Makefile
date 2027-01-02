@@ -16,7 +16,8 @@ test:
 
 # Review this selection with each PR. CI and release always run the full suite.
 testquick:
-	$(PYTHON) -m pytest -q tests/test_recommended.py tests/test_mastery.py \
+	$(PYTHON) -m pytest -q tests/test_recommended.py tests/test_recommended_settings.py \
+		tests/test_program_navigation.py tests/test_mastery.py \
 		tests/test_scheduler.py tests/test_quick_target.py
 
 testduration:

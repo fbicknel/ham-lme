@@ -5,11 +5,14 @@ from dataclasses import dataclass
 from .mastery import State, Status
 
 
+DEFAULT_INTERVAL = 8
+
+
 @dataclass(frozen=True)
 class Coverage:
     """Segment position and most recent first encounter, in submitted answers."""
 
-    interval: int
+    interval: int = DEFAULT_INTERVAL
     answered: int = 0
     last_new: int = 0
 

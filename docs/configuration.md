@@ -58,3 +58,11 @@ layout: cascading
 ```
 
 Valid palette keys are `terminal` (default), `classic`, `contemporary`, `midnight`, and `monochrome`. Spacing is `relaxed` (default) or `compact`. Layout is `centered` (default) or `cascading`; existing appearance files without a layout retain centered behavior. Missing files use defaults. Invalid or unreadable files fall back to default rendering, but Settings reports the error and will not silently overwrite the file. Correct the file or move it aside to restore defaults. Save atomically replaces only the managed appearance file; comments added to that file are not retained. Back it up along with the existing learner configuration.
+
+## Recommended Learning interval
+
+Settings → Recommended Learning lets you select 4, 6, 8 or 10 presentations. Eight is the default. An asterisk marks the saved selection. Enter saves the highlighted interval immediately. Esc returns without changing it.
+
+When unseen questions are available, the experimental selector opens with one. At eight, the latest subsequent introductions are positions 9, 17 and 25 if the review backlog continues. Additional new questions can appear earlier. A lower number introduces more new material.
+
+The setting applies to new Recommended segments. The selector is still experimental and existing examination modes do not use it. The private file `recommended-interval` lives next to `config.yaml` and stores a single decimal choice. Removing it restores the default. A malformed preference must be corrected or moved aside before editing in Settings.

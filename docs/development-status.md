@@ -9,7 +9,7 @@
 
 ## Current learner interface work
 
-#264–266 merged. No subsequent owner test count reported. Current proposal introduces the experimental [Recommended selector](learner-focus.md) and a synthetic comparison tool. No change to existing sessions. After review, settle the coverage interval and integrate with eligible subject scope, persisted segment position and pending presentations. Preserve #260 release hold and all audits.
+#264–266 merged. No subsequent owner test count reported. Current proposal introduces the experimental [Recommended selector](learner-focus.md) and a synthetic comparison tool. No change to existing sessions. Owner approved eight as the starting default, configurable in Settings. The proposed preference is separate from hand-edited configuration. After acceptance, integrate with eligible subject scope, persisted segment position and pending presentations. Preserve #260 release hold and all audits.
 
 ## Pending work
 

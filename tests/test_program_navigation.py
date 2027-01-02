@@ -183,3 +183,27 @@ def test_real_settings_keyboard_switch_and_return(db,monkeypatch,width):
     assert menu.select_action(screen,db) is None
     assert read_context(db).program_code=="security"
     assert any("Security" in line for frame in screen.frames for line in frame)
+
+
+def test_recommended_interval_save_and_cancel(db, monkeypatch, tmp_path):
+    from ham_lme.recommended_settings import start_coverage
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    config = tmp_path / "ham-lme" / "config.yaml"
+    config.parent.mkdir(exist_ok=True)
+    config.write_text("# keep this comment\nmastery:\n  backoff: [2, 4]\n")
+    original = config.read_bytes()
+    answers = iter(["interval", "6", "interval", None, "back"])
+    selected = []
+
+    def choose(screen, title, items, **kwargs):
+        if title == "Settings":
+            selected.append(kwargs["child_panels"]["interval"].initial_key)
+        else:
+            assert kwargs["ancestor_panels"][-1].initial_key == "interval"
+        return next(answers)
+
+    monkeypatch.setattr(program_menu, "choose", choose)
+    program_menu.edit_settings(None, db)
+    assert selected == ["8", "6", "6"]
+    assert start_coverage().interval == 6
+    assert config.read_bytes() == original

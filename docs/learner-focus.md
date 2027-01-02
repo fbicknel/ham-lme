@@ -18,11 +18,11 @@ Approved behavior: choose one presentation at a time. Open each new Recommended 
 
 The experimental selector in `recommended.py` takes a ranked list of lifetime-unseen IDs, eligible mastery states, ranked reviews and optional mastered filler. Supply a fresh view of these inputs each time. Exclude questions with retained attempts from the unseen ranking even if they have no mastery projection. Preserve shared identity within the chosen subject scope.
 
-Proposed cadence: with interval N, offer another unseen question no later than N positions after the last introduction. For N = 8, a continuously backlogged learner gets new material at 1, 9, 17 and so on. The reserved position can delay a due reinforcement. It never shortens the minimum gap. Other positions prefer the oldest eligible reinforcement, then ranked reviews, then additional new material before filler. If every remaining candidate is blocked, return no question. Refresh the counter only after an answer is saved, even when incorrect. Resume retains position and the last introduction. Repainting or pausing earns no credit.
+Approved initial default: eight presentations, adjustable in Settings. with interval N, offer another unseen question no later than N positions after the last introduction. For N = 8, a continuously backlogged learner gets new material at 1, 9, 17 and so on. The reserved position can delay a due reinforcement. It never shortens the minimum gap. Other positions prefer the oldest eligible reinforcement, then ranked reviews, then additional new material before filler. If every remaining candidate is blocked, return no question. Refresh the counter only after an answer is saved, even when incorrect. Resume retains position and the last introduction. Repainting or pausing earns no credit.
 
 Run `python scripts/simulate_recommended.py` from an editable installation for a synthetic comparison. Each interval gets the same 100 seeds, five initial recoveries, an ample review backlog and 100 answers. Illustrative qualification rates are 55% for new material, 90% for reviews and 95% for drills. Open counts include deferred work. This measures allocation under assumptions, not retention gains.
 
-The cadence is pending owner review. This experiment is separate from the live scheduler. Integration must preserve unanswered presentations across resume and distinguish newly eligible content from merely unseen items within a session.
+Use start_coverage() for a new Recommended segment. Retain its interval on resume. This experiment is separate from the live scheduler. Integration must preserve unanswered presentations across resume and distinguish newly eligible content from merely unseen items within a session.
 
 ## Learn-o-Meter
 
