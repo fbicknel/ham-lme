@@ -1,5 +1,13 @@
 # User guide
 
+## Recommended Learning
+
+Choose **New examination → Configure examination**, select your qualification(s), then choose **Recommended Learning**. The first question opens immediately. The full eligible selection is available for study without setting a question count. Shared questions count once.
+
+With unseen questions available, the first one is new. The default interval of eight means at most seven other answers between introductions. Ready drills and overdue reviews can fill those spaces. If neither is ready you may see new material sooner. Use Help / About to compare the Unseen count in the same scope before and after answering.
+
+Use `:wq` to save and quit. Resume keeps the pending question, answer order and original interval. Changes in **Settings → Recommended Learning** apply to future starts. This mode uses the existing adaptive completion and cycle limits. Practice and explicit Weak or Due selections are unchanged.
+
 ## Getting started
 
 Follow the [installation instructions](../README.md). Initialize the database, install the official pools, and verify their integrity:

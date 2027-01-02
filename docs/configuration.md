@@ -63,6 +63,6 @@ Valid palette keys are `terminal` (default), `classic`, `contemporary`, `midnigh
 
 Settings → Recommended Learning lets you select 4, 6, 8 or 10 presentations. Eight is the default. An asterisk marks the saved selection. Enter saves the highlighted interval immediately. Esc returns without changing it.
 
-When unseen questions are available, the experimental selector opens with one. At eight, the latest subsequent introductions are positions 9, 17 and 25 if the review backlog continues. Additional new questions can appear earlier. A lower number introduces more new material.
+When unseen questions are available, Recommended Learning opens with one. At eight, the latest subsequent introductions are positions 9, 17 and 25 if the review backlog continues. Additional new questions can appear earlier. A lower number introduces more new material.
 
-The setting applies to new Recommended segments. The selector is still experimental and existing examination modes do not use it. The private file `recommended-interval` lives next to `config.yaml` and stores a single decimal choice. Removing it restores the default. A malformed preference must be corrected or moved aside before editing in Settings.
+The setting applies to new Recommended segments. A resumed segment keeps its saved interval. Other examination modes do not use this setting. The private file `recommended-interval` lives next to `config.yaml` and stores a single decimal choice. Removing it restores the default. A malformed preference must be corrected or moved aside before editing in Settings.

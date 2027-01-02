@@ -207,3 +207,24 @@ def test_recommended_interval_save_and_cancel(db, monkeypatch, tmp_path):
     assert selected == ["8", "6", "6"]
     assert start_coverage().interval == 6
     assert config.read_bytes() == original
+
+
+def test_recommended_starts_directly_in_selected_scope(db, monkeypatch, tmp_path):
+    from ham_lme.recommended_settings import save_interval
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    save_interval(6)
+    program_scope.select_program(db, "security")
+    def choose(screen, title, items, **kwargs):
+        key = "alpha" if title == "Select qualification" else "recommended"
+        assert any(i.key == key and i.enabled for i in items)
+        return key
+    monkeypatch.setattr(menu, "choose", choose)
+    sid, options = menu.execute_action(None, db, "configure", context=read_context(db))
+    assert options["new_examination"]
+    assert examination_scope(db, sid)["qualifications"] == ["alpha"]
+    assert isinstance(next_question(db, sid)[1], SessionChoice)
+    from contextlib import closing
+    from ham_lme.database import connect
+    with closing(connect(db)) as conn:
+        raw = conn.execute("SELECT selection_telemetry FROM exam_session WHERE id=?", (sid,)).fetchone()[0]
+        assert json.loads(raw)["recommended_interval"] == 6

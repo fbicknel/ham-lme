@@ -1,6 +1,9 @@
 """Execute scoped Learning sessions through the existing engine."""
 from contextlib import closing
+from dataclasses import asdict
 import random
+
+from .recommended_settings import INTERVALS
 
 from .database import connect
 from .engine import Question, SelectedQuestions, _select_scoped_ids
@@ -37,13 +40,18 @@ def create_scoped_session(path, count, qualification_codes, *, program_code=None
                           mastery_policy=None, shuffle_questions=True, shuffle_answers=True,
                           name=None, presentation_options=None, retention_at=None,
                           retention_policy=RetentionPolicy(), weak=False, due=False,
-                          unseen=False, coverage_first=False):
+                          unseen=False, coverage_first=False, recommended_interval=None):
     """Select, snapshot and create atomically within the configured learning scope.
 
     Adaptive mixers are limited to the same frozen distinct repertoire.
     Explicit program selection is optional; the active database preference
     supplies the default. Retakes and reviews inherit the saved scope.
     """
+    if recommended_interval is not None:
+        if type(recommended_interval) is not int or recommended_interval not in INTERVALS:
+            raise ValueError("Unsupported Recommended Learning interval")
+        if not adaptive or count is not None or weak or due or unseen or coverage_first:
+            raise ValueError("Recommended Learning requires the full adaptive scope")
     if type(synthetic) is not bool:
         raise ValueError("Expected boolean synthetic population flag")
     with closing(connect(path)) as db, db:
@@ -55,6 +63,9 @@ def create_scoped_session(path, count, qualification_codes, *, program_code=None
             retention_at=retention_at,retention_policy=retention_policy,
             weak=weak,due=due,unseen=unseen,coverage_first=coverage_first)
         telemetry = selection.telemetry
+        if recommended_interval is not None:
+            telemetry["recommended_interval"] = recommended_interval
+            telemetry["recommended_retention"] = asdict(retention_policy)
         memberships = telemetry["memberships"]
         answer_rng = random.Random(random.Random(seed).getrandbits(128))
         def snapshot(qid):

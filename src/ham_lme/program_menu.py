@@ -15,7 +15,7 @@ def settings_panel(context, initial=None):
     return MenuPanel("Settings", (
         Item("program",f"Active program: {context.label} >", "Choose program for new Learning examinations"),
         Item("appearance","Appearance >", "Customize menu colors and layout"),
-        Item("interval", "Recommended Learning >", "Frequency of unseen questions (experimental)"),
+        Item("interval", "Recommended Learning >", "Frequency of unseen questions"),
         Item("back","Back"),
     ),initial)
 

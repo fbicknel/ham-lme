@@ -51,7 +51,7 @@ Acceptance: inventory and migrate remaining legacy menu surfaces, regression cov
 
 ## Learner interface work
 
-[Focus, learning segments and Practice](learner-focus.md) records approved behavior and a proposed delivery sequence across guided study and examination architecture. Learn-o-Meter counts accepted in #262. Stored evidence accepted in #263. Learning display merged in #264. Red visibility, adjusted accuracy and rating transitions merged in #265–266. Dynamic Recommended selection is the next priority before Focus navigation. Owner approved an initial interval of eight, configurable through Settings. Live integration follows the selector experiment.
+[Focus, learning segments and Practice](learner-focus.md) records approved behavior and a proposed delivery sequence across guided study and examination architecture. Learn-o-Meter counts accepted in #262. Stored evidence accepted in #263. Learning display merged in #264. Red visibility, adjusted accuracy and rating transitions merged in #265–266. Dynamic Recommended selection is the next priority before Focus navigation. Owner approved an initial interval of eight, configurable through Settings. The opt-in Recommended Learning entry uses the live adaptive scheduler after #267. Verify the introduction interval and resume behavior before changing Focus navigation.
 
 ## IIIb — Generalized examination architecture
 

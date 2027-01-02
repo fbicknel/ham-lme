@@ -189,6 +189,8 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, con
                            [Item("back","Back")],searchable=False)
                     return None
             items = focus_items(db, population, at, config.retention)
+        if context is not None and not coverage:
+            items.append(Item("recommended", "Recommended Learning", "New, weak and due questions"))
         if coverage:
             items = [i for i in items if i.key in ("weak", "due", "both")]
             if not any(i.enabled for i in items):
@@ -201,6 +203,8 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, con
 
     def configure(earlier, previous):
         nonlocal fields
+        if earlier[-1] == "recommended":
+            return "start", {}
         if fields is None:
             fields = [Field("name", "Name (optional)", ""),
                       Field("count", "Number of questions", "10"),
@@ -220,6 +224,13 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, con
     if result is None:
         return None
     mode, (action, values) = result[-2:]
+    if mode == "recommended":
+        from .recommended_settings import start_coverage
+        options = dict(instant=True, active_right=False, show_active_mastery=config.show_active_mastery)
+        sid = create_scoped_session(path, None, scope, program_code=context.program_code,
+            as_of=day, adaptive=True, mastery_policy=config.policy, retention_policy=config.retention,
+            recommended_interval=start_coverage().interval, presentation_options=options)
+        return sid, dict(new_examination=True, **options)
     name, count = (values[k] for k in ("name", "count"))
     options = {k: values[k] for k in ("instant", "active_right", "show_active_mastery")}
     adaptive = mode != "conventional"

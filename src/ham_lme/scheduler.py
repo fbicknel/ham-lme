@@ -59,6 +59,52 @@ def obligations(db, sid, rows, focused, presented):
                  or latest[r["question_id"]][1] == "reinforce")]
 
 
+def _recommended(db, sid, settings, states, presented, rows, pending):
+    from datetime import datetime, timezone
+    from .recommended import Coverage, next_recommended
+    from .retention_selection import due_reviews, RetentionPolicy
+
+    # The first retained attempt identifies a lifetime introduction. Rebuild
+    # from committed answers so resume and rollback need no second counter.
+    first = db.execute("""
+        SELECT q.question_id, a.session_id, a.position
+        FROM attempt a JOIN exam_question q USING(session_id, position)
+        WHERE a.rowid IN (
+            SELECT min(t.rowid) FROM attempt t JOIN exam_question e USING(session_id, position)
+            GROUP BY e.question_id
+        )""")
+    known = set()
+    last_new = 0
+    for qid, session, pos in first:
+        known.add(qid)
+        if session == sid:
+            last_new = max(last_new, pos + 1)
+    coverage = Coverage(settings["recommended_interval"], len(presented), last_new)
+    seen = set(presented)
+    by_id = {r["question_id"]: r for r in rows}
+    unused = [i for i in by_id if i not in seen]
+
+    def reviews():
+        mastered = (i for i in unused if states[i].status == Status.MASTERED)
+        deadlines = due_reviews(db, mastered, datetime.now(timezone.utc),
+                                RetentionPolicy(**settings["recommended_retention"]))
+        yield from sorted(deadlines, key=deadlines.get)
+
+    chosen = next_recommended(coverage, states,
+        unseen=(i for i in unused if i not in known), reviews=reviews())
+    if chosen is not None:
+        return by_id[chosen]
+    # Conventional or Practice evidence can exist without a mastery record.
+    for i in unused:
+        if states[i].status == Status.UNSEEN:
+            return by_id[i]
+    candidates = [by_id[i] for i in unused if states[i].status == Status.MASTERED]
+    if not candidates and pending:
+        mastered = [i for i in by_id if states[i].status == Status.MASTERED]
+        candidates = [by_id[i] for i in mastered if i != presented[-1]] or [by_id[i] for i in mastered]
+    return choose_filler(db, sid, candidates)
+
+
 def schedule(db, sid):
     """Append exactly one eligible presentation, or record termination."""
     config = db.execute("SELECT * FROM adaptive_exam WHERE session_id=?", (sid,)).fetchone()
@@ -76,7 +122,11 @@ def schedule(db, sid):
     due = [r for r in pending if r["question_id"] in seen and (states[r["question_id"]].due is None or
            states[r["question_id"]].due <= position)]
     mixer = False
-    if due:
+    raw = db.execute("SELECT selection_telemetry FROM exam_session WHERE id=?", (sid,)).fetchone()[0]
+    settings = json.loads(raw) if raw else {}
+    if isinstance(settings, dict) and "recommended_interval" in settings:
+        chosen = _recommended(db, sid, settings, states, presented, rows, pending)
+    elif due:
         chosen = min(due, key=lambda r: (states[r["question_id"]].due or 0, r["ordinal"]))
     elif unseen:
         chosen = min(unseen, key=lambda r: r["ordinal"])

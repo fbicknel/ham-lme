@@ -1,4 +1,4 @@
-"""Experimental one-presentation selection for Recommended Learning only."""
+"""One-presentation selection for Recommended Learning only."""
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 

@@ -9,7 +9,7 @@
 
 ## Current learner interface work
 
-#264–266 merged. No subsequent owner test count reported. Current proposal introduces the experimental [Recommended selector](learner-focus.md) and a synthetic comparison tool. No change to existing sessions. Owner approved eight as the starting default, configurable in Settings. The proposed preference is separate from hand-edited configuration. After acceptance, integrate with eligible subject scope, persisted segment position and pending presentations. Preserve #260 release hold and all audits.
+#264–267 merged. Owner reproduced the synthetic comparison (at eight, 13.0 new, 31.3 reviews, 55.7 drills and 2.5 open per 100 answers). No new owner pytest count reported. The current change adds opt-in [Recommended Learning](learner-focus.md) to scoped examination setup. Verify with make testquick, then try a fresh start with prior history, a miss, save and resume. Check interactive latency with a full population before promoting the entry. Focus navigation and segment lifecycle remain ahead. Preserve #260 release hold and all audits.
 
 ## Pending work
 
