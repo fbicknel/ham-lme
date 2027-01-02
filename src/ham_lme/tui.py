@@ -202,7 +202,7 @@ def progress_palette(good, bad, *, colors=False):
     return palette
 
 
-def feedback_lines(info, *, answered=False, width=None, graphical=True, progress=None):
+def feedback_lines(info, *, answered=False, width=None, graphical=True, progress=None, before=None):
     if info is None:
         return []
     def label(status, level):
@@ -223,15 +223,15 @@ def feedback_lines(info, *, answered=False, width=None, graphical=True, progress
         lines[0] += f" | Cycle {cycle}/{limit}" if limit is not None else f" | Cycle {cycle} (unlimited)"
     if answered and info["interval"] is not None:
         lines.append(f"Next reinforcement: after {info['interval']} intervening {'question' if info['interval'] == 1 else 'questions'} (minimum)")
-    lines.append(history_line(info, width=width, progress=progress))
+    lines.append(history_line(info, width=width, progress=progress, before=before if answered else None))
     if graphical:
         lines.append(mastery_segments(info["status"],info["level"],info["levels"],width))
     return lines
 
 
-def history_line(info, *, width=None, progress=None):
+def history_line(info, *, width=None, progress=None, before=None):
     if progress is not None:
-        return adjusted_line(info, progress, width)
+        return adjusted_line(info, progress, width, before)
     return "History: unanswered" if not info["presentations"] else "History: " + info.get("symbols", "")
 
 
@@ -284,6 +284,7 @@ def help_lines():
             "Red ! needs work, green + established,",
             "blue ~ introductory, dark unseen.", "",
             "History: recent answers, adjusted % and meter color.",
+            "An arrow shows a change from the old rating to the new one.",
             "A miss counts once. Recovery earns one success.",
             "Intervening drills are excluded. A dash means no score yet.", "",
             "ANSWERING", key("A-D", "Select legacy answer"),
@@ -630,6 +631,7 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
     started = time.monotonic()
     last_activity = started
     timing_quality = "measured"
+    before_answer = None
     meter = LearningMeter(path, sid) if path is not None else None
     meter_styles = meter_palette(menu_appearance().palette == "monochrome") if meter else None
     current = next_question(path,sid)
@@ -685,10 +687,10 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         left += evaluation_lines(attempts[-1]) if attempts else [f"Session {sid}", "No answers yet."]
         if report is not None and attempts:
             previous_feedback = question_feedback(path,sid,status["answered"]-1,answered=True)
-            left += feedback_lines(previous_feedback,progress=previous_progress,answered=True,width=rw-2,graphical=not text_mastery)
+            left += feedback_lines(previous_feedback,progress=previous_progress, before=before_answer,answered=True,width=rw-2,graphical=not text_mastery)
             left += retention_lines(retention_feedback(path,sid,status["answered"]-1,load_config().retention))
         elif attempts:
-            left.append(history_line(visual_question_history(path, attempts[-1].question.id), progress=previous_progress, width=rw-2))
+            left.append(history_line(visual_question_history(path, attempts[-1].question.id), progress=previous_progress, before=before_answer, width=rw-2))
         left += ["", "RUNNING SCORE", *(mastery_score_lines(report) if report is not None else score_lines(stats))]
         if report is not None:
             left += ["", *mastery_lines(report)]
@@ -974,6 +976,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
             except ValueError as exc:
                 error = str(exc)
             else:
+                # Capture only a successfully submitted answer, before the meter refresh.
+                before_answer = active_progress
                 current = next_question(path,sid)
                 pending = pending_mixer(path,sid) if current is None and path is not None else None
                 entry,error = "",""

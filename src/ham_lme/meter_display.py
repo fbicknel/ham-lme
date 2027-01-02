@@ -31,31 +31,42 @@ class LearningMeter:
 
 
 class HistoryLine(str):
-    """Pre-sized history text with a reserved cell for the meter color."""
+    """Pre-sized history text with reserved cells for a rating or transition."""
 
-    def __new__(cls, text, band):
+    def __new__(cls, text, band, prior=None):
         line = super().__new__(cls, text)
         line.band = band
+        line.prior = prior
         return line
 
 
-def adjusted_line(info, progress, width):
+def adjusted_line(info, progress, width, before=None):
     """Keep the score and cell visible, shortening the oldest marks first."""
     scored = progress.credited + progress.failures
     percent = f"{progress.credited / scored:.0%}" if scored else "-"
     band = meter_band(progress)
+    prior = meter_band(before)
+    if prior in ("unseen", band):
+        prior = None
+    reserved = 5 if prior else 2  # leading space, optional old block and ->, new block
     suffix = f" {percent}"
     marks = "".join(c for c in info.get("symbols", "")[-20:] if c in ".|")
-    room = 22 if width is None else max(0, width - len("History: ") - len(suffix) - 2)
+    room = 22 if width is None else max(0, width - len("History: ") - len(suffix) - reserved)
     if progress.encounters > min(room, len(marks)):
         keep = max(0, room - 2)
         marks = "__"[:room] + (marks[-keep:] if keep else "")
-    return HistoryLine(f"History: {marks}{suffix}", band)
+    return HistoryLine(f"History: {marks}{suffix}", band, prior)
 
 
 def draw_history_block(screen, row, x, line, styles):
+    col = x + len(line) + 1
+    if line.prior:
+        fill, attr = styles[line.prior]
+        screen.addstr(row, col, fill, attr)
+        screen.addstr(row, col + 1, "->", curses.A_NORMAL)
+        col += 3
     fill, attr = styles[line.band]
-    screen.addstr(row, x + len(line) + 1, fill, attr)
+    screen.addstr(row, col, fill, attr)
 
 
 def meter_rows(counts, height):
