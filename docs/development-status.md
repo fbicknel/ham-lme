@@ -9,7 +9,7 @@
 
 ## Current learner interface work
 
-#264 and #265 merged. No subsequent owner test count reported. Proposed Learning feedback shows the old and new meter bands for the last submitted answer when a previously seen question changes rating. After owner acceptance, continue Focus selection and segment navigation. Preserve #260 release hold and audits.
+#264–266 merged. No subsequent owner test count reported. Current proposal introduces the experimental [Recommended selector](learner-focus.md) and a synthetic comparison tool. No change to existing sessions. Owner approved eight as the starting default, configurable in Settings. The proposed preference is separate from hand-edited configuration. After acceptance, integrate with eligible subject scope, persisted segment position and pending presentations. Preserve #260 release hold and all audits.
 
 ## Pending work
 

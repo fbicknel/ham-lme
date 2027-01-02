@@ -676,7 +676,7 @@ def navigation_menu(name,context):
     from dataclasses import replace
     if name=="main":
         title += " | "+context.label
-        items = tuple(replace(i,detail="Select active program or appearance") if i.key=="settings" else i for i in items)
+        items = tuple(replace(i,detail="Program, appearance and Recommended Learning") if i.key=="settings" else i for i in items)
         items = (*items[:-1],Item("practice","Practice Exams >","Take, resume or inspect Practice Exams"),Item("administration","Administration >","Manage programs, qualifications, sources and Practice Exams"),items[-1])
     if name=="new":
         items = tuple(replace(i,detail="Choose qualifications, mode and options") if i.key=="configure" else
