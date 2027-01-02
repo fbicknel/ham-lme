@@ -263,3 +263,58 @@ def test_configure_keyboard_round_trip(db, tmp_path, monkeypatch, vim):
     assert "1 selected" in checks[-1]
     assert "[ ]   Alpha" in checks[-1] and "[x]   Beta" in checks[-1]
     assert next(keys, None) is None
+
+
+def test_focus_keyboard_and_resume(db, tmp_path, monkeypatch):
+    from ham_lme import focus
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    program_scope.select_program(db, "security")
+    program_scope.set_multi_qualification(db, "security", True)
+
+    class Terminal:
+        encoding = "utf-8"
+        def __init__(self, keys):
+            self.keys = iter(keys)
+            self.frames = []
+        def getmaxyx(self): return 25, 100
+        def get_wch(self): return next(self.keys)
+        def keypad(self, *args): pass
+        def refresh(self): pass
+        def erase(self): self.frames.append([])
+        def addnstr(self, y, x, text, n, *args): self.frames[-1].append(text[:n])
+
+    # Both qualifications share the same two questions.
+    screen = Terminal(["F", "j", "j", "l", "j", "\n"])
+    sid, options = menu.select_action(screen, db)
+    assert options["new_examination"]
+    assert "New  2" in "".join(screen.frames[-1])
+    saved = focus.latest(db, read_context(db))
+    assert (saved.sid, saved.mode, saved.codes) == (sid, "new", ("alpha", "beta"))
+    pending = next_question(db, sid)
+    # Cancel a changed selection, visit Practice, then continue.
+    screen = Terminal(["F", " ", "\n", "h", "h", "P", "h", "L"])
+    resumed, options = menu.select_action(screen, db)
+    assert resumed == sid and not options.get("new_examination")
+    assert next_question(db, resumed) == pending
+    assert len(list_sessions(db)) == 1
+    assert any("Take Practice Exam" in "".join(lines) for lines in screen.frames)
+    assert focus.latest(db, read_context(db)) == saved
+    assert focus.latest(db, read_context(db, "amateur-radio")) is None
+
+
+@pytest.mark.parametrize("mode", ["recommended", "all", "new"])
+def test_first_learn_opens_focus_without_setup_form(db, monkeypatch, tmp_path, mode):
+    from ham_lme import focus
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    program_scope.select_program(db, "security")
+    def pick(screen, title, items, **kwargs):
+        if title == "Select qualification":
+            return "alpha"
+        assert title == "Focus | alpha"
+        assert [i.key for i in items if i.enabled] == ["recommended", "new", "all"]
+        return mode
+    monkeypatch.setattr(menu, "choose", pick)
+    context = read_context(db)
+    sid, options = menu.execute_action(None, db, "learn", context=context)
+    assert options["new_examination"] and next_question(db, sid)
+    assert focus.latest(db, context).mode == mode

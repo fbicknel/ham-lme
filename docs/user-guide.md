@@ -1,5 +1,17 @@
 # User guide
 
+## Learn, Focus and Practice
+
+Use uppercase shortcuts at the main menu. Lowercase l still opens a submenu.
+
+- **F** opens Focus. Choose qualifications, using Space to change checkmarks when combining them. Open **Choose focus >** or press Enter on a qualification. Press Enter on a study choice to start. Esc or Left backs up without committing a change.
+- **L** continues the latest unfinished Focus session for the active program. If there is none, or the latest one ended or was archived, it opens Focus. Use `:wq` to save your place. The Learn row shows the most recent selection.
+- **P** opens Practice Exams. Choosing an exam and confirming its launch remain separate steps.
+
+**Recommended** combines introductions, reinforcement and review. **New** targets questions you have never answered. An unanswered question in another exam still qualifies. **Weak** targets questions needing recovery, **Due** targets scheduled reviews and **All** covers the full selection. Shared questions count once. Empty choices are disabled. Existing adaptive spacing can bring in supplementary questions from the selected qualifications to finish a recovery.
+
+Starting another Focus session changes what L continues. Prior examinations and their evidence remain available in history. **Resume examination** still handles sessions started through Configure examination.
+
 ## Recommended Learning
 
 Choose **New examination → Configure examination**, select your qualification(s), then choose **Select examination type >** and press **Enter** on **Recommended Learning**. The first question opens immediately. The full eligible selection is available for study without setting a question count. Shared questions count once.

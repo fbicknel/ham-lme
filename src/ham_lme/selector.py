@@ -16,10 +16,12 @@ class Item:
     parent: str | None = None
     folded: bool = False
     opens: bool = False  # Explicit permission to navigate without Enter.
+    shortcut: str | None = None
 
     @property
     def display_label(self):
-        return self.label + (" >" if self.opens else "")
+        prefix = f"[{self.shortcut}] " if self.shortcut else ""
+        return prefix + self.label + (" >" if self.opens else "")
 
 
 @dataclass(frozen=True)
@@ -241,6 +243,10 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
             continue
         if key in ("\x1b", "q", "Q"):
             return None
+        if navigation and key in ("L", "F", "P"):
+            target = next((i for i in state.visible if i.enabled and i.shortcut == key), None)
+            if target is not None:
+                return target.key
         if not parents and key in ("h", curses.KEY_LEFT):
             if not navigation or ancestors or any(i.key == "back" for i in state.items):
                 return None

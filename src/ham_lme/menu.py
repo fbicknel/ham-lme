@@ -19,6 +19,7 @@ from .session import (list_sessions, create_session, review_session,
                       rename_session, archive_session, discard_session, presentation_options)
 from .engine import select_questions
 from .learning_context import read_context as active_context
+from . import focus
 from .program_scope import RADIO, validate_selection
 from .catalog import eligible_memberships
 from .scoped_learning import create_scoped_session
@@ -142,7 +143,8 @@ def choose_at(screen, title, items, previous=None, **kwargs):
     return choose(screen, title, items, **kwargs)
 
 
-def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, context=None):
+def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, context=None, guided=False):
+    saved = focus.latest(path, context) if guided else None
     scope = pools
     config = at = population = None
     fields = None
@@ -165,9 +167,11 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, con
             choose(screen,f"No currently eligible questions for {context.label}. Install and assign an effective question source.",
                    [Item("back","Back")],searchable=False)
             return None
+        if previous is None and saved:
+            previous = tuple(c for c in saved.codes if c in enabled) or None
         if context.multi_qualification:
             return choose(screen,"Select qualifications",items,multiple=True,
-                          continue_label="Select examination type",
+                          continue_label="Choose focus" if guided else "Select examination type",
                           selected=previous if previous is not None else enabled,searchable=False) or None
         selected = choose(screen,"Select qualification",items,
                           initial_key=previous[0] if previous else None,searchable=False)
@@ -189,7 +193,13 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, con
                     choose(screen,"No currently eligible questions in this selection.",
                            [Item("back","Back")],searchable=False)
                     return None
-            items = focus_items(db, population, at, config.retention)
+            if guided:
+                items = focus.choices(db, (q.id for q in population), at, config.retention)
+            else:
+                items = focus_items(db, population, at, config.retention)
+        if guided:
+            initial = previous or (saved.mode if saved else None)
+            return choose_at(screen, "Focus | " + ", ".join(scope), items, initial, searchable=False)
         if context is not None and not coverage:
             items.append(Item("recommended", "Recommended Learning", "New, weak and due questions"))
         if coverage:
@@ -204,7 +214,7 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, con
 
     def configure(earlier, previous):
         nonlocal fields
-        if earlier[-1] == "recommended":
+        if guided or earlier[-1] == "recommended":
             return "start", {}
         if fields is None:
             fields = [Field("name", "Name (optional)", ""),
@@ -225,12 +235,13 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, con
     if result is None:
         return None
     mode, (action, values) = result[-2:]
-    if mode == "recommended":
+    if guided or mode == "recommended":
         from .recommended_settings import start_coverage
         options = dict(instant=True, active_right=False, show_active_mastery=config.show_active_mastery)
         sid = create_scoped_session(path, None, scope, program_code=context.program_code,
             as_of=day, adaptive=True, mastery_policy=config.policy, retention_policy=config.retention,
-            recommended_interval=start_coverage().interval, presentation_options=options)
+            recommended_interval=start_coverage().interval if mode == "recommended" else None,
+            learning_focus=mode if guided else None, presentation_options=options)
         return sid, dict(new_examination=True, **options)
     name, count = (values[k] for k in ("name", "count"))
     options = {k: values[k] for k in ("instant", "active_right", "show_active_mastery")}
@@ -584,6 +595,12 @@ def execute_action(screen, path, action, *, context=None):
         "new-group": new_group, "groups": manage_groups,
         "save-subset": export_subset,
     }
+    if action in ("learn", "focus") and context is not None:
+        if action == "learn":
+            saved = focus.latest(path, context)
+            if saved and saved.resumable:
+                return saved.sid, presentation_options(path, saved.sid)
+        return new_exam(screen, path, context=context, guided=True)
     if action=="inspect-results":
         return inspect_completed(screen,path)
     if action.startswith("practice-"):
@@ -692,7 +709,12 @@ def navigation_menu(name,context):
     if name=="main":
         title += " | "+context.label
         items = tuple(replace(i,detail="Program, appearance and Recommended Learning") if i.key=="settings" else i for i in items)
-        items = (*items[:-1],Item("practice","Practice Exams >","Take, resume or inspect Practice Exams"),Item("administration","Administration >","Manage programs, qualifications, sources and Practice Exams"),items[-1])
+        items = (*items[:-1],
+                 Item("learn", "Learn", "Continue or choose a focus", shortcut="L"),
+                 Item("focus", "Focus", "Choose qualifications and what to study", opens=True, shortcut="F"),
+                 Item("practice", "Practice Exams >", "Take, resume or inspect Practice Exams", shortcut="P"),
+                 Item("administration", "Administration >", "Manage programs, qualifications, sources and Practice Exams"),
+                 items[-1])
     if name=="new":
         items = tuple(replace(i,detail="Choose qualifications, mode and options") if i.key=="configure" else
                       replace(i,detail="Amateur radio fixed subset",enabled=context.program_code==RADIO and context.multi_qualification)
@@ -709,6 +731,13 @@ def select_action(screen, path, navigation=None):
     while True:
         context = active_context(path)
         title, items = navigation_menu(navigation.current,context)
+        if context is not None and navigation.current == "main":
+            from dataclasses import replace
+            saved = focus.latest(path, context)
+            if saved:
+                status = "Continue" if saved.resumable else "Last focus"
+                items = tuple(replace(i, label=f"Learn | {saved.label}", detail=f"{status} #{saved.sid}")
+                              if i.key == "learn" else i for i in items)
         ancestors = []
         for name, selected_child in zip(navigation.path, navigation.path[1:]):
             parent_title, parent_items = navigation_menu(name,context)

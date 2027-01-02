@@ -2,6 +2,10 @@
 
 Owner decisions for implementation. The Learning meter uses the existing session scope pending Focus navigation.
 
+## Current delivery
+
+The main menu offers F to select a qualification-level Focus and L to continue the latest Focus session for the active program. P opens the Practice menu. A fresh start uses the existing adaptive session and immutable scope. New checks retained attempts at creation, independent of allocation. Older records remain accessible through examination history. Full single-segment retirement, subject filters, in-session changes and mastery celebrations remain planned.
+
 ## Learn and Focus
 
 Show L Learn, F Focus and P Practice alongside history and settings. Display the current selection. Focus combines one or more qualifications and optional subject groups with a study choice (Recommended, New, Weak, Due or All). Allow changes during Learning. Cancelling preserves the segment.

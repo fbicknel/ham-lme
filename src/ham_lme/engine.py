@@ -35,6 +35,13 @@ class SelectedQuestions(list):
         self.telemetry = telemetry
 
 
+def unattempted_ids(db, ids):
+    """Exact revisions without a submitted answer, including allocated ones."""
+    attempted = db.execute("""SELECT DISTINCT q.question_id FROM exam_question q
+        JOIN attempt a ON a.session_id=q.session_id AND a.position=q.position""")
+    return set(ids).difference(row[0] for row in attempted)
+
+
 def allocated_ids(db):
     return {r[0] for r in db.execute("""
         SELECT question_id FROM adaptive_candidate WHERE initial=1
@@ -126,7 +133,7 @@ def _select_scoped_ids(db, count, program_code, qualification_codes, *,
                       synthetic=False, as_of=None, seed=None,
                       shuffle_questions=True, retention_at=None,
                       retention_policy=RetentionPolicy(), weak=False, due=False,
-                      unseen=False, coverage_first=False):
+                      unseen=False, coverage_first=False, new_only=False):
     """Transaction-bound selection for atomic session creation."""
     from .catalog import eligible_memberships
     if count is not None and (type(count) is not int or count < 1):
@@ -139,6 +146,11 @@ def _select_scoped_ids(db, count, program_code, qualification_codes, *,
     memberships = eligible_memberships(db, program_code, qualification_codes,
                                        as_of=day, synthetic=synthetic)
     rows = [{"id": qid} for qid in sorted({qid for ids in memberships.values() for qid in ids})]
+    if new_only:
+        fresh = unattempted_ids(db, (r["id"] for r in rows))
+        rows = [r for r in rows if r["id"] in fresh]
+        if not rows:
+            raise NoEligibleQuestions("You have answered every question in this selection.")
     rows, count, priority = _focus_population(db, rows, count, selection_at,
         retention_policy, weak, due, unseen, coverage_first)
     weights, sample = _population_sampler(db, rows, priority, selection_at,
