@@ -8,7 +8,7 @@
 
 ## Local regression cadence
 
-For each focused PR, review the explicit test file list in Makefile's testquick target. Include changed behavior and adjacent regression coverage. State the local command in the PR. For a single routine pull with passing full Tests CI, a passing owner report from `make testquick` constitutes local acceptance. Record focused counts separately from full baselines. Investigate any other red check independently. The existing #260 release hold remains in force.
+For each focused PR, review the explicit test file list in Makefile's testquick target. Include changed behavior and adjacent regression coverage. State the local command in the PR. For a single routine pull with passing full Tests CI, a passing owner report from `make testquick` constitutes local acceptance. Record focused counts separately from full baselines. Investigate any other red check independently. See #260 and the development checkpoint for the Pillow dependency audit and release preflight status.
 
 Run `make test` locally weekly during active development, when catching up across multiple changes, when full Tests CI is unavailable, and for broad or high-risk changes (schema, installation, security boundaries, release or shared grading behavior). Always investigate failures. Full CI, audits and release testing are unchanged.
 
