@@ -3,7 +3,7 @@ import curses
 from contextlib import closing
 
 from .database import connect
-from .learn_o_meter import stored_meter
+from .learn_o_meter import learn_o_meter, meter_band, stored_progress
 from .session_scope import examination_scope
 
 
@@ -16,6 +16,7 @@ class LearningMeter:
         self.ids = {qid for group in scope["memberships"].values() for qid in group} if scope else set()
         self.answered = None
         self.counts = None
+        self.history = {}
 
     def read(self, answered):
         if self.answered != answered:
@@ -23,9 +24,38 @@ class LearningMeter:
                 db.execute("BEGIN")
                 # A qualifying first answer establishes initial mastery. Backoff
                 # controls recovery, which cannot return a missed item to blue.
-                self.counts = stored_meter(db, self.ids, mastery_requirement=1)
+                self.history = stored_progress(db, self.ids)
+                self.counts = learn_o_meter(self.ids, self.history, mastery_requirement=1)
             self.answered = answered
         return self.counts
+
+
+class HistoryLine(str):
+    """Pre-sized history text with a reserved cell for the meter color."""
+
+    def __new__(cls, text, band):
+        line = super().__new__(cls, text)
+        line.band = band
+        return line
+
+
+def adjusted_line(info, progress, width):
+    """Keep the score and cell visible, shortening the oldest marks first."""
+    scored = progress.credited + progress.failures
+    percent = f"{progress.credited / scored:.0%}" if scored else "-"
+    band = meter_band(progress)
+    suffix = f" {percent}"
+    marks = "".join(c for c in info.get("symbols", "")[-20:] if c in ".|")
+    room = 22 if width is None else max(0, width - len("History: ") - len(suffix) - 2)
+    if progress.encounters > min(room, len(marks)):
+        keep = max(0, room - 2)
+        marks = "__"[:room] + (marks[-keep:] if keep else "")
+    return HistoryLine(f"History: {marks}{suffix}", band)
+
+
+def draw_history_block(screen, row, x, line, styles):
+    fill, attr = styles[line.band]
+    screen.addstr(row, x + len(line) + 1, fill, attr)
 
 
 def meter_rows(counts, height):

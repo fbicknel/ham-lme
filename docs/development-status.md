@@ -9,7 +9,7 @@
 
 ## Current learner interface work
 
-#264 merged. Owner visual review found small red shares invisible. Proposed #265 keeps the red tick visible and adds display-only adjusted accuracy. First miss counts once, recovery earns one success and green requires more than 75% plus mastery after introduction. No new local test count reported. After owner acceptance, continue Focus selection and segment navigation. Preserve #260 release hold and audits.
+#264 merged. Owner visual review found small red shares invisible. Proposed #265 keeps the red tick visible and adds display-only adjusted accuracy. First miss counts once, recovery earns one success and green requires more than 75% plus mastery after introduction. Learning history now proposes recent marks, adjusted percentage only and a matching color cell. No new owner test count reported. After owner acceptance, continue Focus selection and segment navigation. Preserve #260 release hold and audits.
 
 ## Pending work
 

@@ -18,6 +18,7 @@ test:
 testquick:
 	$(PYTHON) -m pytest -q tests/test_learn_o_meter.py tests/test_meter_display.py \
 		tests/test_mastery_store.py tests/test_practice_evidence.py \
+		tests/test_visual_history.py tests/test_question_history.py \
 		tests/test_scoped_learning.py tests/test_tui.py \
 		tests/test_quit_confirmation.py tests/test_quick_target.py
 

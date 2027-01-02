@@ -63,6 +63,17 @@ class MeterCounts:
         return self.red + self.green + self.blue + self.unseen
 
 
+def meter_band(evidence, mastery_requirement=1):
+    if evidence is None or not evidence.encounters:
+        return "unseen"
+    if evidence.ever_missed:
+        # Strictly above 75%, without floating-point rounding.
+        return "green" if evidence.mastered and evidence.credited > 3 * evidence.failures else "red"
+    if evidence.encounters <= mastery_requirement + 1:
+        return "blue"
+    return "green" if evidence.mastered else "red"
+
+
 def learn_o_meter(
     scope: Iterable[_Key],
     history: Mapping[_Key, QuestionProgress],
@@ -75,28 +86,18 @@ def learn_o_meter(
     """
     if mastery_requirement < 1:
         raise ValueError("Mastery requirement must be positive")
-    red = green = blue = unseen = 0
+    counts = dict(red=0, green=0, blue=0, unseen=0)
     for key in set(scope):
-        evidence = history.get(key)
-        if evidence is None or not evidence.encounters:
-            unseen += 1
-        elif evidence.ever_missed:
-            # Strictly above 75%, without floating-point rounding.
-            if evidence.mastered and evidence.credited > 3 * evidence.failures:
-                green += 1
-            else:
-                red += 1
-        elif evidence.encounters <= mastery_requirement + 1:
-            blue += 1
-        elif evidence.mastered:
-            green += 1
-        else:
-            # Confidence can prevent mastery even after many correct answers.
-            red += 1
-    return MeterCounts(red, green, blue, unseen)
+        counts[meter_band(history.get(key), mastery_requirement)] += 1
+    return MeterCounts(**counts)
 
 
 def stored_meter(db, question_ids: Iterable[int], mastery_requirement: int) -> MeterCounts:
+    ids = tuple(set(question_ids))
+    return learn_o_meter(ids, stored_progress(db, ids), mastery_requirement)
+
+
+def stored_progress(db, question_ids: Iterable[int]) -> dict[int, QuestionProgress]:
     """Read submitted encounters and current mastery for a resolved subject scope.
 
     Both legacy and typed responses use the same attempt ledger. Practice counts
@@ -132,4 +133,4 @@ def stored_meter(db, question_ids: Iterable[int], mastery_requirement: int) -> M
                     unseen = False
                 events.append((correct, first or event_status == "mastered"))
             history[qid] = adjusted_progress(events, status == "mastered")
-    return learn_o_meter(ids, history, mastery_requirement)
+    return history
