@@ -99,11 +99,11 @@ def view(screen,title,pages,*,continue_label=None):
     A mutation workflow must explicitly select Continue, then confirm separately.
     Returning from any detail page preserves the last selected section.
     """
-    if not show_report(screen,title,pages[0][2],enter="Details"):
+    if not show_report(screen,title,pages[0][2],enter="Details", opens=True):
         return False
     initial="overview"
     while True:
-        items=[Item(key,label) for key,label,_ in pages]
+        items=[Item(key,label,opens=True) for key,label,_ in pages]
         if continue_label:
             items.append(Item("continue",continue_label))
         items.append(Item("back","Back"))

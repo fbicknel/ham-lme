@@ -228,3 +228,38 @@ def test_recommended_starts_directly_in_selected_scope(db, monkeypatch, tmp_path
     with closing(connect(db)) as conn:
         raw = conn.execute("SELECT selection_telemetry FROM exam_session WHERE id=?", (sid,)).fetchone()[0]
         assert json.loads(raw)["recommended_interval"] == 6
+
+
+@pytest.mark.parametrize("vim", [True, False])
+def test_configure_keyboard_round_trip(db, tmp_path, monkeypatch, vim):
+    import curses
+    from ham_lme import selector
+    from ham_lme.appearance import Appearance
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setattr(selector, "menu_appearance", lambda: Appearance(layout="cascading"))
+    program_scope.select_program(db, "security")
+    program_scope.set_multi_qualification(db, "security", True)
+    right, left = ("l", "h") if vim else (curses.KEY_RIGHT, curses.KEY_LEFT)
+    # Main -> New -> Configure. Remove alpha, continue, back up and repeat.
+    keys = iter([right, right, " ", "j", "j", right, left, "j", "j", right,
+                 curses.KEY_NPAGE, right, left, left, left, "q"])
+    frames = []
+
+    class Terminal:
+        encoding = "utf-8"
+        def getmaxyx(self): return 24, 100
+        def get_wch(self): return next(keys)
+        def keypad(self, *args): pass
+        def refresh(self): pass
+        def erase(self): frames.append([])
+        def addnstr(self, y, x, text, n, *args): frames[-1].append(text[:n])
+
+    assert menu.select_action(Terminal(), db) is None
+    assert list_sessions(db) == []  # Right on Recommended must not launch.
+    snapshots = ["".join(frame) for frame in frames]
+    assert sum("Select examination type" in f and "Recommended Learning" in f for f in snapshots) >= 2
+    checks = [f for f in snapshots if "Select qualifications" in f]
+    assert "1 selected" in checks[-1]
+    assert "[ ]   Alpha" in checks[-1] and "[x]   Beta" in checks[-1]
+    assert next(keys, None) is None

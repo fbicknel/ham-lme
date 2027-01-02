@@ -54,9 +54,9 @@ def select_csv_location(screen, *, remote=False):
     while True:
         items = ([Item("url","Enter HTTPS CSV URL")] if remote else
                  [Item("browse","Browse for CSV file","Desktop file chooser, or terminal browser"),
-                  Item("terminal","Browse in terminal","Search directories and CSV files"),
+                  Item("terminal","Browse in terminal","Search directories and CSV files", opens=True),
                   Item("path","Enter file path manually")])
-        items += [Item("help","CSV format and example"),Item("back","Back")]
+        items += [Item("help","CSV format and example", opens=True),Item("back","Back")]
         action=choose(screen,"CSV import | Choose document",items,initial_key=initial,searchable=False)
         if action in (None,"back"):
             return None

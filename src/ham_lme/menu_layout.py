@@ -22,7 +22,7 @@ class MenuFrame:
 def preferred_width(state, title, *, include_detail=True):
     return min(72, max(
         32, len(title) + 6,
-        max((len(item.label) + 6 for item in state.visible), default=0),
+        max((len(item.display_label) + 6 for item in state.visible), default=0),
         max((len(item.detail) + 4 for item in state.visible), default=0)
         if include_detail else 0,
     ))
@@ -58,7 +58,7 @@ def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=
         for n, item in enumerate(window):
             role = ("disabled" if not item.enabled else
                     "selected" if state.offset + n == state.index else "normal")
-            add(start + n, 0, item.label, role)
+            add(start + n, 0, item.display_label, role)
         if not window:
             add(start, 0, "No items")
         if height >= 3:
@@ -97,7 +97,7 @@ def navigation_frame(state, title, height, width, *, relaxed=True, hierarchical=
             item = window[n]
             role = ("disabled" if not item.enabled else
                     "selected" if state.offset + n == state.index else "normal")
-            body(y, "  " + item.label, role)
+            body(y, "  " + item.display_label, role)
         else:
             body(y, "  No items")
         if step == 2 and n + 1 < rows:
@@ -248,10 +248,10 @@ def data_frame(state, title, height, width, *, searchable=True, searching=False,
             lines.append(MenuLine(y, x, clip(text,usable-x), role))
 
     def label(item):
-        check = ("[x] " if item.key in state.selected else "[ ] ") if state.multiple else ""
+        check = ("[x] " if item.key in state.selected else "[ ] ") if state.multiple and not state.control(item) else ""
         indent = "    " if item.parent else "  "
         fold = ("> " if item.key in state.folded else "v ") if item.key in parents else ""
-        return check + indent + fold + item.label + ("  " + item.detail if item.detail else "")
+        return check + indent + fold + item.display_label + ("  " + item.detail if item.detail else "")
 
     def role(item, n):
         return ("disabled" if not item.enabled else
@@ -259,6 +259,8 @@ def data_frame(state, title, height, width, *, searchable=True, searching=False,
 
     search = "Search: " + state.query + ("_" if searching else "")
     count = f"{len(state.visible)}/{len(state.items)} items"
+    if state.forward:
+        count = f"{len(state.items)-2} options"
     if state.multiple:
         count += f" | {len(state.selected)} selected"
     empty = "No matching items" if searchable else "No items"
@@ -269,6 +271,12 @@ def data_frame(state, title, height, width, *, searchable=True, searching=False,
     extra = ("Space toggle | a select visible | A clear visible" if state.multiple and not searching
              else "Left/Right fold/expand | Space toggle | + expand all | - collapse all"
              if parents and not searching else "Ctrl-Q quit | :q / :q! outside text editing")
+    if not searching and state.forward:
+        guidance = "Space toggle | Enter continue | Right/l open | Left/h back"
+        extra = "Up/Down (j/k) | a select all | A clear all | Esc back"
+    elif not searching and not parents and any(i.opens for i in state.items):
+        guidance = "Right/l open | Left/h back | Enter select | Esc back"
+        extra = "Up/Down (j/k) | / search" if searchable else "Up/Down (j/k)"
     if height < 8 + int(searchable) or usable < 16:
         # Preserve a usable compact view rather than spending scarce rows on borders.
         start = 1 + int(searchable and height >= 5) if height >= 3 else 0

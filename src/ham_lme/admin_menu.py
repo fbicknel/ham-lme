@@ -22,7 +22,7 @@ def _confirm(screen,message):
 def _program(screen,path,*,title="Select program"):
     rows=inventory.programs(path)
     return choose(screen,title,[Item(p["code"],p["label"],
-        f'{p["code"]} | {len(p["qualifications"])} qualifications') for p in rows])
+        f'{p["code"]} | {len(p["qualifications"])} qualifications', opens=True) for p in rows])
 
 
 def _qualification(screen,path,program):
@@ -30,7 +30,7 @@ def _qualification(screen,path,program):
     if not rows:
         _notice(screen,"No qualifications in this program. Add one first.")
         return None
-    return choose(screen,"Select qualification",[Item(q["code"],q["label"],q["code"]) for q in rows])
+    return choose(screen,"Select qualification",[Item(q["code"],q["label"],q["code"], opens=True) for q in rows])
 
 
 def _source(screen,path):
@@ -39,7 +39,7 @@ def _source(screen,path):
         _notice(screen,"No registered sources")
         return None
     value=choose(screen,"Select source",[Item(str(s["id"]),s["namespace"],
-            f'{s["kind"]} | {"divisible" if s["divisible"] else "indivisible"} | {s["publications"]} publications')
+            f'{s["kind"]} | {"divisible" if s["divisible"] else "indivisible"} | {s["publications"]} publications', opens=True)
             for s in rows])
     return int(value) if value is not None else None
 
@@ -50,7 +50,7 @@ def _candidate(screen,path):
         _notice(screen,"No staged source candidates")
         return None
     return choose(screen,"Select staged candidate",
-        [Item(k,"NCVEC DOCX" if k=="ncvec" else "CSV choice import",v) for k,v in pending.items()])
+        [Item(k,"NCVEC DOCX" if k=="ncvec" else "CSV choice import",v, opens=True) for k,v in pending.items()])
 
 
 def _csv_metadata(screen):
@@ -186,7 +186,7 @@ def execute(screen,path,action):
             return
         options=[Item("whole","Entire source")]
         if source["divisible"]:
-            options.append(Item("subset","Selected questions",enabled=bool(source["selectable_questions"])))
+            options.append(Item("subset","Selected questions",enabled=bool(source["selectable_questions"]), opens=True))
         mode=choose(screen,"Source assignment",options,searchable=False)
         if mode is None:
             return
@@ -208,7 +208,7 @@ def execute(screen,path,action):
             _notice(screen,"No pending new-question decisions")
             return
         selected=choose(screen,"Pending subset decisions",[
-            Item(str(i),r["source_question"],f'{r["program_code"]}/{r["qualification_code"]} | assignment #{r["assignment_id"]}')
+            Item(str(i),r["source_question"],f'{r["program_code"]}/{r["qualification_code"]} | assignment #{r["assignment_id"]}', opens=True)
             for i,r in enumerate(rows)])
         if selected is None:
             return

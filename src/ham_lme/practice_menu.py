@@ -16,14 +16,14 @@ from .selector import Item, choose, show_report
 from .practice_admin_menu import _number_prompt, _safe
 
 
-def _pick(screen,title,rows):
+def _pick(screen,title,rows,*,opens=True):
     if not rows:
         show_report(screen,title,["No eligible Practice Exams."])
         return None
     selected=choose(screen,title,[Item(str(r["id"]),_safe(r["label"]),
         f'#{r["id"]} | '+_safe(r["program_code"])+
         (f' | {r["answered"]}/{r["total"]} answered' if "answered" in r
-         else f' | {r["population_kind"]} | {r["question_count"]} questions'))
+         else f' | {r["population_kind"]} | {r["question_count"]} questions'), opens=opens)
         for r in rows])
     return int(selected) if selected is not None else None
 
@@ -90,7 +90,7 @@ def execute(screen,path,action,*,context):
     if action in ("practice-resume","practice-results"):
         completed=action=="practice-results"
         rows=[r for r in practice.list_sittings(path) if bool(r["completed_at"])==completed]
-        sid=_pick(screen,"Practice | Results" if completed else "Practice | Resume sitting",rows)
+        sid=_pick(screen,"Practice | Results" if completed else "Practice | Resume sitting",rows,opens=completed)
         if sid is None:
             return None
         if completed:
@@ -281,9 +281,9 @@ def review(screen,path,sid):
     from .examination_results import read
     retained=read(path,sid)
     filters=[
-        Item("missed","Incorrect and unanswered"),
-        Item("incorrect","Incorrect only"),
-        Item("all","All questions")]
+        Item("missed","Incorrect and unanswered", opens=True),
+        Item("incorrect","Incorrect only", opens=True),
+        Item("all","All questions", opens=True)]
     scope = None
     while True:
         scope = choose(screen, "Practice | Review answers", filters,
@@ -295,7 +295,7 @@ def review(screen,path,sid):
 
 def _review_questions(screen, path, results, retained, scope):
     from .results_menu import detail
-    items=[Item(str(i),f"Question {i+1}",outcome.title())
+    items=[Item(str(i),f"Question {i+1}",outcome.title(), opens=True)
            for i,outcome in enumerate(results["questions"])
            if scope=="all" or outcome=="incorrect" or (scope=="missed" and outcome=="unanswered")]
     if not items:
@@ -321,14 +321,14 @@ def manage(screen,path):
         sid=choose(screen,"Practice | Manage sittings",[
             Item(str(r["id"]),_safe(r["label"]),
                  f'#{r["id"]} | '+("Archived" if r["archived_at"] else "Completed" if r["completed_at"] else "Unfinished")+
-                 f' | {r["answered"]}/{r["total"]} answered') for r in rows])
+                 f' | {r["answered"]}/{r["total"]} answered', opens=True) for r in rows])
         if sid is None:
             return
         row=next(r for r in rows if r["id"]==int(sid))
         sid=int(sid)
         actions=[Item("back","Back")]
         if row["completed_at"]:
-            actions.extend([Item("results","View results"),Item("review","Review answers"),
+            actions.extend([Item("results","View results", opens=True),Item("review","Review answers", opens=True),
                             Item("restore","Restore sitting") if row["archived_at"] else Item("archive","Archive sitting")])
         actions.append(Item("discard","Discard sitting and its evidence"))
         action=choose(screen,f"Practice | Manage #{sid}",actions,initial_key="back",searchable=False)

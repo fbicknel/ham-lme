@@ -10,7 +10,7 @@ from .instruction import articles_for_question, article_revision
 def show(screen,path,sid,*,report=show_report,pick=choose,reviewer=None):
     result=evidence.read(path,sid)
     summary = ResultLines(evidence.summary_lines(result))
-    while report(screen,result.category+" | Results",summary,enter="Inspect questions"):
+    while report(screen,result.category+" | Results",summary,enter="Inspect questions", opens=True):
         if reviewer is not None:
             reviewer(screen,path,sid)
         else:
@@ -20,10 +20,10 @@ def show(screen,path,sid,*,report=show_report,pick=choose,reviewer=None):
 def inspect(screen,path,sid,*,report=show_report,pick=choose):
     result=evidence.read(path,sid)
     filters=[
-        Item("missed","Incorrect, mixed and unanswered"),Item("incorrect","Incorrect or mixed"),
-        Item("all","All questions")]
+        Item("missed","Incorrect, mixed and unanswered", opens=True),Item("incorrect","Incorrect or mixed", opens=True),
+        Item("all","All questions", opens=True)]
     if result.adaptive:
-        filters.append(Item("mastered","Recorded mastered questions"))
+        filters.append(Item("mastered","Recorded mastered questions", opens=True))
     scope = None
     while True:
         scope = pick(screen, result.category+" | Inspect answers", filters,
@@ -35,7 +35,7 @@ def inspect(screen,path,sid,*,report=show_report,pick=choose):
 
 def _questions(screen, path, result, scope, report, pick):
     items=[Item(str(i),f"Question {i+1} | "+safe_text(q.presentations[0].question.official_id),
-                f"{q.outcome.title()} | {len(q.presentations)} record(s) | "+("Initial" if q.initial else "Supplementary"))
+                f"{q.outcome.title()} | {len(q.presentations)} record(s) | "+("Initial" if q.initial else "Supplementary"), opens=True)
            for i,q in enumerate(result.questions)
            if scope=="all" or (scope=="mastered" and q.mastery=="mastered")
            or (scope in ("missed","incorrect") and q.outcome in ("mixed","incorrect"))
@@ -57,7 +57,7 @@ def _questions(screen, path, result, scope, report, pick):
             continue
         options = [
             Item(str(i), f"Presentation {a.position+1}" if a.position is not None else "Not presented",
-                 "Unanswered" if a.correct is None else "Correct" if a.correct else "Incorrect")
+                 "Unanswered" if a.correct is None else "Correct" if a.correct else "Incorrect", opens=True)
             for i, a in enumerate(records)]
         presentation = None
         while True:
