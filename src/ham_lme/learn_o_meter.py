@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from itertools import groupby
 from typing import Hashable, TypeVar
 
 _Key = TypeVar("_Key", bound=Hashable)
@@ -14,10 +15,38 @@ class QuestionProgress:
     encounters: int
     ever_missed: bool
     mastered: bool
+    credited: int = 0
+    failures: int = 0
 
     def __post_init__(self) -> None:
         if self.encounters < 0 or (not self.encounters and (self.ever_missed or self.mastered)):
             raise ValueError("Inconsistent encounter history")
+
+
+def adjusted_progress(events, mastered):
+    """Replay (correct, earned mastery) in retained attempt order for display only.
+
+    An incorrect answer opens one recovery period, even on first exposure.
+    Only the recorded mastery transition can end it. Ordinary successes after
+    mastery count immediately, independently of review deadlines.
+    """
+    encounters = credited = failures = 0
+    recovering = established = False
+    for correct, earned in events:
+        encounters += 1
+        if recovering:
+            if correct and earned:
+                credited += 1
+                recovering = False
+                established = True
+        elif not correct:
+            failures += 1
+            recovering = True
+        elif earned or established:
+            credited += 1
+            established = True
+    return QuestionProgress(encounters, bool(failures), mastered and not recovering,
+                            credited, failures)
 
 
 @dataclass(frozen=True)
@@ -52,7 +81,8 @@ def learn_o_meter(
         if evidence is None or not evidence.encounters:
             unseen += 1
         elif evidence.ever_missed:
-            if evidence.mastered:
+            # Strictly above 75%, without floating-point rounding.
+            if evidence.mastered and evidence.credited > 3 * evidence.failures:
                 green += 1
             else:
                 red += 1
@@ -79,14 +109,27 @@ def stored_meter(db, question_ids: Iterable[int], mastery_requirement: int) -> M
         batch = ids[start:start + 500]
         placeholders = ",".join("?" for _ in batch)
         rows = db.execute(
-            f"""SELECT q.question_id, COUNT(*), MIN(a.correct), m.status
+            f"""SELECT q.question_id, a.correct, e.status, m.status, a.confidence,
+                       EXISTS (SELECT 1 FROM instructional_access i WHERE i.session_id=a.session_id
+                               AND i.position=a.position AND i.phase='before')
                 FROM exam_question AS q
                 JOIN attempt AS a ON a.session_id=q.session_id AND a.position=q.position
+                LEFT JOIN mastery_event AS e ON e.session_id=a.session_id AND e.position=a.position
                 LEFT JOIN question_mastery AS m ON m.question_id=q.question_id
                 WHERE q.question_id IN ({placeholders})
-                GROUP BY q.question_id, m.status""",
+                ORDER BY q.question_id, a.rowid""",
             batch,
         )
-        for qid, count, all_correct, status in rows:
-            history[qid] = QuestionProgress(count, not all_correct, status == "mastered")
+        for qid, group in groupby(rows, key=lambda row: row[0]):
+            events = []
+            unseen = True
+            for _, correct, event_status, status, confidence, assisted in group:
+                # Conventional Learning can establish first mastery without
+                # an adaptive event. It cannot close a recovery period.
+                first = (unseen and event_status is None and confidence in ("C", "R")
+                         and not assisted and correct)
+                if confidence is not None or not correct:
+                    unseen = False
+                events.append((correct, first or event_status == "mastered"))
+            history[qid] = adjusted_progress(events, status == "mastered")
     return learn_o_meter(ids, history, mastery_requirement)

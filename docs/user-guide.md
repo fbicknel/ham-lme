@@ -75,11 +75,13 @@ During Learning, read the rightmost column from the bottom up. Digits 0 through 
 | Band | Monochrome | Meaning |
 | --- | --- | --- |
 | Red | ! | Needs work |
-| Green | + | Established or recovered mastery |
+| Green | + | Mastered with adjusted accuracy above 75% after the introductory period |
 | Blue | ~ | First two answered encounters without a miss |
 | Dark | blank | Unanswered |
 
-The first qualifying answer can establish mastery. Blue includes one further encounter. A miss ends blue eligibility even after recovery. Evidence includes Practice answers, which alone cannot grant mastery. Bands round to whole rows. The bottom 0 stays red while even one question needs work, so a small red share can look larger than its percentage. Press H for exact counts and the legend.
+The first qualifying answer can establish mastery. Blue includes one further encounter. A miss ends blue eligibility even after recovery. Evidence includes Practice answers, which alone cannot grant mastery. Bands round to whole rows. The bottom 0 stays red while even one question needs work, so a small red share can look larger than its percentage. Press h for exact counts and the legend.
+
+Adjusted accuracy affects only the meter. A miss counts once, including on first exposure. During recovery, all answers are practice until the answer restoring mastery earns one success. That gives 1 out of 2 (50%) after an initial miss and recovery. Each later correct answer counts immediately, even in the same sitting. Three more give 2/3, 3/4 and 4/5. A mastered question stays red at exactly 75% and turns green at 80% in this example. A fresh miss always turns it red. The underlying answer history, mastery and review schedule remain unchanged.
 
 ## Terminal controls
 

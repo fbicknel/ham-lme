@@ -9,7 +9,7 @@
 
 ## Current learner interface work
 
-#264 merged. Owner visual review found small red shares invisible. Proposed fix keeps the zero tick red while any question needs work and shows exact counts in Help. No new local test count reported. After owner acceptance, continue Focus selection and segment navigation. Preserve #260 release hold and audits.
+#264 merged. Owner visual review found small red shares invisible. Proposed #265 keeps the red tick visible and adds display-only adjusted accuracy. First miss counts once, recovery earns one success and green requires more than 75% plus mastery after introduction. No new local test count reported. After owner acceptance, continue Focus selection and segment navigation. Preserve #260 release hold and audits.
 
 ## Pending work
 
