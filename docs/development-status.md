@@ -9,7 +9,7 @@
 
 ## Current learner interface work
 
-#264–267 merged. Owner reproduced the synthetic comparison (at eight, 13.0 new, 31.3 reviews, 55.7 drills and 2.5 open per 100 answers). No new owner pytest count reported. The current change adds opt-in [Recommended Learning](learner-focus.md) to scoped examination setup. Verify with make testquick, then try a fresh start with prior history, a miss, save and resume. Check interactive latency with a full population before promoting the entry. Focus navigation and segment lifecycle remain ahead. Preserve #260 release hold and all audits.
+#264–268 merged. Owner reproduced the #267 synthetic comparison and tried #268 live Recommended Learning. No new owner pytest count reported. Current PR addresses the navigation audit, dynamic menu entries and explicit qualification continuation. Run make testquick, then check Right/l through New examination and Configure, Space to toggle, Select examination type >, Left/h to restore checks, Enter to launch. Verify settings and confirmation actions remain Enter-only. Focus navigation and segment lifecycle remain ahead. Preserve #260 release hold pending separate review.
 
 ## Pending work
 

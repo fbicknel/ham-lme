@@ -1,5 +1,5 @@
 """Reusable terminal selection controls, independent of examination content."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import curses
 from .appearance import menu_appearance, navigation_style, answer_attributes
 from .menu_layout import cascade_frame, navigation_frame, data_frame, message_frame
@@ -15,6 +15,11 @@ class Item:
     enabled: bool = True
     parent: str | None = None
     folded: bool = False
+    opens: bool = False  # Explicit permission to navigate without Enter.
+
+    @property
+    def display_label(self):
+        return self.label + (" >" if self.opens else "")
 
 
 @dataclass(frozen=True)
@@ -29,7 +34,7 @@ class MenuPanel:
 
 
 class Selection:
-    def __init__(self, items, *, multiple=False, selected=(), initial_key=None):
+    def __init__(self, items, *, multiple=False, selected=(), initial_key=None, continue_label=None):
         self.items = tuple(items)
         keys = {item.key for item in self.items}
         if len(keys) != len(self.items):
@@ -37,6 +42,16 @@ class Selection:
         self.folded = {i.key for i in self.items if i.folded}
         self.multiple = multiple
         self.selected = set(selected) & {i.key for i in self.items if i.enabled}
+        self.forward = self.back = None
+        if continue_label:
+            if not multiple:
+                raise ValueError("Continuation requires multiple selection")
+            # Keep control keys disjoint even for imported qualification codes.
+            prefix = "@"
+            while prefix + "next" in keys or prefix + "back" in keys:
+                prefix += "@"
+            self.forward, self.back = prefix + "next", prefix + "back"
+            self.items += (Item(self.forward, continue_label, opens=True), Item(self.back, "Back"))
         self.query = ""
         self.index = 0
         self.offset = 0
@@ -60,9 +75,15 @@ class Selection:
                 seen.add(item.parent)
                 item = by_key[item.parent]
             return True
-        return tuple(i for i in self.items
+        rows = tuple(i for i in self.items
                      if (query or expanded(i)) and
                      query in f"{i.key} {i.label} {i.detail}".casefold())
+        if self.forward and not self.selected:
+            return tuple(replace(i, enabled=False) if i.key == self.forward else i for i in rows)
+        return rows
+
+    def control(self, item):
+        return self.forward is not None and item.key in (self.forward, self.back)
 
     @property
     def current(self):
@@ -102,7 +123,7 @@ class Selection:
         return keys
 
     def toggle(self):
-        if self.multiple and self.current and self.current.enabled:
+        if self.multiple and self.current and self.current.enabled and not self.control(self.current):
             key = self.current.key
             if key in self.selected:
                 self.selected.remove(key)
@@ -111,11 +132,13 @@ class Selection:
 
     def select_all(self):
         if self.multiple:
-            self.selected.update(i.key for i in self.visible if i.enabled)
+            self.selected.update(i.key for i in self.visible if i.enabled and not self.control(i))
 
     def clear_visible(self):
         if self.multiple:
             self.selected.difference_update(i.key for i in self.visible)
+            if self.forward and self.current and self.current.key == self.forward:
+                self.move(1)
 
     def window(self, height):
         height = max(1, height)
@@ -134,7 +157,7 @@ class Selection:
 
 def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, informational=False,
            navigation=False, initial_key=None, appearance=None,
-           parent_panel=None, child_panels=None, ancestor_panels=(), searchable=True):
+           parent_panel=None, child_panels=None, ancestor_panels=(), searchable=True, continue_label=None):
     """Return a key or tuple of keys; None means cancelled.
 
     All selectors use saved or explicit preview appearance. Data selectors
@@ -142,7 +165,8 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, i
     """
     options = dict(multiple=multiple, selected=selected, on_fold=on_fold,
                    informational=informational, navigation=navigation,
-                   initial_key=initial_key, searchable=searchable and not navigation)
+                   initial_key=initial_key, searchable=searchable and not navigation,
+                   continue_label=continue_label)
     preferences = appearance if appearance is not None else menu_appearance()
     with navigation_style(screen, preferences) as attributes:
         return _choose(screen, title, items, **options, attributes=attributes,
@@ -154,8 +178,9 @@ def choose(screen, title, items, *, multiple=False, selected=(), on_fold=None, i
 
 def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
             navigation, initial_key, attributes=None, relaxed=True,
-            parent_panel=None, child_panels=None, ancestor_panels=(), cascading=False, searchable=True):
-    state = Selection(items, multiple=multiple, selected=selected, initial_key=initial_key)
+            parent_panel=None, child_panels=None, ancestor_panels=(), cascading=False, searchable=True, continue_label=None):
+    state = Selection(items, multiple=multiple, selected=selected, initial_key=initial_key,
+                      continue_label=continue_label)
     if navigation and (multiple or any(i.parent is not None for i in state.items)):
         raise ValueError("Navigation menus must be flat, single-choice menus")
     searching = False
@@ -216,14 +241,14 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
             continue
         if key in ("\x1b", "q", "Q"):
             return None
-        if navigation and key in ("h", curses.KEY_LEFT):
-            if ancestors:
+        if not parents and key in ("h", curses.KEY_LEFT):
+            if not navigation or ancestors or any(i.key == "back" for i in state.items):
                 return None
             continue
-        if navigation and key in ("l", curses.KEY_RIGHT):
-            result = state.result()
-            if result is not None and result in (child_panels or {}):
-                return result
+        if not parents and key in ("l", curses.KEY_RIGHT):
+            item = state.current
+            if item and item.enabled and (item.opens or item.key in (child_panels or {})):
+                return state.result()
             continue
         if parents and ((z_pending and key == "a") or
                         (key == " " and not multiple and state.current and state.current.key in parents)):
@@ -247,6 +272,11 @@ def _choose(screen, title, items, *, multiple, selected, on_fold, informational,
             continue
         z_pending = False
         if key in ("\n", "\r", curses.KEY_ENTER):
+            if state.forward:
+                if state.current and state.current.key == state.back:
+                    return None
+                if not state.selected:
+                    continue
             result = state.result()
             if result is not None:
                 return result
@@ -291,7 +321,7 @@ class ResultLines(list):
         self.append(text)
 
 
-def show_report(screen,title,messages,*,enter="Back"):
+def show_report(screen,title,messages,*,enter="Back", opens=False):
     """Display a framed, scrollable, line-oriented report. Enter acknowledges; Esc cancels."""
     screen.keypad(True)
     preferences = menu_appearance()
@@ -301,10 +331,10 @@ def show_report(screen,title,messages,*,enter="Back"):
         if roles:
             attributes = answer_attributes(attributes, terminal_default=preferences.palette == "terminal")
         return _read_report(screen,title,tuple(messages),attributes,box_glyphs(screen),
-                            enter=enter,roles=roles,inset=inset)
+                            enter=enter,roles=roles,inset=inset,opens=opens)
 
 
-def _read_report(screen,title,messages,attributes,glyphs,*,enter="Back",roles=None,inset=False):
+def _read_report(screen,title,messages,attributes,glyphs,*,enter="Back",roles=None,inset=False,opens=False):
     offset = 0
 
     def redraw():
@@ -325,7 +355,9 @@ def _read_report(screen,title,messages,attributes,glyphs,*,enter="Back",roles=No
         key = read_menu_key(screen, redraw=redraw, attributes=attributes)
         if key in ("\n", "\r", curses.KEY_ENTER):
             return True
-        if key in ("\x1b", "q", "Q"):
+        if key in ("l", curses.KEY_RIGHT) and opens:
+            return True
+        if key in ("\x1b", "q", "Q", "h", curses.KEY_LEFT):
             return False
         if key in ("j", curses.KEY_DOWN):
             offset += 1

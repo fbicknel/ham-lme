@@ -99,18 +99,18 @@ def create(screen,path):
         return
     programs=catalog_admin.programs(path)
     program=choose(screen,"Practice | Select program",[
-        Item(p["code"],_safe(p["label"]),_safe(p["code"]),enabled=bool(p["qualifications"]))
+        Item(p["code"],_safe(p["label"]),_safe(p["code"]),enabled=bool(p["qualifications"]), opens=True)
         for p in programs])
     if program is None:
         return
     row=next(p for p in programs if p["code"]==program)
     codes=choose(screen,"Practice | Select qualifications",
                  [Item(q["code"],_safe(q["label"]),_safe(q["code"])) for q in row["qualifications"]],
-                 multiple=True)
+                 multiple=True, searchable=False, continue_label="Source content")
     if not codes:
         return
     content=choose(screen,"Practice | Source content",
-                   [Item("genuine","Genuine questions"),Item("synthetic","Synthetic test questions")],
+                   [Item("genuine","Genuine questions", opens=True),Item("synthetic","Synthetic test questions", opens=True)],
                    searchable=False)
     if content is None:
         return
@@ -121,8 +121,8 @@ def create(screen,path):
         return
     mode=choose(screen,f"Practice | Population ({len(ids)} eligible distinct questions)",
                 [Item("generated","Generated","Select a specified count at each launch"),
-                 Item("fixed","Fixed","Select exact question revisions"),
-                 Item("profile","Source profile","Enforce recorded source quotas",enabled=len(codes)==1)],searchable=False)
+                 Item("fixed","Fixed","Select exact question revisions", opens=True),
+                 Item("profile","Source profile","Enforce recorded source quotas",enabled=len(codes)==1, opens=True)],searchable=False)
     if mode is None:
         return
     fixed=None
@@ -206,7 +206,7 @@ def inspect(screen,path):
     while True:
         selected=choose(screen,"Practice | Inspect definition",[
             Item(str(d["id"]),_safe(d["label"]),
-                 f'#{d["id"]} | '+_safe(d["program_code"])+f' | {d["population_kind"]} | {d["question_count"]} questions')
+                 f'#{d["id"]} | '+_safe(d["program_code"])+f' | {d["population_kind"]} | {d["question_count"]} questions', opens=True)
             for d in rows],initial_key=initial)
         if selected is None:
             return

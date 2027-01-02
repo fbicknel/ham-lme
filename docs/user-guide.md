@@ -2,7 +2,7 @@
 
 ## Recommended Learning
 
-Choose **New examination → Configure examination**, select your qualification(s), then choose **Recommended Learning**. The first question opens immediately. The full eligible selection is available for study without setting a question count. Shared questions count once.
+Choose **New examination → Configure examination**, select your qualification(s), then choose **Select examination type >** and press **Enter** on **Recommended Learning**. The first question opens immediately. The full eligible selection is available for study without setting a question count. Shared questions count once.
 
 With unseen questions available, the first one is new. The default interval of eight means at most seven other answers between introductions. Ready drills and overdue reviews can fill those spaces. If neither is ready you may see new material sooner. Use Help / About to compare the Unseen count in the same scope before and after answering.
 
@@ -25,7 +25,11 @@ T, G and E denote Technician, General and Amateur Extra. The pool downloader nee
 
 Run `ham-lme` or `ham-lme menu`. New creates an examination, Resume continues an unfinished one, Review creates a new examination from a completed one, and Manage renames, archives, restores or deletes retained examinations.
 
-New examination > Configure examination opens the pool, mode and settings workflow. Back/Esc returns to the preceding menu or setup step, with previous selections retained. In the menu hierarchy, j/k or Down/Up move the highlight, l/Right opens a submenu, and h/Left returns to the parent. Enter selects an action. Horizontal keys do not activate leaf actions or quit from the root; data-selector fold controls and form editing are unchanged. Main Menu > Settings changes menu colors, spacing and centered/cascading layout; Preview shows the draft, Save applies it, and Cancel discards it. See [menu appearance](configuration.md#menu-appearance).
+In **New examination > Configure examination**, use Space to toggle qualifications. Move down to **Select examination type >** and press Right, l or Enter. Enter on a qualification also continues with the current checkmarks. Select at least one qualification to proceed. Back or Left from the type menu returns to your checked qualifications.
+
+Use j/k or Down/Up to move, Right/l to open a row marked >, and Left/h or Esc to go back. Enter opens a menu or activates an action. Starting Recommended Learning, saving a preference and confirming changes require Enter. Left at the main menu stays there. In grouped lists the horizontal keys still fold and expand. Search and text entry keep their editing keys.
+
+ Main Menu > Settings changes menu colors, spacing and centered/cascading layout; Preview shows the draft, Save applies it, and Cancel discards it. See [menu appearance](configuration.md#menu-appearance).
 
 Search is available in record lists (examinations, review histories, groups, subsets and detailed allocation reports). Press / to filter by key, label or detail; Enter finishes editing the filter and Esc restores the previous filter. Search can reveal folded records. Short fixed-choice menus, pool selection, coverage summaries and simple notices omit search; use arrows or j/k instead.
 

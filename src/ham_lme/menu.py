@@ -126,10 +126,10 @@ def focus_items(db, questions, at, policy, *, review=False):
     total = len(set(ids))
     items = [Item("all" if review else "adaptive",
                   "Entire original population" if review else "Standard adaptive examination",
-                  str(total), bool(total))]
+                  str(total), bool(total), opens=True)]
     if not review:
-        items.append(Item("conventional", "Conventional examination", str(total), bool(total)))
-    items.extend(Item(key, label, str(count), bool(count)) for key, label, count in
+        items.append(Item("conventional", "Conventional examination", str(total), bool(total), opens=True))
+    items.extend(Item(key, label, str(count), bool(count), opens=True) for key, label, count in
                  (("weak", "Weak questions", weak), ("due", "Due retention reviews", due),
                   ("both", "Weak and due questions", weak + due)))
     return items
@@ -150,14 +150,14 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, con
 
     def pick_pools(earlier, previous):
         if context is None:
-            return choose(screen, "Select question pools", POOLS, multiple=True,
+            return choose(screen, "Select question pools", POOLS, multiple=True, continue_label="Select examination type",
                           selected=previous if previous is not None else tuple(p.key for p in POOLS), searchable=False) or None
         codes = tuple(q.code for q in context.qualifications)
         if codes:
             with closing(connect(path)) as db:
                 memberships = eligible_memberships(db,context.program_code,codes,as_of=day)
             items = tuple(Item(q.code,q.label,str(len(memberships[q.code])),
-                               bool(memberships[q.code])) for q in context.qualifications)
+                               bool(memberships[q.code]), opens=not context.multi_qualification) for q in context.qualifications)
         else:
             items = ()
         enabled = tuple(i.key for i in items if i.enabled)
@@ -167,6 +167,7 @@ def new_exam(screen, path, *, pools=None, coverage=False, saved_result=None, con
             return None
         if context.multi_qualification:
             return choose(screen,"Select qualifications",items,multiple=True,
+                          continue_label="Select examination type",
                           selected=previous if previous is not None else enabled,searchable=False) or None
         selected = choose(screen,"Select qualification",items,
                           initial_key=previous[0] if previous else None,searchable=False)
@@ -275,7 +276,7 @@ def show_coverage(screen, path, *, context=None):
             total = row["population"]
             practiced = coverage_percent(row["answered"], total)
             allocated = coverage_percent(row["allocated"], total)
-            items.append(Item(label, f"{label}: Practiced: {practiced} | Exam coverage: {allocated}", enabled=bool(total)))
+            items.append(Item(label, f"{label}: Practiced: {practiced} | Exam coverage: {allocated}", enabled=bool(total), opens=True))
         selected = choose_at(screen, "Repertoire coverage", items, initial, searchable=False)
         if selected is None:
             return None
@@ -305,7 +306,7 @@ def show_program_coverage(screen,path,context):
         available = tuple(c for c in codes if report["qualifications"][c]["population"])
         def item(key,label,row,enabled):
             return Item(key,f"{label}: Practiced: {coverage_percent(row['answered'],row['population'])} | "
-                        f"Exam coverage: {coverage_percent(row['allocated'],row['population'])}",enabled=enabled)
+                        f"Exam coverage: {coverage_percent(row['allocated'],row['population'])}",enabled=enabled, opens=True)
         items = [item("total","Total",report,context.multi_qualification or len(available)==1)]
         items += [item("qualification:"+c,labels[c],report["qualifications"][c],c in available) for c in codes]
         selected = choose_at(screen,f"{context.label} | Repertoire coverage",items,initial,searchable=False)
@@ -324,12 +325,12 @@ def new_group(screen, path):
     from .groups import generate_group, group_details
 
     def pick_pools(earlier, previous):
-        return choose(screen, "Select group question pools", POOLS, multiple=True,
+        return choose(screen, "Select group question pools", POOLS, multiple=True, continue_label="Group coverage",
                       selected=previous if previous is not None else tuple(p.key for p in POOLS), searchable=False) or None
 
     def pick_coverage(earlier, previous):
         return choose_at(screen, "Group coverage", [
-            Item("full", "Entire repertoire"), Item("unallocated", "Unexamined questions only")], previous, searchable=False)
+            Item("full", "Entire repertoire", opens=True), Item("unallocated", "Unexamined questions only", opens=True)], previous, searchable=False)
 
     def pick_mode(earlier, previous):
         return choose_at(screen, "Group examination type", [
@@ -361,7 +362,7 @@ def manage_groups(screen, path):
             choose(screen, "No examination groups", [Item("back", "Back")], searchable=False)
             return None
         key = choose(screen, "Manage examination groups", [
-            Item(str(g["id"]), g["name"], "Archived" if g["archived_at"] else "")
+            Item(str(g["id"]), g["name"], "Archived" if g["archived_at"] else "", opens=True)
             for g in groups], initial_key=initial)
         if key is None:
             return None
@@ -382,9 +383,9 @@ def manage_group_actions(screen, path, gid):
         unfinished = [r for r in rows if not r["completed"] and not r["archived"]]
         action = choose_at(screen, group["name"], [
             Item("next", "Resume next unfinished examination", enabled=bool(unfinished) and not group["archived_at"]),
-            Item("members", "View members", f"{sum(bool(r['completed']) for r in rows)}/{len(rows)} completed"),
-            Item("results", "Collective progress and results"),
-            Item("verify", "Verify group allocation"),
+            Item("members", "View members", f"{sum(bool(r['completed']) for r in rows)}/{len(rows)} completed", opens=True),
+            Item("results", "Collective progress and results", opens=True),
+            Item("verify", "Verify group allocation", opens=True),
             Item("repair", "Repair missing allocations", enabled=not group["archived_at"]),
             Item("rename", "Rename group"),
             Item("restore" if group["archived_at"] else "archive",
@@ -462,10 +463,10 @@ def execute_group_action(screen, path, gid, group, rows, unfinished, action):
 NAVIGATION_MENUS = {
     "main": ("ham-lme | Main Menu", (
         Item("new", "New examination >", "Create or load an examination"),
-        Item("resume", "Resume examination", "Continue unfinished examination"),
-        Item("review", "Review examination", "Create from completed examination"),
-        Item("inspect-results", "Inspect completed examinations", "Read-only results and answers"),
-        Item("coverage", "Repertoire coverage", "Allocated and practiced questions"),
+        Item("resume", "Resume examination", "Continue unfinished examination", opens=True),
+        Item("review", "Review examination", "Create from completed examination", opens=True),
+        Item("inspect-results", "Inspect completed examinations", "Read-only results and answers", opens=True),
+        Item("coverage", "Repertoire coverage", "Allocated and practiced questions", opens=True),
         Item("management", "Manage >", "Organize examinations, groups and subsets"),
         Item("settings", "Settings >", "Customize menu appearance"),
         Item("quit", "Quit", "Exit ham-lme"),
@@ -478,67 +479,67 @@ NAVIGATION_MENUS = {
         Item("back", "Back"),
     )),
     "practice": ("Practice Exams", (
-        Item("practice-take","Take Practice Exam","Choose an administrator-defined examination"),
-        Item("practice-resume","Resume Practice Exam","Continue a retained sitting"),
-        Item("practice-results","Practice Exam results","Inspect completed or expired sittings"),
-        Item("practice-review","Review Practice answers","Inspect incorrect, unanswered or all questions"),
-        Item("practice-manage","Manage Practice sittings","Archive, restore or discard retained sittings"),
+        Item("practice-take","Take Practice Exam","Choose an administrator-defined examination", opens=True),
+        Item("practice-resume","Resume Practice Exam","Continue a retained sitting", opens=True),
+        Item("practice-results","Practice Exam results","Inspect completed or expired sittings", opens=True),
+        Item("practice-review","Review Practice answers","Inspect incorrect, unanswered or all questions", opens=True),
+        Item("practice-manage","Manage Practice sittings","Archive, restore or discard retained sittings", opens=True),
         Item("back","Back"),
     )),
     "admin-practice": ("Administration | Practice Exams", (
-        Item("admin-practice-create", "Create Practice Exam definition"),
-        Item("admin-practice-inspect", "Inspect Practice Exam definitions"),
+        Item("admin-practice-create", "Create Practice Exam definition", opens=True),
+        Item("admin-practice-inspect", "Inspect Practice Exam definitions", opens=True),
         Item("back", "Back"),
     )),
     "admin-programs": ("Administration | Programs", (
         Item("admin-program-create", "Create program"),
-        Item("admin-program-rename", "Rename program"),
-        Item("admin-program-policy", "Qualification selection policy"),
+        Item("admin-program-rename", "Rename program", opens=True),
+        Item("admin-program-policy", "Qualification selection policy", opens=True),
         Item("back", "Back"),
     )),
     "admin-qualifications": ("Administration | Qualifications", (
-        Item("admin-qualification-add", "Add qualification"),
-        Item("admin-qualification-rename", "Rename qualification"),
+        Item("admin-qualification-add", "Add qualification", opens=True),
+        Item("admin-qualification-rename", "Rename qualification", opens=True),
         Item("back", "Back"),
     )),
     "admin-acquisition": ("Administration | Acquisition", (
-        Item("admin-stage-known","Acquire known NCVEC source"),
-        Item("admin-stage-local","Stage local CSV document"),
-        Item("admin-stage-remote","Stage remote HTTPS CSV document"),
-        Item("admin-review-candidate","Review staged candidate"),
-        Item("admin-commit-candidate","Install staged candidate"),
-        Item("admin-discard-candidate","Discard staged candidate"),
+        Item("admin-stage-known","Acquire known NCVEC source", opens=True),
+        Item("admin-stage-local","Stage local CSV document", opens=True),
+        Item("admin-stage-remote","Stage remote HTTPS CSV document", opens=True),
+        Item("admin-review-candidate","Review staged candidate", opens=True),
+        Item("admin-commit-candidate","Install staged candidate", opens=True),
+        Item("admin-discard-candidate","Discard staged candidate", opens=True),
         Item("back","Back"),
     )),
     "admin-sources": ("Administration | Sources", (
         Item("admin-acquisition", "Acquire and review sources >", "Stage, inspect, install or discard"),
-        Item("admin-source-inspect", "Inspect source"),
-        Item("admin-source-assign", "Assign source to qualification"),
-        Item("admin-source-review", "Resolve new-question membership"),
+        Item("admin-source-inspect", "Inspect source", opens=True),
+        Item("admin-source-assign", "Assign source to qualification", opens=True),
+        Item("admin-source-review", "Resolve new-question membership", opens=True),
         Item("back", "Back"),
     )),
     "new": ("New examination", (
-        Item("configure", "Configure examination", "Choose pools, mode and options"),
+        Item("configure", "Configure examination", "Choose pools, mode and options", opens=True),
         Item("subset", "Start fixed subset", "Load a subset JSON file"),
-        Item("start-managed", "Start managed subset", "Select from the subset library"),
+        Item("start-managed", "Start managed subset", "Select from the subset library", opens=True),
         Item("back", "Back"),
     )),
     "management": ("Manage", (
-        Item("manage", "Examinations", "Rename, archive, restore or delete"),
+        Item("manage", "Examinations", "Rename, archive, restore or delete", opens=True),
         Item("coverage-groups", "Coverage groups >", "Create or manage examination groups"),
         Item("library", "Subset library >", "Save and maintain fixed question populations"),
         Item("back", "Back"),
     )),
     "coverage-groups": ("Coverage groups", (
-        Item("new-group", "Create coverage group", "Save a complete set of examinations"),
-        Item("groups", "Manage examination groups", "Resume next, rename or archive"),
+        Item("new-group", "Create coverage group", "Save a complete set of examinations", opens=True),
+        Item("groups", "Manage examination groups", "Resume next, rename or archive", opens=True),
         Item("back", "Back"),
     )),
     "library": ("Subset library", (
-        Item("save-subset", "Export fixed subset", "Save original membership to a JSON file"),
-        Item("save-managed", "Save examination as subset", "Add to the managed library"),
-        Item("rename-managed", "Rename subset", "Rename a managed subset"),
-        Item("delete-managed", "Delete subset", "Remove a managed subset"),
+        Item("save-subset", "Export fixed subset", "Save original membership to a JSON file", opens=True),
+        Item("save-managed", "Save examination as subset", "Add to the managed library", opens=True),
+        Item("rename-managed", "Rename subset", "Rename a managed subset", opens=True),
+        Item("delete-managed", "Delete subset", "Remove a managed subset", opens=True),
         Item("back", "Back"),
     )),
 }
@@ -553,7 +554,7 @@ def managed_subset_action(screen, path, action):
         if not names:
             choose(screen, "No managed subsets", [Item("back", "Back")], searchable=False)
             return None
-        name = choose_at(screen, "Select subset", [Item(n, n) for n in names], initial)
+        name = choose_at(screen, "Select subset", [Item(n, n, opens=action == "start-managed") for n in names], initial)
         if name is None:
             return None
         initial = name
@@ -620,6 +621,9 @@ def select_existing_exam(screen, path, action):
     if not items:
         choose(screen, "No eligible examinations", [Item("back", "Back")], searchable=False)
         return None
+
+    if not any(i.parent is not None for i in items):
+        items = [replace(i, opens=True) for i in items]
 
     def folded(key, value):
         for n, item in enumerate(items):
@@ -770,7 +774,7 @@ def inspect_completed(screen,path):
         items=[Item(str(r["id"]),r["name"] or "(unnamed)",
                     f'#{r["id"]} | '+("Archived | " if r["archived"] else "")+
                     (f'Review of #{r["source_session_id"]} | ' if r.get("source_session_id") else "")+
-                    f'{r["answered"]} answered | {r["created"]}') for r in rows]
+                    f'{r["answered"]} answered | {r["created"]}', opens=True) for r in rows]
         if not items:
             choose(screen,"No completed examinations",[Item("back","Back")],searchable=False)
             return
@@ -793,7 +797,7 @@ def manage(screen, path):
                       f'#{r["id"]} | ' +
                       ("Archived | " if r["archived"] else "") +
                       ("Completed" if r["completed"] else "Unfinished") +
-                      f' | {r["created"]}') for r in rows]
+                      f' | {r["created"]}', opens=True) for r in rows]
         key = choose_at(screen, "Manage examinations", items, initial)
         if key is None:
             return
@@ -848,8 +852,8 @@ def subset_exam(screen, path, source=None, *, saved_result=None):
             return None
         questions = load_subset(path, Path(filename).expanduser())
         return choose_at(screen, f"Fixed subset: {len(questions)} questions",
-                         [Item("adaptive", "Adaptive examination"),
-                          Item("conventional", "Conventional examination")], previous, searchable=False)
+                         [Item("adaptive", "Adaptive examination", opens=True),
+                          Item("conventional", "Conventional examination", opens=True)], previous, searchable=False)
 
     def configure(earlier, previous):
         nonlocal config, fields, field_source
@@ -909,10 +913,10 @@ def subset_library(screen, path):
     initial = None
     while True:
         action = choose(screen, "Subset library", [
-            Item("start-managed", "Start managed subset"),
-            Item("save-managed", "Save examination as subset"),
-            Item("rename-managed", "Rename subset"),
-            Item("delete-managed", "Delete subset")],
+            Item("start-managed", "Start managed subset", opens=True),
+            Item("save-managed", "Save examination as subset", opens=True),
+            Item("rename-managed", "Rename subset", opens=True),
+            Item("delete-managed", "Delete subset", opens=True)],
             initial_key=initial, searchable=False)
         if action is None:
             return None
