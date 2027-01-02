@@ -9,7 +9,7 @@
 
 ## Current learner interface work
 
-#263 accepted for stored [Learn-o-Meter](learner-focus.md) evidence and focused local testing. Proposed Learning display uses the session subject snapshot, with observed legacy scope as fallback. After acceptance, implement Focus selection and segment navigation following the agreed lifecycle. Keep release hold #260 and all audits intact.
+#264 merged. Owner visual review found small red shares invisible. Proposed fix keeps the zero tick red while any question needs work and shows exact counts in Help. No new local test count reported. After owner acceptance, continue Focus selection and segment navigation. Preserve #260 release hold and audits.
 
 ## Pending work
 

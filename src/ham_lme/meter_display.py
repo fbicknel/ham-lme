@@ -37,9 +37,20 @@ def meter_rows(counts, height):
     for band in ("red", "green", "blue", "unseen"):
         cumulative += getattr(counts, band)
         stop = (2 * height * cumulative + counts.total) // (2 * counts.total)
+        # Keep the zero tick red for even one outstanding question. Clamp
+        # later boundaries so a second tiny band cannot reuse that row.
+        if counts.red:
+            stop = max(1, stop)
         for level in range(start, stop):
             yield height - 1 - level, band, ticks.get(level)
         start = stop
+
+
+def meter_summary(counts):
+    """Exact counts remain available even when a band is smaller than a row."""
+    return [f"Learn-o-Meter ({counts.total} questions)",
+            f"Red {counts.red} | Green {counts.green}",
+            f"Blue {counts.blue} | Unseen {counts.unseen}"]
 
 
 def meter_palette(monochrome):

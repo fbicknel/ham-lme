@@ -79,7 +79,7 @@ During Learning, read the rightmost column from the bottom up. Digits 0 through 
 | Blue | ~ | First two answered encounters without a miss |
 | Dark | blank | Unanswered |
 
-The first qualifying answer can establish mastery. Blue includes one further encounter. A miss ends blue eligibility even after recovery. Evidence includes Practice answers, which alone cannot grant mastery. The bands round to whole rows, so small shares can disappear. Press H for the legend.
+The first qualifying answer can establish mastery. Blue includes one further encounter. A miss ends blue eligibility even after recovery. Evidence includes Practice answers, which alone cannot grant mastery. Bands round to whole rows. The bottom 0 stays red while even one question needs work, so a small red share can look larger than its percentage. Press H for exact counts and the legend.
 
 ## Terminal controls
 

@@ -6,7 +6,7 @@ import random
 from .terminal_text import safe_text, wrap, write
 import time
 from .config import load_config
-from .meter_display import LearningMeter, draw_meter, meter_palette
+from .meter_display import LearningMeter, draw_meter, meter_palette, meter_summary
 from .box_drawing import box_glyphs
 from .appearance import menu_appearance, navigation_style
 from .menu_layout import message_frame
@@ -691,8 +691,11 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
         left += ["", "RUNNING SCORE", *(mastery_score_lines(report) if report is not None else score_lines(stats))]
         if report is not None:
             left += ["", *mastery_lines(report)]
+        counts = meter.read(status["answered"]) if meter is not None and current else None
         if help_started is not None:
             left = instruction_lines if instruction_lines is not None else help_lines()
+            if instruction_lines is None and counts and counts.total:
+                left[2:2] = meter_summary(counts) + [""]
             if current and show_active_mastery:
                 left[1:1] = [f"Class {current[1].license_class} | Question {status['answered']+1} | {current[1].official_id}"]
         right = [f"QUESTION {status['answered']+1}" if report is not None else f"QUESTION {status['answered']+1} OF {status['total']}", ""]
@@ -774,8 +777,8 @@ def _run(screen,path,sid,instant=False,active_right=False,directory=None,show_ac
                 write(screen,h-1,len(prefix),"Esc close",w-1-len(prefix),curses.A_REVERSE | curses.A_BOLD)
         else:
             write(screen,h-1,0,f"{timer.label(time.monotonic()) if current else ''}Session {sid} | h: Help | Space: pause | Up/Down: active | PgUp/PgDn: review | Ctrl-R/T: instruction | F2/F3: figures | Q: quit",w-1)
-        if meter is not None and current:
-            draw_meter(screen, meter.read(status["answered"]), h, w, meter_styles)
+        if counts is not None:
+            draw_meter(screen, counts, h, w, meter_styles)
         screen.move(py,min(ax+aw-1,ax+len(prompt)))
         screen.refresh()
         if pending is not None:
