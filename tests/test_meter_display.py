@@ -56,6 +56,13 @@ class MeterDisplayTests(unittest.TestCase):
                              [(4, col, "+"), (4, col + 1, "->"), (4, col + 3, "!")])
             self.assertLess(col + 3, 2 + width)
 
+    def test_newer_symbols_still_fit_cached_rating(self):
+        old = QuestionProgress(2, False, True, 2)
+        new = QuestionProgress(3, False, True, 3)
+        line = adjusted_line({"symbols": "|" * 20}, new, 25, old)
+        self.assertLessEqual(len(line) + 5, 25)
+        self.assertTrue(line.endswith("100%"))
+
     def test_example(self):
         rows = list(meter_rows(MeterCounts(5, 5, 1, 9), 20))
         self.assertEqual([b for _, b, _ in rows],

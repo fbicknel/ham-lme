@@ -52,7 +52,7 @@ def adjusted_line(info, progress, width, before=None):
     suffix = f" {percent}"
     marks = "".join(c for c in info.get("symbols", "")[-20:] if c in ".|")
     room = 22 if width is None else max(0, width - len("History: ") - len(suffix) - reserved)
-    if progress.encounters > min(room, len(marks)):
+    if len(marks) > room or progress.encounters > len(marks):
         keep = max(0, room - 2)
         marks = "__"[:room] + (marks[-keep:] if keep else "")
     return HistoryLine(f"History: {marks}{suffix}", band, prior)
