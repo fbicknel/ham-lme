@@ -16,9 +16,9 @@ test:
 
 # Review this selection with each PR. CI and release always run the full suite.
 testquick:
-	$(PYTHON) -m pytest -q tests/test_pillow_dependency.py tests/test_package.py \
-		tests/test_desktop_viewer.py tests/test_figure_viewer.py \
-		tests/test_release_local.py tests/test_quick_target.py
+	$(PYTHON) -m pytest -q tests/test_program_navigation.py tests/test_menu_routes.py \
+		tests/test_recommended_live.py tests/test_scoped_learning.py \
+		tests/test_scheduler.py tests/test_quick_target.py
 
 testduration:
 	$(PYTHON) -m pytest -q --durations=15

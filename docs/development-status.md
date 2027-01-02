@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #269.
-- Owner local checks on #269 with Pillow 13.1.0 passed 130 focused tests in 3.38s and 1,596 full tests plus 15 subtests in 83.73s.
+- Last owner-accepted development regression baseline: #270.
+- Owner local checks on #270 passed 17 focused tests in 0.57s. Last full #269 passed 1,596 tests plus 15 subtests in 83.73s.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -9,7 +9,9 @@
 
 ## Current learner interface work
 
-#264–269 merged. Recommended Learning and dynamic menu navigation are in place. Owner confirmed a clean interpreter-specific dependency audit after upgrading Pillow. The pending #260 fix requires Pillow 13.1.0 or later and adds packaging and figure checks. Close the dependency blocker on merge after CI verification. Repeat full release preflight on the exact candidate before signing. No tag or publication authorized. Focus navigation and segment lifecycle remain ahead.
+#270 merged and closed #260. Pillow >=13.1.0 is required. Repeat release preflight before signing. No tag or publication authorized.
+
+Current work adds qualification-level Focus, Learn continuation and a Practice menu shortcut. Check F → qualifications → New, save, cancel a change, then L to continue. Verify the active program and previous Learning history. Subject groups, in-session changes, segment retirement, the completion celebration and direct Practice launch remain ahead.
 
 ## Pending work
 
