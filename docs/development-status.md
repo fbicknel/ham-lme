@@ -1,7 +1,7 @@
 # Development checkpoint
 
-- Last owner-accepted development regression baseline: #263 (focused).
-- Owner local checks: #263 focused 58 passed plus 15 subtests in 2.96s. Last full #262 1552 passed plus 15 subtests in 78.75s.
+- Last owner-accepted development regression baseline: #269.
+- Owner local checks on #269 with Pillow 13.1.0 passed 130 focused tests in 3.38s and 1,596 full tests plus 15 subtests in 83.73s.
 - Release baseline: v1.4.2 (owner-confirmed published; GitHub verified all five assets; 769 local passes). Preserve both published v1.4.1 and v1.4.2.
 - Current milestone: IIIb, generalized examination architecture (#202); IIIa through IIIa.2 complete.
 - Roadmap: [phase-iii.md](phase-iii.md).
@@ -9,7 +9,7 @@
 
 ## Current learner interface work
 
-#264–268 merged. Owner reproduced the #267 synthetic comparison and tried #268 live Recommended Learning. No new owner pytest count reported. Current PR addresses the navigation audit, dynamic menu entries and explicit qualification continuation. Run make testquick, then check Right/l through New examination and Configure, Space to toggle, Select examination type >, Left/h to restore checks, Enter to launch. Verify settings and confirmation actions remain Enter-only. Focus navigation and segment lifecycle remain ahead. Preserve #260 release hold pending separate review.
+#264–269 merged. Recommended Learning and dynamic menu navigation are in place. Owner confirmed a clean interpreter-specific dependency audit after upgrading Pillow. The pending #260 fix requires Pillow 13.1.0 or later and adds packaging and figure checks. Close the dependency blocker on merge after CI verification. Repeat full release preflight on the exact candidate before signing. No tag or publication authorized. Focus navigation and segment lifecycle remain ahead.
 
 ## Pending work
 

@@ -4,7 +4,7 @@ A terminal-based amateur radio examination and adaptive mastery practice applica
 
 ## Installation (Linux)
 
-The online installer acquires uv and Python 3.13 for new installations; existing pipx installations are preserved. Requires curl and a terminal with curses support. Interactive examinations also require Tkinter and a graphical desktop; Pillow is installed automatically.
+The online installer acquires uv and Python 3.13 for new installations; existing pipx installations are preserved. Requires curl and a terminal with curses support. Interactive examinations also require Tkinter and a graphical desktop; Pillow 13.1.0 or later is installed automatically. For an existing editable installation, run `python -m pip install -e ".[dev]"` in the project environment after pulling to refresh dependencies and package metadata.
 
 For publisher-authenticated installation, follow the [signed distribution verification guide](docs/verification.md).
 
