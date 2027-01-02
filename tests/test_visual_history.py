@@ -57,3 +57,17 @@ def test_early_review_explanation():
     assert lines[0] == "Review interval: 2.5 days (unchanged)"
     assert lines[-1] == "Review not yet due: 2.5 days remaining"
     assert len(retention_lines((state, state), now=state.due_at)) == 2
+
+
+def test_only_answered_feedback_shows_transition():
+    from ham_lme.tui import feedback_lines
+
+    info = dict(status="mastered", level=4, levels=4, prior=None,
+                interval=None, presentations=3, symbols="|||")
+    before = QuestionProgress(2, False, True, 2)
+    after = QuestionProgress(3, False, True, 3)
+    for answered in (True, False):
+        lines = feedback_lines(info, answered=answered, width=25, graphical=False,
+                               progress=after, before=before)
+        assert lines[-1].band == "green"
+        assert lines[-1].prior == ("blue" if answered else None)

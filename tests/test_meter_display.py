@@ -2,8 +2,8 @@ import curses
 import unittest
 from unittest.mock import Mock, patch
 
-from ham_lme.learn_o_meter import MeterCounts
-from ham_lme.meter_display import draw_meter, meter_palette, meter_rows, meter_summary
+from ham_lme.learn_o_meter import MeterCounts, QuestionProgress
+from ham_lme.meter_display import adjusted_line, draw_history_block, draw_meter, meter_palette, meter_rows, meter_summary
 
 
 class MeterDisplayTests(unittest.TestCase):
@@ -24,6 +24,44 @@ class MeterDisplayTests(unittest.TestCase):
             self.assertEqual([r for r, _, _ in rows], list(reversed(range(height))))
             self.assertEqual(rows[0][1:], ("red", "0"))
             self.assertEqual(rows[1][1], "unseen")
+
+    def test_rating_changes_and_single_blocks(self):
+        blue = QuestionProgress(2, False, True, 2, 0)
+        green = QuestionProgress(3, False, True, 3, 0)
+        red = QuestionProgress(4, True, False, 3, 1)
+        recovered = QuestionProgress(5, True, True, 4, 1)
+        for old, new, expected in (
+            (None, blue, (None, "blue")),
+            (None, red, (None, "red")),
+            (blue, green, ("blue", "green")),
+            (blue, red, ("blue", "red")),
+            (green, red, ("green", "red")),
+            (red, recovered, ("red", "green")),
+            (green, recovered, (None, "green")),
+            (red, red, (None, "red")),
+        ):
+            line = adjusted_line({"symbols": "|||"}, new, 25, old)
+            self.assertEqual((line.prior, line.band), expected)
+
+    def test_transition_reserves_cells_before_truncating_marks(self):
+        old = QuestionProgress(99, True, True, 75, 24)
+        new = QuestionProgress(100, True, False, 75, 25)
+        for width in (25, 26, 32, 40):
+            line = adjusted_line({"symbols": "|" * 19 + "."}, new, width, old)
+            self.assertTrue(line.endswith(". 75%"))
+            screen = Mock()
+            draw_history_block(screen, 4, 2, line, meter_palette(True))
+            col = 2 + len(line) + 1
+            self.assertEqual([c.args[:3] for c in screen.addstr.call_args_list],
+                             [(4, col, "+"), (4, col + 1, "->"), (4, col + 3, "!")])
+            self.assertLess(col + 3, 2 + width)
+
+    def test_newer_symbols_still_fit_cached_rating(self):
+        old = QuestionProgress(2, False, True, 2)
+        new = QuestionProgress(3, False, True, 3)
+        line = adjusted_line({"symbols": "|" * 20}, new, 25, old)
+        self.assertLessEqual(len(line) + 5, 25)
+        self.assertTrue(line.endswith("100%"))
 
     def test_example(self):
         rows = list(meter_rows(MeterCounts(5, 5, 1, 9), 20))

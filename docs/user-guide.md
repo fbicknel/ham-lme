@@ -163,7 +163,7 @@ subcommand to retain its previous JSON format, for example
 `ham-lme pool status --json`. Examination lists support `ham-lme list --json`.
 Errors remain on stderr. Diagnostic export files retain their existing format.
 
-Learning shows recent answers (| correct, . incorrect, __ older answers omitted), the adjusted percentage and a block matching the question’s Learn-o-Meter band. A dash means no scored result yet. The percentage uses the entire retained history for this revision, including archived sessions and excluding discarded answers. The color also reflects current mastery and introductory status. For example, a new miss can turn a 90% question red. Enable `--show-active-mastery` to see history for the active question too.
+Learning shows recent answers (| correct, . incorrect, __ older answers omitted), the adjusted percentage and a block matching the question’s Learn-o-Meter band. When an answer changes a previously seen question’s rating, the previous-question pane shows the old block, an arrow and the new block. First answers and unchanged ratings show only the current block. The arrow lasts until the next answer or exit. A dash means no scored result yet. The percentage uses the entire retained history for this revision, including archived sessions and excluding discarded answers. The color also reflects current mastery and introductory status. For example, a new miss can turn a 90% question red. Enable `--show-active-mastery` to see history for the active question too.
 
 
 ### Diagnostic export privacy
